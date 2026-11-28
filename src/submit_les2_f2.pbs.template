@@ -8,6 +8,9 @@
 #   1  DS_summer, GEBCO as is            the main run (B1 summer stratification)
 #   2  DS_summer, smoothed 2 km          vs 1: how much the real roughness matters
 #   3  DS_base,   GEBCO as is            vs 1: the model's weaker stratification
+# All periodic (the script's default): the first submission used open y
+# boundaries and all three blew up, the S0 one at the outflow boundary's
+# corner with the x = 0 wall. Output: les/LES2p_<config>_S<s>_f2/.
 # Time: les_shoal.jl f2 measured ~0.9 s/step at 80 periods' worth of the
 # default CG tolerance; with 30 periods and tolerance 1e-4 expect a few hours.
 #
@@ -56,6 +59,6 @@ echo " Date:  $(date)"
 echo "════════════════════════════════════════════════════════"
 
 peak_memusage julia --project=. src/les_diamond_real.jl ${CONFIG} f2 ${SMOOTH} \
-    2>&1 | tee -a out/les/LES2_${CONFIG}_S${SMOOTH}_f2.log
+    2>&1 | tee -a out/les/LES2p_${CONFIG}_S${SMOOTH}_f2.log
 
 echo "LES v2 ${CONFIG} S${SMOOTH} f2 stopped at $(date)"

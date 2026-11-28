@@ -4,7 +4,7 @@
 # (github.com/tomchor/rough-seamounts): real bathymetry, smoothed and rescaled,
 # open inflow/outflow instead of a periodic channel.
 #
-#   julia --project src/les_diamond_real.jl <config> [f1|f2|f4|f8|f16] [smoothing_km]
+#   julia --project src/les_diamond_real.jl <config> [f1|f2|f4|f8|f16] [smoothing_km] [periodic|open]
 #
 #   julia --project src/les_diamond_real.jl DS_summer f2        # GEBCO as is
 #   julia --project src/les_diamond_real.jl DS_summer f2 2      # smoothed 2 km
@@ -28,7 +28,18 @@
 # L_m = 400 m, so depths scale by mu = 40/19 and lengths by lambda = 0.04.
 # The domain is 3.2 x 6.4 km x 105 m.
 #
-# ── BOUNDARIES (the change from les_shoal.jl) ──────────────────────────────
+# ── BOUNDARIES ─────────────────────────────────────────────────────────────
+# DEFAULT, "periodic": as les_shoal.jl and Chor & Wenegrat's headland -- a
+# periodic channel, the first 10% of y a sponge (u -> 0, v -> V_inf, w -> 0,
+# b -> N^2 z at 40 V_inf / L_sponge, ~20 e-folds per crossing, so the wake does
+# not come back), a -f V_inf geostrophic force and a C_d V_inf^2 / h force that
+# balances the bottom drag. Real bathymetry is not periodic, so its two ends
+# are blended over 10 km (real) to ONE cross-section, held uniform for the
+# last and first 10 km: the shoal and cape in between are the real ones.
+# Drag acts on every bottom (immersed and the domain floor), as in
+# les_shoal.jl, so that the C_d V^2 / h balance holds everywhere.
+#
+# "open" (EXPERIMENTAL), after Chor's rough-seamounts (the first version):
 # y is Open at both ends, as in Chor's seamount runs:
 #   south (inflow, the NE side of the real shoal): v = V_inf imposed, u = w = 0,
 #     b = N^2 z
@@ -66,8 +77,17 @@ using .ProgressMessengers: TimedMessenger
 config_name = length(ARGS) >= 1 ? ARGS[1] : "DS_summer"
 factor = length(ARGS) >= 2 ? parse(Int, replace(ARGS[2], "f" => "")) : 1
 smooth_km = length(ARGS) >= 3 ? parse(Float64, ARGS[3]) : 0.0
+# y boundaries: "periodic" (default: version 1's periodic channel + sponge,
+# with the bathymetry's two ends blended to one cross-section) or "open"
+# (imposed inflow + radiating outflow; EXPERIMENTAL: all three first f2 runs
+# blew up, the S0 one at the outflow boundary's corner with the x = 0 wall)
+boundaries = length(ARGS) >= 4 ? ARGS[4] : "periodic"
+boundaries in ("periodic", "open") || error("boundaries must be periodic or open")
 factor in (1, 2, 4, 8, 16) || error("resolution factor must be f1, f2, f4, f8 or f16")
-simname = @sprintf("LES2_%s_S%g_f%d", config_name, smooth_km, factor)
+# periodic runs are LES2p_*, open ones LES2_*_open: the first (open) f2 runs
+# were named LES2_* and left checkpoints of their blown-up state behind
+simname = boundaries == "open" ? @sprintf("LES2_%s_S%g_f%d_open", config_name, smooth_km, factor) :
+                                 @sprintf("LES2p_%s_S%g_f%d", config_name, smooth_km, factor)
 arch = has_cuda_gpu() ? GPU() : CPU()
 @info "LES v2 (real bathymetry) $simname on $arch"
 
@@ -178,12 +198,38 @@ function sample(D, water, Xp, Yp, xm, ym)
     return den > 0 ? num / den : 0.0
 end
 bottom_cpu = [μ * sample(Dp_s, waterp, Xp, Yp, xc[i], yc[j]) for i in 1:Nx, j in 1:Ny]   # m, negative; 0 = land
+
+# Periodic: blend both ends to the cross-section at y = 2 L_run (just past the
+# inflow end's runway): uniform over [0, L_run] and [Ly - L_run, Ly], a linear
+# blend over [L_run, 2 L_run] and [Ly - 2 L_run, Ly - L_run]. Land in either
+# profile wins (min of depth means max of the negative heights).
+if boundaries == "periodic"
+    L_run = λ * 10e3
+    j_ref = clamp(round(Int, 2L_run / Δh), 1, Ny)
+    P = bottom_cpu[:, j_ref]
+    for j in 1:Ny
+        yj = yc[j]
+        w = yj <= L_run ? 1.0 :
+            yj <= 2L_run ? (2L_run - yj) / L_run :
+            yj >= Ly_m - L_run ? 1.0 :
+            yj >= Ly_m - 2L_run ? (yj - (Ly_m - 2L_run)) / L_run : 0.0
+        w == 0 && continue
+        for i in 1:Nx
+            a, p_ = bottom_cpu[i, j], P[i]
+            bottom_cpu[i, j] = (a >= 0 || p_ >= 0) && w == 1.0 ? (p_ >= 0 ? 0.0 : p_) :
+                               (a >= 0 && p_ >= 0) ? 0.0 :
+                               a >= 0 ? (w > 0.5 ? p_ : 0.0) :
+                               p_ >= 0 ? (w > 0.5 ? 0.0 : a) : (1 - w) * a + w * p_
+        end
+    end
+    @info "periodic: bathymetry blended to one cross-section over $(round(L_run)) m at each end"
+end
 @info @sprintf("bathymetry: %.1f%% water, depth %.1f to %.1f m", 100 * count(<(0), bottom_cpu) / length(bottom_cpu),
                -maximum(bottom_cpu[bottom_cpu .< 0]), -minimum(bottom_cpu))
 
 underlying = RectilinearGrid(arch; size = (Nx, Ny, Nz), halo = (4, 4, 4),
                              x = (0, Lx_m), y = (0, Ly_m), z = zf,
-                             topology = (Bounded, Open, Bounded))
+                             topology = (Bounded, boundaries == "open" ? Open : Periodic, Bounded))
 grid = ImmersedBoundaryGrid(underlying, GridFittedBottom(on_architecture(arch, bottom_cpu)))
 
 # ── boundary conditions ─────────────────────────────────────────────────
@@ -193,6 +239,7 @@ C_d = (0.4 / log(z₁ / z₀))^2
 drag = BulkDrag(coefficient = C_d)
 @info @sprintf("bottom drag on the immersed bottom: z0 = %.3f m, C_d = %.4f", z₀, C_d)
 
+if boundaries == "open"
 outflow = PerturbationAdvection(inflow_timescale = 2minutes, outflow_timescale = 30minutes)
 @inline b_ext(x, z, t, N²) = N² * z
 u_bcs = FieldBoundaryConditions(south = ValueBoundaryCondition(0.0),
@@ -209,6 +256,33 @@ b_bcs = FieldBoundaryConditions(south = ValueBoundaryCondition(b_ext; parameters
 # geostrophic cross-shore pressure gradient for the mean flow V_inf
 @inline Fu_(x, y, z, t, p) = -p.f * p.V
 forcing = (; u = Forcing(Fu_, parameters = (; f = f_m, V = V_m)))
+bcs = (u = u_bcs, v = v_bcs, w = w_bcs, b = b_bcs)
+
+else   # periodic: les_shoal.jl's sponge and body forces
+drag_bc = ImmersedBoundaryCondition(bottom = drag)
+bcs = (u = FieldBoundaryConditions(bottom = drag, immersed = drag_bc),
+       v = FieldBoundaryConditions(bottom = drag, immersed = drag_bc))
+const L_sponge = 0.1 * Ly_m
+@inline sponge_mask(y) = ifelse(y <= L_sponge / 2, y / (L_sponge / 2),
+                          ifelse(y <= L_sponge, (L_sponge - y) / (L_sponge / 2), 0.0))
+@inline Fu_(x, y, z, t, u, p) = -p.f * p.V - sponge_mask(y) * p.σ * u
+@inline Fw_(x, y, z, t, w, p) = -sponge_mask(y) * p.σ * w
+@inline Fb_(x, y, z, t, b, p) = -sponge_mask(y) * p.σ * (b - p.N² * z)
+# v: drag balance from the local water depth (an array: discrete form)
+@inline function Fv_(i, j, k, grid, clock, fields, p)
+    y = Oceananigans.Grids.ynode(i, j, k, grid, Center(), Face(), Center())
+    @inbounds h = p.h[i, j]
+    @inbounds v = fields.v[i, j, k]
+    return p.Cd * p.V^2 / max(h, p.hmin) - sponge_mask(y) * p.σ * (v - p.V)
+end
+fp = (; f = f_m, V = V_m, σ = 40 * V_m / L_sponge, N² = N²_m)
+forcing = (u = Forcing(Fu_, field_dependencies = :u, parameters = fp),
+           v = Forcing(Fv_, discrete_form = true,
+                       parameters = (; Cd = C_d, V = V_m, σ = fp.σ, hmin = μ * 3.0,
+                                     h = on_architecture(arch, max.(-bottom_cpu, 0.0)))),
+           w = Forcing(Fw_, field_dependencies = :w, parameters = fp),
+           b = Forcing(Fb_, field_dependencies = :b, parameters = fp))
+end
 
 # ── model ────────────────────────────────────────────────────────────────
 closure = DynamicSmagorinsky(schedule = IterationInterval(5))
@@ -222,7 +296,7 @@ model = NonhydrostaticModel(grid;
                             coriolis = FPlane(f = f_m),
                             closure,
                             forcing,
-                            boundary_conditions = (u = u_bcs, v = v_bcs, w = w_bcs, b = b_bcs))
+                            boundary_conditions = bcs)
 
 # ── output, checkpoints, run ─────────────────────────────────────────────
 outroot = isdir("/glade/derecho/scratch/nguyen") ? "/glade/derecho/scratch/nguyen/unc-shoals/les" :
@@ -271,7 +345,7 @@ simulation.output_writers[:checkpointer] = Checkpointer(model; dir = outdir, pre
     schedule = TimeInterval(5T_adv), cleanup = true)
 
 NCDataset(joinpath(outdir, "metadata.nc"), "c") do ds
-    for (k, v) in pairs((; config = config_name, factor, smooth_km, Ro_h, Fr_h, S_h = Ro_h / Fr_h, alpha = α_m,
+    for (k, v) in pairs((; config = config_name, boundaries, factor, smooth_km, Ro_h, Fr_h, S_h = Ro_h / Fr_h, alpha = α_m,
                           H_m, L_m, V_m, f = f_m, N = N_m, T_adv, mu = μ, lambda = λ, C_d, z0 = z₀,
                           Lx = Lx_m, Ly = Ly_m, Lz, x_cape, y_cape, Nx, Ny, Nz, dh = Δh, dz_top = Δz0,
                           proto_L = prototype_.L, proto_H = prototype_.H, proto_f = prototype_.f,
