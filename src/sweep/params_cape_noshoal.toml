@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# CAPE WITHOUT THE SHOAL: no-shoal twins of the outflow-sponge runs
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. Every cape run so far has the cape AND the shoal, so their effects on
+# the offshore transport are mixed together: the cape alone sticks 25 km out
+# into the jet, narrows the shelf to 22 km at its tip, and can steer water
+# offshore and shed eddies with no shoal at all. The shoal's contribution is
+#   (cape + shoal) - (cape only)
+# for each pair, run for run, with everything else held fixed.
+#
+# HOW THE SHOAL IS REMOVED. Zs = tip_depth = h_deep = -50 m. The shoal only
+# ever fills the background up to its crest target, and nothing in the domain
+# is deeper than -50 m, so it adds nothing. Checked on the 250 m grid: the
+# bottom equals dshoal_diamond.jl's coast-distance background exactly (cape,
+# shoreface, shelf and break unchanged, the same 10044 land cells); the real
+# shoal raises 22546 cells by up to 14.6 m. Nothing else reads Zs in the
+# diamond branch (the jet edge is the shelf break, x = 47 km).
+#
+# THE RUNS (labels _ns), each paired with its _os twin in
+# params_outflow_sponge.toml:
+#   1  DSN_cape_v020_N2x38_ns   v0 = 0.20, N^2 x 3.8 (B1 summer)
+#   2  DSN_cape_v020_N2x6_ns    v0 = 0.20, N^2 x 6 (idealized)
+#   3  DSN_cape_v010_N2x38_ns   v0 = 0.10, N^2 x 3.8
+#
+# Submit once the _os runs show the corner eddies are gone (these use the same
+# outflow sponge). Cost ~1.2-1.7 h each on a V100:
+#   qsub src/sweep/submit_cape_noshoal.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label    = "DSN_cape_v020_N2x38_ns"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -50.0       # = h_deep: no shoal
+tip_depth    = -50.0       # = h_deep: no shoal
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.2
+strat_scale_T = 8.59
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
+
+[[runs]]
+run_label    = "DSN_cape_v020_N2x6_ns"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -50.0       # = h_deep: no shoal
+tip_depth    = -50.0       # = h_deep: no shoal
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.2
+strat_scale_T = 17.6
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
+
+[[runs]]
+run_label    = "DSN_cape_v010_N2x38_ns"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -50.0       # = h_deep: no shoal
+tip_depth    = -50.0       # = h_deep: no shoal
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.1
+strat_scale_T = 8.59
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
