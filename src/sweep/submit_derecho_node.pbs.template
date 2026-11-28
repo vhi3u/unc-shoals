@@ -1,0 +1,85 @@
+#!/bin/bash -l
+#═══════════════════════════════════════════════════════════════════════════
+# Any sweep table of up to 4 runs, on ONE Derecho GPU node (4 x A100 40 GB),
+# all runs at once, one per GPU.
+#═══════════════════════════════════════════════════════════════════════════
+# Submit FROM A DERECHO LOGIN NODE (derecho.hpc.ucar.edu), naming the table:
+#
+#   cd /glade/work/nguyen/unc-shoals
+#   qsub -v SWEEP_PARAMS=params_outflow_sponge.toml,TAG=dsos src/sweep/submit_derecho_node.pbs.template
+#   qsub -v SWEEP_PARAMS=params_cape_noshoal.toml,TAG=dsns   src/sweep/submit_derecho_node.pbs.template
+#
+# WHY ONE NODE, NOT AN ARRAY. Derecho's main queue gives each job whole
+# nodes, and the node is charged whether or not its GPUs are used: an array of
+# 1-GPU jobs would pay for 4 GPUs per run. Here up to 4 runs share one node.
+#
+# FIRST TIME ON DERECHO: precompile once on a login node, so the 4 runs do
+# not all compile at the start of the job (Derecho's CPUs differ from
+# Casper's, so Julia builds its own caches for them):
+#   cd /glade/work/nguyen/unc-shoals
+#   module load ncarenv/24.12 julia/1.11.2
+#   julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+#
+# Output goes to the same sweep_output as on Casper (/glade is shared).
+# Logs: out/sweep/<TAG>_<run>.log, one per run.
+# Cost: an A100 is ~2x a V100, so a 250 m, 60-day run (1.2-1.7 h on a V100)
+# should take ~0.6-0.9 h; the job ends when the slowest run does.
+#═══════════════════════════════════════════════════════════════════════════
+
+#PBS -A UOSC0035
+#PBS -N sweep_node
+#PBS -k eod
+#PBS -o logs/sweep_node.out
+#PBS -e logs/sweep_node.err
+#PBS -l walltime=03:00:00
+#PBS -q main
+#PBS -l job_priority=regular
+#PBS -l select=1:ncpus=64:ngpus=4:mem=480GB
+#PBS -m abe
+
+module purge
+module load ncarenv/24.12
+# No `cuda` module: CUDA.jl ships its own CUDA libraries.
+module load julia/1.11.2
+module load peak-memusage
+module li
+
+: "${SWEEP_PARAMS:?submit with: qsub -v SWEEP_PARAMS=params_X.toml,TAG=name ...}"
+TAG="${TAG:-node}"
+export SWEEP_PARAMS
+
+PROJECT_DIR="/glade/work/nguyen/unc-shoals"
+cd "${PROJECT_DIR}"
+mkdir -p logs out/sweep /glade/derecho/scratch/nguyen/unc-shoals/sweep_output
+
+NRUNS=$(grep -c '^\[\[runs\]\]' "src/sweep/${SWEEP_PARAMS}")
+NGPU=$(nvidia-smi -L 2>/dev/null | wc -l)
+if [ "${NRUNS}" -lt 1 ] || [ "${NRUNS}" -gt 4 ]; then
+    echo "ERROR: ${SWEEP_PARAMS} has ${NRUNS} runs; this script runs 1-4 on one node."
+    exit 1
+fi
+
+echo "════════════════════════════════════════════════════════"
+echo " table:  ${SWEEP_PARAMS}  (${NRUNS} runs, tag ${TAG})"
+echo " Host:   $(hostname)   GPUs: ${NGPU}"
+nvidia-smi --query-gpu=index,name --format=csv,noheader 2>/dev/null
+echo " Date:   $(date)"
+echo "════════════════════════════════════════════════════════"
+
+# Each run sees only its own GPU (as device 0).
+for i in $(seq 1 "${NRUNS}"); do
+    CUDA_VISIBLE_DEVICES=$((i - 1)) peak_memusage julia --project=. src/sweep/sweep_driver.jl "${i}" \
+        > "out/sweep/${TAG}_${i}.log" 2>&1 &
+    echo " run ${i} on GPU $((i - 1)), pid $!, log out/sweep/${TAG}_${i}.log"
+    sleep 20          # stagger the starts: Julia loading packages all at once is slow
+done
+
+FAIL=0
+for job in $(jobs -p); do
+    wait "${job}" || FAIL=$((FAIL + 1))
+done
+echo "All runs finished at $(date); ${FAIL} exited with an error."
+for i in $(seq 1 "${NRUNS}"); do
+    echo "── run ${i}: $(tail -1 "out/sweep/${TAG}_${i}.log" | cut -c1-150)"
+done
+exit "${FAIL}"
