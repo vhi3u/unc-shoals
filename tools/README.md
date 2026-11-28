@@ -66,3 +66,4 @@ gitignored. A clone anywhere else must install them before the runners work.
 | surface vorticity vs wind | `vishoals_vort_wind.m` |
 | surface EKE sweeps (+log) | `vis_eke_sweeps.m` |
 | model vs theory | `plot_theory_vs_model.m`, `calc_Q_EKE.m` |
+| shoal vs cape-only offshore transport (cape runs) | `cape_transport.m` / `run_cape_transport.sh` |
