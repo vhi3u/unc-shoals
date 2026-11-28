@@ -100,6 +100,10 @@ const INFLOW_NOISE = parse(Float64, get(ENV, "SWEEP_INFLOW_NOISE", "0.0"))
 # the deep region (false = drag everywhere, every run before 2026-11-26). See
 # the drag block.
 const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "true"
+# Open y only: also relax u and v (not just T and S) in the north outflow strip,
+# across its full width (false = tracer-only strip, every run before
+# 2026-11-28). See the outflow-strip block by the sponges.
+const OUTFLOW_SPONGE = get(ENV, "SWEEP_OUTFLOW_SPONGE", "false") == "true"
 # Which bathymetry: "param" (dshoal_vn_param.jl, every run before 2026-11-27)
 # or "diamond" (dshoal_diamond.jl: Diamond Shoals' measured shape, optionally
 # with a land cape). The diamond keys below are read only for "diamond"; it
@@ -648,6 +652,20 @@ if true
         north_strip = PiecewiseLinearMask{:y}(center=params.Ly, width=params.Ls)
         T_sponge_inflow = (T_sponge_inflow, Relaxation(; rate=1 / 1day, mask=north_strip, target=T_target))
         S_sponge_inflow = (S_sponge_inflow, Relaxation(; rate=1 / 1day, mask=north_strip, target=S_target))
+
+        # OUTFLOW_SPONGE: a velocity sponge in the same strip, full width,
+        # u -> 0 and v -> v∞(x) over τ (6 h, as in the inflow strip). The
+        # radiation condition alone let eddies build up in the north-east
+        # corner (DSN_cape_*_bt), where the offshore target is nearly stagnant
+        # and two open boundaries meet. Standard practice: a nudging layer
+        # inside the radiation boundary (Marchesiello et al. 2001). The
+        # radiation BC still carries the transport out; the strip damps what
+        # it cannot pass. The strip's dynamics are not physical, so the
+        # analysis excludes y > Ly - Ls.
+        if OUTFLOW_SPONGE
+            u_sponge_inflow = (u_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=0.0))
+            v_sponge_inflow = (v_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=v_target_inflow))
+        end
     end
 
     # With open_east the east sponges are NOT applied. A sponge relaxing u -> 0
@@ -1123,6 +1141,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["open_y"] = Int(open_y)
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
+    ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
     # as a fixed reference for g'_h, and the tail below the last breakpoint
     # depends on this. Absent in older files, which all ran with 0.
@@ -1191,6 +1210,7 @@ end
  LES:             $(LES)
  mass_flux:       $(mass_flux)
  periodic_y:      $(periodic_y)   (open_y = $(open_y))
+ outflow_sponge:  $(open_y && OUTFLOW_SPONGE)
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)
  sigmoid_ic:      $(sigmoid_ic)

@@ -135,6 +135,9 @@ run_crest_length = Float64(get(this_run, "crest_length", 0.0))
 run_inflow_noise = Float64(get(this_run, "inflow_noise", 0.0))
 # Bottom drag only where the bottom is shelf-deep (default false: everywhere).
 run_offshore_free_slip = Bool(get(this_run, "offshore_free_slip", false))
+# Open y only: relax u, v in the north outflow strip too (default false:
+# tracer-only strip, every earlier run). See OUTFLOW_SPONGE in the sweep script.
+run_outflow_sponge = Bool(get(this_run, "outflow_sponge", false))
 # Bathymetry: "param" (default, every earlier run) or "diamond" (src/dshoal_diamond.jl)
 # and the diamond-only keys; defaults are the GEBCO 2026 Diamond Shoals values.
 run_bathy = String(get(this_run, "bathy", "param"))
@@ -163,7 +166,7 @@ run_cape_length = Float64(get(this_run, "cape_length", 0.0))
  rise_mid:        $sweep_rise_mid m  (shelf length $(round((sweep_rise_mid - sweep_shelf_break_end)/1e3, digits=1)) km)
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
- y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")
+ y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? ", velocity sponge in the outflow strip" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
  inflow_noise:    $(run_inflow_noise) x v0
@@ -241,6 +244,7 @@ ENV["SWEEP_SHOAL_Y0"] = string(run_shoal_y0)
 ENV["SWEEP_CREST_LENGTH"] = string(run_crest_length)
 ENV["SWEEP_INFLOW_NOISE"] = string(run_inflow_noise)
 ENV["SWEEP_OFFSHORE_FREE_SLIP"] = string(run_offshore_free_slip)
+ENV["SWEEP_OUTFLOW_SPONGE"] = string(run_outflow_sponge)
 ENV["SWEEP_BATHY"] = run_bathy
 ENV["SWEEP_TIP_DEPTH"] = string(run_tip_depth)
 ENV["SWEEP_TAPER_LENGTH"] = string(run_taper_length)

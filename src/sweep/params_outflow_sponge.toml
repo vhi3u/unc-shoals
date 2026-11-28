@@ -1,0 +1,103 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# OUTFLOW SPONGE TEST: the DSN_cape_*_bt runs again, with outflow_sponge = true
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. All three bounded-tracer summer-stratification runs
+# (params_diamond_strat.toml, in cluster_dsstrat) grew eddies in the
+# north-east (outflow, offshore) corner that are not physical. Offshore of the
+# jet edge the outflow target is nearly stagnant, and two open boundaries meet
+# there, which is where a radiation condition handles eddies worst.
+#
+# THE CHANGE. outflow_sponge = true adds a velocity sponge to the existing
+# north tracer strip: full width, last Ls = 20 km of y, u -> 0 and v -> v∞(x)
+# over 6 h (the inflow strip's rate). Everything else matches the _bt runs.
+# The analysis excludes y > Ly - 20 km (as it already did for the tracer strip).
+#
+# THE RUNS (labels _os), each one compared with its _bt twin:
+#   1  DSN_cape_v020_N2x38_bt_os   v0 = 0.20, N^2 x 3.8 (B1 summer)
+#   2  DSN_cape_v020_N2x6_bt_os    v0 = 0.20, N^2 x 6 (idealized)
+#   3  DSN_cape_v010_N2x38_bt_os   v0 = 0.10, N^2 x 3.8
+#
+# WHAT COUNTS AS WORKING:
+#   - the NE corner eddies are gone from y < Ly - 20 km;
+#   - the lee-bay eddies and the shoal wake match the _bt twin (the sponge is
+#     100 km downstream of the shoal; it should not reach back that far);
+#   - the alongshore transport through y = 120 km matches the _bt twin.
+# If eddies still pile up just south of the strip, something in the interior
+# is feeding them, and the sponge is only hiding the symptom.
+#
+# Cost ~1.2-1.7 h each on a V100. Submit:
+#   qsub src/sweep/submit_outflow_sponge.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label    = "DSN_cape_v020_N2x38_bt_os"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -5.0
+tip_depth    = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.2
+strat_scale_T = 8.59
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
+
+[[runs]]
+run_label    = "DSN_cape_v020_N2x6_bt_os"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -5.0
+tip_depth    = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.2
+strat_scale_T = 17.6
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
+
+[[runs]]
+run_label    = "DSN_cape_v010_N2x38_bt_os"
+bathy        = "diamond"
+cape_length  = 25000.0
+Zs           = -5.0
+tip_depth    = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma        = 4600.0
+Zsh          = -24.0
+shoreface_width = 10000.0
+break_distance  = 22000.0
+rise_width   = 2000.0
+Lx           = 80000.0
+Ly           = 160000.0
+shoal_y0     = 60000.0
+open_y       = true
+sim_days     = 60.0
+v0           = 0.1
+strat_scale_T = 8.59
+dx           = 250.0
+bounded_tracers = true
+outflow_sponge  = true
