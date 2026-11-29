@@ -15,12 +15,17 @@
 #
 # 'clipped' is OFF: vishoals' clip window (x 0-100 km, y 20-200 km) is for
 # the sweep domain; the LES is in its own (scaled) model units.
-# Vorticity limits: CLIMRO="[-2, 2]" ./run_vishoals_les.sh <simname>
+# Colour limits (each applies to the XY and XZ panels alike); override per run:
+#   CLIMU="[-1, 1]" CLIMV="[-1, 1]" CLIMRO="[-2, 2]" ./run_vishoals_les.sh <simname>
+# u and v default to +-0.5 m/s: the auto scale is set by the largest value in
+# the run (~1 m/s spikes at the cape tip), which washes out the wake.
 
 set -eu
 
 SIMNAME="${1:?Usage: $0 <simname>  (e.g. LES2p_DS_summer_S0_f2)}"
 CLIMRO="${CLIMRO:-[-1.0, 1.0]}"
+CLIMU="${CLIMU:-[-0.5, 0.5]}"
+CLIMV="${CLIMV:-[-0.5, 0.5]}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LES_ROOT="/glade/derecho/scratch/nguyen/unc-shoals/les"
@@ -49,6 +54,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 echo "=== Running vishoals for ${SIMNAME} ==="
 echo "    Data dir:   ${DATADIR}"
 echo "    Output dir: ${OUTDIR}"
+echo "    climu:      ${CLIMU}"
+echo "    climv:      ${CLIMV}"
 echo "    climRo:     ${CLIMRO}"
 cd "${ROOT}/tools"
 matlab -nodisplay -nosplash -r "\
@@ -61,6 +68,8 @@ matlab -nodisplay -nosplash -r "\
             'outdir', '${OUTDIR}', \
             'full_panel', true, \
             'fps', 15, \
+            'climu', ${CLIMU}, \
+            'climv', ${CLIMV}, \
             'climRo', ${CLIMRO}, \
             'clipped', false); \
     catch ME, \
