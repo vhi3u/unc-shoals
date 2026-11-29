@@ -24,6 +24,10 @@
 # script again picks every unfinished run up from its last checkpoint
 # (finished runs stop at once).
 #
+# The array defaults to 2-3: run 1 (DS_summer S0) finished on 2026-11-29.
+# Override with qsub -J 1-3 to include it. (No comments after a #PBS
+# directive: PBS reads the rest of the line as arguments.)
+#
 # .template: see the note in src/sweep/submit_diamond.pbs.template.
 #═══════════════════════════════════════════════════════════════════════════
 
@@ -36,7 +40,7 @@
 #PBS -q main
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
 #PBS -m abe
-#PBS -J 2-3   # run 1 (DS_summer S0) finished 2026-11-29; qsub -J 1-3 to include it
+#PBS -J 2-3
 
 module purge
 module load ncarenv-basic/24.12
