@@ -1,4 +1,4 @@
-# julia --project=. tools/check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv] [--dx METRES]
+# julia --project=. tools/check_cape_export.jl SWEEP_OUTPUT [--dx METRES]
 using NCDatasets
 using Printf
 using Statistics: mean
@@ -88,7 +88,7 @@ function gate_flux(gate, use)
     dye = mean(gate.dye[use])
     total = gate.area * sum(mean(gate.udye[use]))
     steady = gate.area * sum(u .* dye)
-    return (; volume=gate.area * sum(u), total, steady, eddy=total - steady)
+    return (; volume=gate.area * sum(u), total, eddy=total - steady)
 end
 
 function wake_eke(moments, use)
@@ -121,10 +121,8 @@ function summarize_run(run, edges)
         q_north = mean(downstream.volume[use])
         row = (; first_day, last_day, shelf_km=shelf.x / 1000, outer_km=outer.x / 1000,
                volume_mSv=near.volume / 1000, outer_volume_mSv=far.volume / 1000,
-               shelf_dye_mSv=near.total / 1000, shelf_mean_dye_mSv=near.steady / 1000,
-               shelf_eddy_dye_mSv=near.eddy / 1000, outer_dye_mSv=far.total / 1000,
-               outer_mean_dye_mSv=far.steady / 1000, outer_eddy_dye_mSv=far.eddy / 1000,
-               south_volume_mSv=q_south / 1000, north_volume_mSv=q_north / 1000,
+               shelf_dye_mSv=near.total / 1000, shelf_eddy_dye_mSv=near.eddy / 1000,
+               outer_dye_mSv=far.total / 1000, outer_eddy_dye_mSv=far.eddy / 1000,
                volume_residual_mSv=(q_south - q_north - near.volume - volume_tendency) / 1000,
                dye_residual_mSv=(mean(upstream.dye[use]) - mean(downstream.dye[use]) -
                                  near.total - dye_tendency) / 1000,
@@ -151,18 +149,23 @@ function paired_rows(label, shoal, cape)
     end
 end
 
+function print_transport_row(label, row)
+    @printf("  %-13s %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %12.3e\n",
+            label, row.volume_mSv, row.shelf_dye_mSv, row.shelf_eddy_dye_mSv,
+            row.outer_volume_mSv, row.outer_dye_mSv, row.outer_eddy_dye_mSv, row.wake_EKE_m2_s2)
+end
+
 function main(args)
-    usage = "Usage: check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv] [--dx METRES]"
+    usage = "Usage: check_cape_export.jl SWEEP_OUTPUT [--dx METRES]"
     dx = nothing
     if length(args) >= 2 && args[end-1] == "--dx"
         dx = tryparse(Float64, args[end])
         isnothing(dx) && error(usage)
         args = args[1:end-2]
     end
-    1 <= length(args) <= 2 && !any(startswith("--"), args) || error(usage)
-    root = abspath(args[1])
+    length(args) == 1 && !startswith(only(args), "--") || error(usage)
+    root = abspath(only(args))
     isdir(root) || error("Sweep output directory not found: $root")
-    output = length(args) == 2 ? args[2] : "cape_export_summary.csv"
     runs = TOML.parsefile(CAPE_TABLE)["runs"]
     if !isnothing(dx)
         runs = filter(run -> run["dx"] == dx, runs)
@@ -176,33 +179,31 @@ function main(args)
     edges = first_day:WINDOW_DAYS:last_day
     directories = Dict(label => cape_run_directory(root, label) for label in labels)
     summaries = Dict(label => summarize_run(directories[label], edges) for label in labels)
-    rows = NamedTuple[]
-    for label in labels
-        append!(rows, [(; run=label, row...) for row in summaries[label]])
-    end
-    println("Shoal minus cape for days $(first_day)–$(last_day). Positive offshore, transports in mSv.")
+    println("Positive transport is offshore. Transport in mSv, wake EKE in m²/s².")
     differences = Dict{String, NamedTuple}()
     for (shoal, cape) in zip(labels[1:2:end], labels[2:2:end])
         paired = paired_rows(replace(shoal, "_shoal" => "_difference"), summaries[shoal], summaries[cape])
-        append!(rows, paired)
         p = first(paired)
         differences[p.run] = p
         a, b = first(summaries[shoal]), first(summaries[cape])
         residual = max(abs(a.volume_residual_mSv), abs(b.volume_residual_mSv))
         dye_residual = max(abs(a.dye_residual_mSv), abs(b.dye_residual_mSv))
-        println(p.run)
-        @printf("  %.0f km: Δvolume=%+.3f  Δdye=%+.3f\n", p.shelf_km, p.volume_mSv, p.shelf_dye_mSv)
-        @printf("  %.0f km: Δvolume=%+.3f  Δdye=%+.3f\n", p.outer_km, p.outer_volume_mSv, p.outer_dye_mSv)
-        @printf("  Δwake EKE=%+.3e m²/s²  max |volume residual|=%.3f mSv\n", p.wake_EKE_m2_s2, residual)
+        println("\n", p.run)
+        @printf("  %-13s %29s %29s %12s\n", "", @sprintf("%.0f km", p.shelf_km), @sprintf("%.0f km", p.outer_km), "")
+        @printf("  %-13s %9s %9s %9s %9s %9s %9s %12s\n",
+                "Days / case", "Volume", "Dye", "Eddy dye", "Volume", "Dye", "Eddy dye", "Wake EKE")
+        for (a_window, b_window, delta) in zip(summaries[shoal], summaries[cape], paired)
+            println("  Days $(delta.first_day)–$(delta.last_day)")
+            print_transport_row("Shoal", a_window)
+            print_transport_row("Cape only", b_window)
+            print_transport_row("Difference", delta)
+        end
+        @printf("  Pooled max absolute shelf-budget residuals: volume %.3g mSv, dye %.3g mSv\n", residual, dye_residual)
         if residual >= abs(p.volume_mSv)
             println("  Volume residual is at least as large as the paired shelf-break signal.")
         end
         if dye_residual >= abs(p.shelf_dye_mSv)
             @printf("  Dye budget mismatch (up to %.3f mSv) is at least as large as the paired shelf-break signal.\n", dye_residual)
-        end
-        for field in (:volume_mSv, :outer_volume_mSv, :shelf_dye_mSv, :outer_dye_mSv, :wake_EKE_m2_s2)
-            low, high = extrema(row[field] for row in paired[2:end])
-            @printf("  %-18s %d-day range [%+.3g, %+.3g]\n", string(field), WINDOW_DAYS, low, high)
         end
     end
     coarse = get(differences, "DSX_summer_250_difference", nothing)
@@ -212,13 +213,6 @@ function main(args)
                 fine.volume_mSv - coarse.volume_mSv, fine.shelf_dye_mSv - coarse.shelf_dye_mSv,
                 fine.outer_dye_mSv - coarse.outer_dye_mSv, fine.wake_EKE_m2_s2 - coarse.wake_EKE_m2_s2)
     end
-    open(output, "w") do io
-        println(io, join(keys(first(rows)), ','))
-        for row in rows
-            println(io, join(values(row), ','))
-        end
-    end
-    println("Wrote pooled and $WINDOW_DAYS-day results to $output")
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__

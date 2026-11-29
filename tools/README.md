@@ -122,17 +122,17 @@ two 250 m pairs, run:
 
 ```sh
 julia --project=. tools/check_cape_export.jl \
-  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output cape_export_250m.csv --dx 250
+  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output --dx 250
 ```
 
 Omit `--dx 250` when the 125 m pair is also complete to include the
-summer resolution comparison. Use a different CSV filename to keep both summaries.
+summer resolution comparison. The summary is printed to the terminal.
 
 The summary uses the last two complete five-day windows, days 15–20 and 20–25
 for this pilot, plus their pooled average. Treat these as early wake and
 transport diagnostics while the flow may still be spinning up. It reports
-signed volume and tagged-water transport at 47 and 57 km, the mean and eddy
-contributions to tagged-water flux, and volume-mean EKE in the offshore wake
+signed volume and tagged-water transport at 47 and 57 km, the eddy
+contribution to tagged-water flux, and volume-mean EKE in the offshore wake
 box (52–65 km cross-shore, 85–130 km alongshore). The dye starts at zero and
 labels the inshore side of the incoming jet. Dye flux uses velocity times
 face-interpolated dye, so its budget mismatch also includes differences from
@@ -140,3 +140,17 @@ the model's WENO tracer flux. The shelf-box volume budget uses native face
 velocities and the change in free-surface storage. Compare each mismatch
 with the paired effect. Compare the paired effect across grids and time
 blocks before treating its sign or size as robust.
+
+To compare the old `Zs5_Ls40k` run with the 250 m cape pilot, use the saved
+3D averages. The comparison prints signed full-depth and offshore-only
+upper-25 m volume transport at 40 km and at each configuration's shelf
+break. It uses a common alongshore window relative to the shoal, along
+with the original `calc_Q_EKE` transport for the old run. It writes no files.
+
+```sh
+julia --project=. tools/compare_shoal_transport.jl \
+  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output
+```
+
+If the old run is outside this sweep tree or has duplicate copies, pass its
+directory as the second argument.
