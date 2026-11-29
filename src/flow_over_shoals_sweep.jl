@@ -23,6 +23,7 @@ using Statistics: mean
 # number, kinetic energy, Ertel PV) and the progress printer are a few lines
 # each with Oceananigans' own operators; see the output section.
 using SeawaterPolynomials.TEOS10
+import SeawaterPolynomials
 using Printf: @sprintf
 using NCDatasets
 using DataFrames
@@ -162,16 +163,31 @@ WIND_MODE_ID > 0 && !(WIND_PERIOD_DAYS > 0) && error("SWEEP_WIND_PERIOD_DAYS mus
 # unchanged, so salinity doubles as Zhao et al.'s freshwater tracer:
 # FWF = int u (S_ref - S)/S_ref. DS = 0 (the default) reproduces every
 # earlier run exactly.
+#
+# TEMPERATURE FRONT (SWEEP_FRONT_DT, K): the same shape, inshore COLDER by DT,
+# i.e. warm water offshore, the Gulf Stream side of a shelf-break front.
+#
+# THERMAL-WIND INFLOW (SWEEP_FRONT_TW = true, needs FRONT_DEPTH > 0). Without
+# it the inflow carries the front with a depth-uniform jet, out of balance.
+# With it, the jet gets the shear that balances the front, zero at depth and
+# surface-intensified, in the inflow strip, the open-boundary exterior, the
+# pinned transport, the boundary η and the initial state. With the coast to
+# the west, warm-offshore (DT > 0) gives NORTHWARD surface shear (with the
+# jet); fresh-inshore (DS > 0) gives SOUTHWARD (against it). Formulas, signs
+# and the test: src/front_profile.jl, tools/test_front_thermal_wind.jl.
+include(joinpath(@__DIR__, "front_profile.jl"))
 const FRONT_DS = parse(Float64, get(ENV, "SWEEP_FRONT_DS", "0.0"))
+const FRONT_DT = parse(Float64, get(ENV, "SWEEP_FRONT_DT", "0.0"))
 const FRONT_X = parse(Float64, get(ENV, "SWEEP_FRONT_X", "20000.0"))
 const FRONT_W = parse(Float64, get(ENV, "SWEEP_FRONT_WIDTH", "4000.0"))
 const FRONT_H = parse(Float64, get(ENV, "SWEEP_FRONT_DEPTH", "0.0"))
-FRONT_DS != 0 && !(FRONT_W > 0) && error("SWEEP_FRONT_WIDTH must be positive")
-@inline front_xshape(x) = 0.5 * (1 - tanh((x - FRONT_X) / FRONT_W))
-@inline front_zshape(z) = ifelse(FRONT_H > 0, exp(z / max(FRONT_H, 1e-6)), one(z))
-@inline S_front(x, z) = -FRONT_DS * front_xshape(x) * front_zshape(z)
+const FRONT_TW = get(ENV, "SWEEP_FRONT_TW", "false") == "true"
+(FRONT_DS != 0 || FRONT_DT != 0) && !(FRONT_W > 0) && error("SWEEP_FRONT_WIDTH must be positive")
+FRONT_TW && !(FRONT_H > 0) && error("SWEEP_FRONT_TW needs a surface-trapped front: SWEEP_FRONT_DEPTH > 0")
+@inline S_front(x, z) = -FRONT_DS * front_xshape(x, FRONT_X, FRONT_W) * front_zshape(z, FRONT_H)
+@inline T_front(x, z) = -FRONT_DT * front_xshape(x, FRONT_X, FRONT_W) * front_zshape(z, FRONT_H)
 
-@info "Wind mode: $WIND_MODE_NAME (period $WIND_PERIOD_DAYS d, duty $WIND_DUTY); front: DS=$FRONT_DS psu at x=$FRONT_X m, width $FRONT_W m, depth scale $FRONT_H m"
+@info "Wind mode: $WIND_MODE_NAME (period $WIND_PERIOD_DAYS d, duty $WIND_DUTY); front: DS=$FRONT_DS psu, DT=$FRONT_DT K at x=$FRONT_X m, width $FRONT_W m, depth scale $FRONT_H m, thermal-wind inflow $FRONT_TW"
 @info "Sweep parameters: Zs=$sweep_Zs, shoal_length=$sweep_shoal_length, shoal_start=$sweep_shoal_start, shoal_inner_width=$sweep_shoal_inner_width, sigma=$sweep_sigma, Zsh=$sweep_Zsh, shelf_break_end=$sweep_shelf_break_end, wind_stress=$sweep_wind_stress, v0=$sweep_v0"
 
 # build
@@ -556,6 +572,27 @@ const k2_fixed = 40 / 150e3     # offshore sigmoid, e-folding width 3750 m
     return 1 / (1 + exp(k2_fixed * (x - xS)))
 end
 
+# Thermal wind of the cross-shelf front (SWEEP_FRONT_TW; see the front block
+# and src/front_profile.jl). α and β are those of the EOS the model runs
+# (eos_choice), at the surface of the inflow water mass: exact for :linear,
+# within ~2% for :teos10 (tools/test_front_thermal_wind.jl).
+const FRONT_ALPHA, FRONT_BETA = if eos_choice === :teos10
+    let eos = TEOS10EquationOfState(reference_density=ρ₀),
+        T0 = T_south_pwl(0.0, params.T_south_v1), S0 = S_south_pwl(0.0, params.S_south_v1)
+        (SeawaterPolynomials.thermal_expansion(T0, S0, 0.0, eos),
+         SeawaterPolynomials.haline_contraction(T0, S0, 0.0, eos))
+    end
+else
+    let eos = SeawaterBuoyancy().equation_of_state
+        (eos.thermal_expansion, eos.haline_contraction)
+    end
+end
+const FRONT_GAMMA = front_gamma(FRONT_DT, FRONT_DS, FRONT_ALPHA, FRONT_BETA)
+const G_TW = 9.80665
+@inline v_tw(x, z) = FRONT_TW ? front_tw_v(x, z, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA, G_TW, f₀) : zero(x)
+FRONT_TW && @info @sprintf("Thermal-wind inflow: alpha %.3e, beta %.3e, surface speed at the front %+.3f m/s",
+                           FRONT_ALPHA, FRONT_BETA, v_tw(FRONT_X, 0.0))
+
 # velocity function
 if sigmoid_v_bc
     @inline function v∞(x, z, t, p)
@@ -566,11 +603,11 @@ if sigmoid_v_bc
         s2 = sigmoidal_s2(x)
         s = (s1 - 1) + s2
         sc = clamp(s, 0.0, 1.0)
-        return p.v₀ * sc
+        return p.v₀ * sc + v_tw(x, z)
     end
 else
     @inline function v∞(x, z, t, p)
-        return p.v₀
+        return p.v₀ + v_tw(x, z)
     end
 end
 
@@ -583,7 +620,7 @@ const east_mask = PiecewiseLinearMask{:x}(center=params.Lx, width=params.Le)
 const global_params = params
 @inline v_target_inflow(x, y, z, t) = v∞(x, z, t, global_params)
 
-@inline T_target_south(x, y, z, t) = T_south_pwl(z, global_params.T_south_v1)
+@inline T_target_south(x, y, z, t) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z)
 # + S_front: the inflow strip resupplies the cross-shelf front (zero when
 # SWEEP_FRONT_DS = 0).
 @inline S_target_south(x, y, z, t) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z)
@@ -707,8 +744,10 @@ if open_y
     #                    Flather fights the jet's own balance.
     #   T, S             TracerReservoir: the exterior water mass (south profile,
     #                    plus the front if one is set) enters on inflow.
-    @inline v_in(x) = v∞(x, 0.0, 0.0, global_params)
-    @inline v_ext_bc(x, z, t) = v_in(x)
+    # v_in is the depth-uniform jet; v_tw (zero unless SWEEP_FRONT_TW) the
+    # front's thermal-wind shear, which the exterior state carries too.
+    @inline v_in(x) = v∞(x, 0.0, 0.0, global_params) - v_tw(x, 0.0)
+    @inline v_ext_bc(x, z, t) = v_in(x) + v_tw(x, z)
 
     # Net inflow transport over the wet part of the y = 0 section, computed on
     # the actual grid so the pinned target is exactly what the interior holds.
@@ -716,19 +755,27 @@ if open_y
     zc_cpu = Array(znodes(grid, Center()))
     Δx_in = params.Lx / params.Nx
     Δz_in = params.Lz / params.Nz
-    Q_in = sum(v_in(xi) * Δx_in * Δz_in * count(zk -> zk > slope_bottom(xi, 0.0), zc_cpu) for xi in xc_cpu)
+    Q_in = sum((v_in(xi) + v_tw(xi, zk)) * Δx_in * Δz_in
+               for xi in xc_cpu for zk in zc_cpu if zk > slope_bottom(xi, 0.0))
     @info @sprintf("open y: inflow transport pinned at %.3e m^3/s", Q_in)
 
     # Discrete form (i, k, grid, clock, fields), as Flather's (U, η) tuple
     # requires; column depth from the immersed grid, which is GPU-safe.
-    @inline V_ext_bc(i, k, grid, clock, fields) = v_in(xnode(i, grid, Center())) * static_column_depthᶜᶜᵃ(i, 1, grid)
+    @inline function V_ext_bc(i, k, grid, clock, fields)
+        x, h = xnode(i, grid, Center()), static_column_depthᶜᶜᵃ(i, 1, grid)
+        V_tw = FRONT_TW ? front_tw_V(x, h, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA, G_TW, f₀) : zero(x)
+        return v_in(x) * h + V_tw
+    end
     # ∫ of the sigmoid jet (k1_fixed, k2_fixed, xC = 3 km, xS = JET_XS); its clamp
     # is never active, so the integral is exact.
     @inline Fjet(x) = log1p(exp(k1_fixed * (x - 3e3))) / k1_fixed - x - log1p(exp(-k2_fixed * (x - JET_XS))) / k2_fixed
-    @inline η_geo(x) = f₀ / 9.80665 * global_params.v₀ * (Fjet(x) - Fjet(0.0))
+    # + the front's share: g dη/dx = f v_tw(x, 0), so the thermal-wind jet is
+    # geostrophic at the surface and the flow below it is the depth-uniform jet
+    @inline η_tw(x) = FRONT_TW ? front_tw_η(x, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) - front_tw_η(0.0, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) : zero(x)
+    @inline η_geo(x) = f₀ / 9.80665 * global_params.v₀ * (Fjet(x) - Fjet(0.0)) + η_tw(x)
     @inline η_ext_bc(i, k, grid, clock, fields) = η_geo(xnode(i, grid, Center()))
 
-    @inline T_ext_y(x, z, t) = T_south_pwl(z, 24.5378)
+    @inline T_ext_y(x, z, t) = T_south_pwl(z, 24.5378) + T_front(x, z)
     @inline S_ext_y(x, z, t) = S_south_pwl(z, 35.5830) + S_front(x, z)
 
     south_scheme = ObliqueRadiation(inflow_timescale=1hour, outflow_timescale=30days)
@@ -1082,8 +1129,14 @@ vS = Field(v_c * S)
 wT = Field(w_c * T)
 wS = Field(w_c * S)
 
+# Reynolds stresses for the eddy energy budget (tools/energy_conversion.jl):
+# shear production -<u'v'> dV/dx etc. (barotropic) against <w'b'> (baroclinic)
+uv = Field(u_c * v_c)
+uw = Field(u_c * w_c)
+vw = Field(v_c * w_c)
+
 slice_fields = (; u_c, v_c, w_c, T, S, Ro, KE, PV)
-tavg_fields = (; u_c, v_c, w_c, uu, vv, ww, T, S, uT, uS, vT, vS, wT, wS)
+tavg_fields = (; u_c, v_c, w_c, uu, vv, ww, uv, uw, vw, T, S, uT, uS, vT, vS, wT, wS)
 
 # (1) 2D snapshots (every 1 day)
 # Surface XY slice (top layer)
@@ -1165,6 +1218,10 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["front_x"] = FRONT_X
     ds.attrib["front_width"] = FRONT_W
     ds.attrib["front_depth"] = FRONT_H
+    ds.attrib["front_dt"] = FRONT_DT
+    ds.attrib["front_tw"] = Int(FRONT_TW)
+    ds.attrib["front_alpha"] = FRONT_ALPHA
+    ds.attrib["front_beta"] = FRONT_BETA
     ds.attrib["v0"] = sweep_v0
     ds.attrib["open_y"] = Int(open_y)
     ds.attrib["inflow_noise"] = INFLOW_NOISE
@@ -1192,10 +1249,10 @@ if pickup === false
     if gradient_IC
         @inline α_lin(y) = clamp(y / global_params.Ly, 0.0, 1.0)
         @inline blend(a, b, α) = (1 - α) * a + α * b
-        @inline Tᵢ(x, y, z) = blend(T_south_pwl(z, global_params.T_south_v1), T_north_pwl(z, global_params.T_north_v1), α_lin(y))
+        @inline Tᵢ(x, y, z) = blend(T_south_pwl(z, global_params.T_south_v1), T_north_pwl(z, global_params.T_north_v1), α_lin(y)) + T_front(x, z)
         @inline Sᵢ(x, y, z) = blend(S_south_pwl(z, global_params.S_south_v1), S_north_pwl(z, global_params.S_north_v1), α_lin(y)) + S_front(x, z)
     else
-        @inline Tᵢ(x, y, z) = T_south_pwl(z, global_params.T_south_v1)
+        @inline Tᵢ(x, y, z) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z)
         @inline Sᵢ(x, y, z) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z)
     end
 

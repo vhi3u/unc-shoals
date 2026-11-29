@@ -123,6 +123,8 @@ sweep_front_ds = Float64(get(this_run, "front_ds", 0.0))
 sweep_front_x = Float64(get(this_run, "front_x", 20000.0))
 sweep_front_width = Float64(get(this_run, "front_width", 4000.0))
 sweep_front_depth = Float64(get(this_run, "front_depth", 0.0))
+sweep_front_dt = Float64(get(this_run, "front_dt", 0.0))
+sweep_front_tw = Bool(get(this_run, "front_tw", false))
 # Open south/north boundaries instead of a periodic channel (Oceananigans >= 0.118).
 sweep_open_y = Bool(get(this_run, "open_y", false))
 # Alongshore domain length, the shoal's alongshore centre, and the crest length
@@ -173,7 +175,7 @@ run_cape_length = Float64(get(this_run, "cape_length", 0.0))
  inflow_noise:    $(run_inflow_noise) x v0
  bottom drag:     $(run_offshore_free_slip ? "shelf only (free slip offshore)" : "everywhere")
  bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")
- Front:           dS = $sweep_front_ds psu at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
+ Front:           dS = $sweep_front_ds psu, dT = $sweep_front_dt K (thermal-wind inflow $sweep_front_tw) at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
  v0:              $sweep_v0 m/s
  dx:              $sweep_dx m
  sim_days:        $sweep_sim_days days
@@ -239,6 +241,8 @@ ENV["SWEEP_FRONT_DS"] = string(sweep_front_ds)
 ENV["SWEEP_FRONT_X"] = string(sweep_front_x)
 ENV["SWEEP_FRONT_WIDTH"] = string(sweep_front_width)
 ENV["SWEEP_FRONT_DEPTH"] = string(sweep_front_depth)
+ENV["SWEEP_FRONT_DT"] = string(sweep_front_dt)
+ENV["SWEEP_FRONT_TW"] = string(sweep_front_tw)
 ENV["SWEEP_OPEN_Y"] = string(sweep_open_y)
 ENV["SWEEP_LY"] = string(run_Ly)
 ENV["SWEEP_LX"] = string(run_Lx)

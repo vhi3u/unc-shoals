@@ -1,0 +1,223 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# BAROCLINIC TESTS: is the shoal problem barotropic, and what does a front add?
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Every run is the Diamond cape at v0 = 0.10 m/s (Han et al. 2022 shelf means
+# are 3-9 cm/s), 250 m, 50 days, matched to DSV_v0100_shoal/_cape in
+# params_speed_ladder.toml. Consecutive entries are shoal / cape-only pairs;
+# the shoal's effect is their difference.
+#
+# OPTION 1 -- DOES THE SHOAL MAKE ITS OWN FRONT? (runs 1-2)
+#   The 5 m crest is mixed top to bottom by bottom drag while the water around
+#   it stays stratified, so a barotropic jet over a shoal can still build a
+#   density front at its edges and feed eddies baroclinically.
+#   1-2  DSB_mixed_v0100_shoal/_cape   homogeneous T/S (strat_scale = 0)
+#   Read against DSV_v0100_shoal/_cape (summer stratification): with no
+#   stratification there is no APE to release. If the stratified shoal run
+#   sheds more or carries more EKE than the homogeneous one, baroclinic
+#   conversion matters. Measure it directly in every run with
+#     julia --project=. tools/energy_conversion.jl <time_avg_3d file>
+#   (BC = <w'b'> against shear production; |∇h B| shoal minus cape-only).
+#
+# OPTION 3 -- A SHELF / GULF STREAM FRONT WITH A BALANCED INFLOW (runs 3-6)
+#   Warm water offshore, colder shelf water inshore of the shelf break
+#   (front_x = 47 km = cape_length + break_distance, where the jet's offshore
+#   edge already sits), surface-trapped (front_depth = 10 m), 4 km half-width.
+#   front_tw = true gives the inflow the thermal-wind shear that balances it:
+#   NORTHWARD and surface-intensified, with the jet. Surface speed added at
+#   the front (linear EOS, alpha = 1.67e-4):
+#     front_dt = 1.5 K  →  +0.036 m/s        front_dt = 3.0 K  →  +0.072 m/s
+#   3-4  DSB_front15_v0100_shoal/_cape
+#   5-6  DSB_front30_v0100_shoal/_cape
+#   The cape-only twins give the front's own instability; the shoal minus
+#   cape difference is how the shoal changes it. The shoal's offshore end
+#   (crest to 42 km, taper to 45 km) reaches the front's inshore edge, as
+#   Diamond Shoals reaches the Gulf Stream's.
+#   Test of the front code: julia --project=. tools/test_front_thermal_wind.jl
+#
+# Needs the Reynolds-stress output (uv, uw, vw) added on 2026-11-29.
+# Cost: as the speed ladder at v0 = 0.10, ~1.5-2 h each on a V100.
+# Submit:  qsub src/sweep/submit_baroclinic_derecho.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "DSB_mixed_v0100_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 0.0
+strat_scale_S = 0.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSB_mixed_v0100_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 0.0
+strat_scale_S = 0.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSB_front15_v0100_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+front_dt = 1.5
+front_x = 47000.0
+front_width = 4000.0
+front_depth = 10.0
+front_tw = true
+
+[[runs]]
+run_label = "DSB_front15_v0100_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+front_dt = 1.5
+front_x = 47000.0
+front_width = 4000.0
+front_depth = 10.0
+front_tw = true
+
+[[runs]]
+run_label = "DSB_front30_v0100_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+front_dt = 3.0
+front_x = 47000.0
+front_width = 4000.0
+front_depth = 10.0
+front_tw = true
+
+[[runs]]
+run_label = "DSB_front30_v0100_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+front_dt = 3.0
+front_x = 47000.0
+front_width = 4000.0
+front_depth = 10.0
+front_tw = true
