@@ -31,11 +31,13 @@ load_matlab_modules() {
 
     if [[ "${1:-}" == video ]] && ! command -v ffmpeg >/dev/null 2>&1; then
         case "$cluster" in
-            casper|derecho) module load ffmpeg 2>/dev/null || true ;;
+            casper|derecho)
+                module load ffmpeg 2>/dev/null || true
+                if ! command -v ffmpeg >/dev/null 2>&1 && ! command -v julia >/dev/null 2>&1; then
+                    module load julia/1.11.2 || true
+                fi
+                ;;
         esac
-        if [[ "$(uname -s)" == Linux ]] && ! command -v ffmpeg >/dev/null 2>&1; then
-            printf 'WARNING: ffmpeg is unavailable. Animations will be saved as AVI.\n' >&2
-        fi
     fi
 }
 

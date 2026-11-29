@@ -34,9 +34,21 @@ cd /glade/work/nguyen/unc-shoals/tools
 ```
 
 The MATLAB runners use `load_matlab.sh` to detect the cluster and load
-`ncarenv/24.12` and `matlab/R2024b` on either system. Video runners use
-`ffmpeg` for MP4 when it is available. To load the same environment in an
+`ncarenv/24.12` and `matlab/R2024b` on either system. To load the same environment in an
 interactive shell, run `source ./load_matlab.sh` from `tools/`.
+
+### MP4 conversion
+
+Vishoals converts its AVI output to MP4 automatically. The shared converter
+tries an FFmpeg executable on PATH or in the module system, then uses the
+FFmpeg binary bundled with the Julia project's existing Plots dependency.
+From the repository root, run the same converter to process all existing
+AVIs in `animations/` without rerendering. Pass filenames to select specific
+AVIs and set `KEEP_AVI=1` to retain the originals after conversion.
+
+```sh
+./tools/convert_avi_to_mp4.sh
+```
 
 ## Third-party toolboxes — not in git
 

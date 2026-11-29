@@ -11,15 +11,9 @@
 #   FPS=15       frame rate of the output (default 15)
 #   KEEP_AVI=1   keep the .avi after a successful conversion (default: delete it)
 
-ANIM_DIR="/glade/work/nguyen/unc-shoals/animations"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+ANIM_DIR="${ROOT}/animations"
 FPS="${FPS:-15}"
-
-# ffmpeg from the module system (outside MATLAB, so no library clash)
-module load ffmpeg 2>/dev/null
-if ! command -v ffmpeg >/dev/null 2>&1; then
-    echo "Error: ffmpeg not found. Check 'module avail ffmpeg' and load the listed version."
-    exit 1
-fi
 
 # Files to convert: arguments, or all .avi in the animations folder
 if [ "$#" -gt 0 ]; then
@@ -34,21 +28,51 @@ if [ "${#files[@]}" -eq 0 ]; then
     exit 0
 fi
 
+if ! command -v ffmpeg >/dev/null 2>&1 && type module >/dev/null 2>&1; then
+    module load ffmpeg 2>/dev/null || true
+fi
+if command -v ffmpeg >/dev/null 2>&1; then
+    encoder=(ffmpeg)
+else
+    if ! command -v julia >/dev/null 2>&1 && type module >/dev/null 2>&1; then
+        module load julia/1.11.2 || exit $?
+    fi
+    if ! command -v julia >/dev/null 2>&1; then
+        echo "Error: neither FFmpeg nor Julia is available. See tools/README.md." >&2
+        exit 1
+    fi
+    # Plots already brings FFMPEG_jll into both project manifests.
+    encoder=(julia --startup-file=no --project="$ROOT" -e '
+        package = Base.require(Base.PkgId(Base.UUID("b22a6f82-2f65-5046-a5b2-351ab43fb4e5"), "FFMPEG_jll"))
+        Base.invokelatest() do
+            ffmpeg = package.ffmpeg()
+            run(`$ffmpeg $ARGS`)
+        end
+    ' --)
+fi
+
+status=0
 for avi in "${files[@]}"; do
-    [ -f "$avi" ] || { echo "Skip (not found): $avi"; continue; }
+    if [ ! -f "$avi" ]; then
+        echo "Skip (not found): $avi" >&2
+        status=1
+        continue
+    fi
     mp4="${avi%.avi}.mp4"
     echo "Converting: $avi"
-    # H.264 needs even width/height -> round down to even
-    # Same settings as video_writer_finish.m, so converting by hand does not
-    # quietly produce a worse file than the in-MATLAB path. x264 defaults to
-    # CRF 23, which is tuned for camera footage and discards exactly what a
-    # figure is made of: one-pixel text and thin contour lines.
-    if ffmpeg -y -loglevel error -i "$avi" -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p \
-           -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -r "$FPS" "$mp4"; then
+    # Only replace the MP4 after a successful encode. H.264 needs even
+    # dimensions, and CRF 16 preserves fine lines and text in the figures.
+    temp_mp4="$(mktemp "${mp4}.tmp.XXXXXX")" || exit 1
+    if "${encoder[@]}" -y -loglevel error -i "$avi" -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p \
+           -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -r "$FPS" -f mp4 "$temp_mp4" &&
+           mv -f -- "$temp_mp4" "$mp4"; then
         echo "  -> $mp4"
-        [ "${KEEP_AVI:-0}" = "1" ] || rm -f "$avi"
+        [ "${KEEP_AVI:-0}" = "1" ] || rm -f -- "$avi" || status=1
     else
-        echo "  Conversion failed; kept $avi"
+        rm -f -- "$temp_mp4"
+        echo "  Conversion failed; kept $avi" >&2
+        status=1
     fi
 done
+exit "$status"
 
