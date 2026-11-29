@@ -12,10 +12,7 @@ OUTDIR="/glade/work/nguyen/unc-shoals/animations/"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools/"
 
 # Load environment
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running KE vs Mean Comparison Bulk ==="
 echo "    Cluster:    ${CLUSTER_NAME}"

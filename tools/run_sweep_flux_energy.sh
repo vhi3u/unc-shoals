@@ -18,10 +18,7 @@ if [ ! -d "${DATADIR}" ]; then
 fi
 
 # ---------- module setup ----------
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "═══════════════════════════════════════════════════════"
 echo "  Run tag:    ${RUN_TAG}"

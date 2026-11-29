@@ -10,11 +10,8 @@
 CLUSTER_NAME="${1:-cluster13_111_117}"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools/" # Adjust if scripts are elsewhere
 
-# Module environment (standard for NCAR/Casper/Derecho)
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+# Load MATLAB modules for the current host.
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running Offshore Velocity Comparison ==="
 echo "    Cluster:    ${CLUSTER_NAME}"

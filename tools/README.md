@@ -26,20 +26,23 @@ hand-reconciled. Edit locally, commit, pull.
 
 The old `vnmain/matlabvis` directory is superseded. Do not edit there.
 
-## Running a script on Casper
+## Running MATLAB analysis on Casper or Derecho
 
 ```bash
 cd /glade/work/nguyen/unc-shoals/tools
-./run_vishoals.sh [cluster_name]
+./run_vishoals.sh <run_tag> [cluster_name]
 ```
 
-Each `run_*.sh` purges modules, loads `ncarenv-basic/23.10`, `ncarenv/23.10`
-and `matlab/R2024a`, then calls its `.m` entry point.
+The MATLAB runners use `load_matlab.sh` to detect the cluster and load
+`ncarenv/24.12` and `matlab/R2024b` on either system. Video runners use
+`ffmpeg` for MP4 when it is available. To load the same environment in an
+interactive shell, run `source ./load_matlab.sh` from `tools/`.
 
 ## Third-party toolboxes — not in git
 
-`gsw_matlab_v3_06_16/`, `cmocean/` and `pmkmp/` live only on Casper and are
-gitignored. A clone anywhere else must install them before the runners work.
+`gsw_matlab_v3_06_16/`, `cmocean/` and `pmkmp/` are gitignored. Use the
+shared GLADE checkout with the toolboxes installed under `tools/` on either
+cluster, or install them for a new checkout.
 
 ## Known issues
 

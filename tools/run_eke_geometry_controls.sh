@@ -22,10 +22,7 @@ set -u
 CLUSTER="${1:-cluster_geometry}"
 WINDOW="${2:-}"
 
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== EKE geometry controls ==="
 echo "    Cluster: ${CLUSTER}"

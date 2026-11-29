@@ -8,10 +8,7 @@
 
 CLUSTER_NAME="${1:-cluster_Fnnie_1_19}"
 
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 
 echo "=== Animating reference case (Zs5_Ls40k) ==="
 echo "    Cluster:          ${CLUSTER_NAME}"

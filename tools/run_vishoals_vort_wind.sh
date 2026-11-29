@@ -27,11 +27,8 @@ if [ ${#SIGNS[@]} -eq 0 ]; then
     SIGNS=(negative positive)
 fi
 
-# Load NCAR Casper environment
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+# Load MATLAB modules for the current host.
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 
 echo "=== Running Wind-Sweep Vorticity Still ==="
 echo "    Cluster:          ${CLUSTER_NAME}"

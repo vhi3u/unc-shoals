@@ -9,11 +9,8 @@
 # Default to cluster13_111_117 if no argument provided
 CLUSTER_NAME="${1:-cluster_Cnnie_1_15}"
 
-# Load NCAR Casper environment
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+# Load MATLAB modules for the current host.
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running 3-Panel Offshore Flux Diagnostic ==="
 echo "    Cluster:          ${CLUSTER_NAME}"

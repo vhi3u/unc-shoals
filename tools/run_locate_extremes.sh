@@ -9,10 +9,7 @@
 # first appear; writes animations/extremes_<label>.png.
 set -u
 [ "$#" -lt 1 ] && { sed -n '2,8p' "$0"; exit 1; }
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 cd "$(dirname "$0")"
 for r in "$@"; do
     matlab -nodisplay -nosplash -r "try, locate_extremes('${r}'); catch ME, fprintf('Error: %s\n', getReport(ME, 'extended')); end; exit" \

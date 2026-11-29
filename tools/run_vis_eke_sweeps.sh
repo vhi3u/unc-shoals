@@ -15,11 +15,8 @@ CLUSTER_NAME="${1:-cluster_Fnnie_1_19}"
 # read_level/read_block index vsize(4), the final record in time_avg_3d.
 LEVEL="${2:-depth_avg}"
 
-# Load NCAR Casper environment
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+# Load MATLAB modules for the current host.
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running Surface EKE Sweep Figure ==="
 echo "    Cluster:          ${CLUSTER_NAME}"

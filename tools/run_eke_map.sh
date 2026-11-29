@@ -25,10 +25,7 @@ if [ ! -d "${DATADIR}" ]; then
     exit 1
 fi
 
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running eke_map ==="
 echo "    Run tag:    ${RUN_TAG}"

@@ -33,14 +33,7 @@ ENDTOEND="${ENDTOEND:-0}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
-
-# ffmpeg is not needed by the benchmark itself (it writes AVI and deletes it),
-# but ENDTOEND calls vishoals, which transcodes.
-module load ffmpeg 2>/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 
 echo "=== bench_animation ==="
 echo "    Run:      ${RUN_TAG}"

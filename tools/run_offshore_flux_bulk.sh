@@ -16,10 +16,7 @@ if [ ! -d "${DATADIR}" ]; then
     echo "ERROR: cluster directory not found: ${DATADIR}"
     exit 1
 fi
-module purge
-module load ncarenv-basic/23.10
-module load ncarenv/23.10
-module load matlab/R2024a
+source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 echo "=== Running offshore_flux_bulk ==="
 echo "    Cluster:    ${CLUSTER_NAME}"
 echo "    Data dir:   ${DATADIR}"
