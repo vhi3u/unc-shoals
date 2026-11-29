@@ -1,0 +1,249 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SPEED LADDER: Diamond Shoals cape, shoal vs cape-only, v0 = 0.05-0.15 m/s
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. At v0 = 0.20 the shoal's wake stays a thin, steady vorticity ribbon;
+# at 0.065 (DS_cape_v0065, 500 m) and 0.10 (B_narrow_open_v0p10_500) the lee
+# fills with eddies, and seeding the inflow (B_narrow_open_seed*) did not
+# change that. Han et al. (2022) moorings near Hatteras give depth-mean
+# along-shelf flows of 3-9 cm/s, so 0.20 is a strong-event speed. This ladder
+# finds where shedding switches off, as a regime diagram for the barotropic
+# problem: Ro = v0/(f W) and E = C_d v0/(f h_crest) both scale with v0 here.
+# A second axis (crest depth or C_d) is needed later to tell them apart.
+#
+# THE RUNS (consecutive entries are matched pairs; shoal minus cape is the
+# shoal's effect, as in params_cape_export.toml). Everything matches
+# DSX_summer_250_shoal/_cape (B1 summer stratification, 250 m, open y,
+# outflow sponge, no wind), which are the v0 = 0.20 rung and are not rerun.
+#   1-2  DSV_v0050_shoal/_cape    v0 = 0.050   100 d
+#   3-4  DSV_v0075_shoal/_cape    v0 = 0.075    70 d
+#   5-6  DSV_v0100_shoal/_cape    v0 = 0.100    50 d
+#   7-8  DSV_v0150_shoal/_cape    v0 = 0.150    35 d
+#
+# RUN LENGTH. sim_days ~ 25 d x (0.20 / v0), so every run sees the same number
+# of advective passes as the 25-day v0 = 0.20 pilot (rounded up to 5 d).
+# Compare runs over the same LAST fraction of each run (e.g. the final 40%),
+# not the same number of days.
+#
+# The shoal is removed in the _cape twins by Zs = tip_depth = -50 m (see
+# params_cape_noshoal.toml for the check that this leaves the cape intact).
+#
+# Cost: 250 m on this domain ~1.2-1.7 h per 60 d on a V100, so <= ~3 h.
+# Submit:  qsub src/sweep/submit_speed_ladder_derecho.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "DSV_v0050_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 100.0
+v0 = 0.05
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0050_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 100.0
+v0 = 0.05
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0100_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0100_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.1
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0150_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 35.0
+v0 = 0.15
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSV_v0150_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 35.0
+v0 = 0.15
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
