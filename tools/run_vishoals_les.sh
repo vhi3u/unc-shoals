@@ -15,17 +15,17 @@
 #
 # 'clipped' is OFF: vishoals' clip window (x 0-100 km, y 20-200 km) is for
 # the sweep domain; the LES is in its own (scaled) model units.
-# Colour limits (each applies to the XY and XZ panels alike); override per run:
-#   CLIMU="[-1, 1]" CLIMV="[-1, 1]" CLIMRO="[-2, 2]" ./run_vishoals_les.sh <simname>
-# u and v default to +-0.5 m/s: the auto scale is set by the largest value in
-# the run (~1 m/s spikes at the cape tip), which washes out the wake.
+# Colour limits, optional, each for the XY and XZ panels alike. u and v are
+# auto-scaled unless given; Ro defaults to [-1, 1]:
+#   CLIMU="[-0.5, 0.5]" CLIMV="[-0.5, 0.5]" ./run_vishoals_les.sh <simname>
+#   CLIMRO="[-2, 2]" ./run_vishoals_les.sh <simname>
 
 set -eu
 
 SIMNAME="${1:?Usage: $0 <simname>  (e.g. LES2p_DS_summer_S0_f2)}"
 CLIMRO="${CLIMRO:-[-1.0, 1.0]}"
-CLIMU="${CLIMU:-[-0.5, 0.5]}"
-CLIMV="${CLIMV:-[-0.5, 0.5]}"
+CLIMU="${CLIMU:-}"
+CLIMV="${CLIMV:-}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LES_ROOT="/glade/derecho/scratch/nguyen/unc-shoals/les"
@@ -54,9 +54,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 echo "=== Running vishoals for ${SIMNAME} ==="
 echo "    Data dir:   ${DATADIR}"
 echo "    Output dir: ${OUTDIR}"
-echo "    climu:      ${CLIMU}"
-echo "    climv:      ${CLIMV}"
+echo "    climu:      ${CLIMU:-auto}"
+echo "    climv:      ${CLIMV:-auto}"
 echo "    climRo:     ${CLIMRO}"
+# vishoals rejects an empty climu/climv, so pass them only when given
+UV_ARGS=""
+[ -n "${CLIMU}" ] && UV_ARGS="${UV_ARGS}'climu', ${CLIMU}, "
+[ -n "${CLIMV}" ] && UV_ARGS="${UV_ARGS}'climv', ${CLIMV}, "
 cd "${ROOT}/tools"
 matlab -nodisplay -nosplash -r "\
     addpath(genpath('gsw_matlab_v3_06_16')); \
@@ -68,8 +72,7 @@ matlab -nodisplay -nosplash -r "\
             'outdir', '${OUTDIR}', \
             'full_panel', true, \
             'fps', 15, \
-            'climu', ${CLIMU}, \
-            'climv', ${CLIMV}, \
+            ${UV_ARGS} \
             'climRo', ${CLIMRO}, \
             'clipped', false); \
     catch ME, \
