@@ -106,6 +106,16 @@ const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "tru
 # across its full width (false = tracer-only strip, every run before
 # 2026-11-28). See the outflow-strip block by the sponges.
 const OUTFLOW_SPONGE = get(ENV, "SWEEP_OUTFLOW_SPONGE", "false") == "true"
+# Open y + open east: hold the east boundary's exterior sea level at the
+# inflow's geostrophic level, eta_geo(Lx), instead of 0 (false = 0, every run
+# before 2026-11-29). See the east-boundary block.
+const EAST_ETA_GEO = get(ENV, "SWEEP_EAST_ETA_GEO", "false") == "true"
+# Open east: a nudging strip inside the radiation boundary, this wide (m; 0 =
+# none, every run before 2026-11-29), relaxing u -> 0, v -> v∞(x), T and S to
+# the inflow profiles at a rate ramping linearly from 0 at its inner edge to
+# 1 / EAST_SPONGE_DAYS at x = Lx. See the sponge block.
+const EAST_SPONGE_WIDTH = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_WIDTH", "0.0"))
+const EAST_SPONGE_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_DAYS", "1.0"))
 # Which bathymetry: "param" (dshoal_vn_param.jl, every run before 2026-11-27)
 # or "diamond" (dshoal_diamond.jl: Diamond Shoals' measured shape, optionally
 # with a land cape). The diamond keys below are read only for "diamond"; it
@@ -708,6 +718,25 @@ if true
         end
     end
 
+    # EAST_SPONGE_WIDTH > 0: a nudging layer inside the open east boundary
+    # (Marchesiello et al. 2001), as the outflow strip is for the north. With
+    # no flow offshore of the jet (v∞ = 0 past the shelf break) nothing carries
+    # the cape's and shoal's eddies out, so they merge into large vortices and
+    # pile up against the radiation boundary. u -> 0 matches the east
+    # boundary's zero target transport; v -> v∞(x), which is 0 offshore
+    # unless a front is imposed. Exclude x > Lx - EAST_SPONGE_WIDTH in the
+    # analysis.
+    if open_east && EAST_SPONGE_WIDTH > 0
+        east_strip = PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
+        east_rate = 1 / (EAST_SPONGE_DAYS * days)
+        astuple(a) = a isa Tuple ? a : (a,)
+        u_sponge_inflow = (astuple(u_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=0.0))
+        v_sponge_inflow = (astuple(v_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=v_target_inflow))
+        T_sponge_inflow = (astuple(T_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=T_target))
+        S_sponge_inflow = (astuple(S_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=S_target))
+        @info @sprintf("East nudging strip: x > %.1f km, rate up to 1/%.2f d", (params.Lx - EAST_SPONGE_WIDTH) / 1e3, EAST_SPONGE_DAYS)
+    end
+
     # With open_east the east sponges are NOT applied. A sponge relaxing u -> 0
     # at an open boundary fights the radiation condition directly, and the T/S
     # sponge is redundant because the open BC prescribes the exterior on inflow.
@@ -855,8 +884,24 @@ if open_east
     # Barotropic transport: exterior (U, η) = (0, 0). This is what holds the net
     # mass flux at zero. Omit it and the baroclinic mode radiates while the
     # barotropic mode reflects off a closed boundary — worse than either choice.
+    #
+    # EAST_ETA_GEO (open y): the exterior η must be the level the interior
+    # actually sits at there. With open y the inflow jet is geostrophic, so η
+    # rises by η_geo(Lx) = f v0 ∫ jet dx / g across the shelf (≈ 1.9 cm at
+    # v0 = 0.05 with the 3-47 km Diamond jet, ∝ v0), and the run starts with
+    # η = η_geo(x) everywhere. An exterior η of 0 then puts a step of
+    # η_geo(Lx) at the east boundary that the south and north boundaries,
+    # holding η_geo(Lx), do not share. η_geo(Lx) is constant along the
+    # boundary, so (U, η) = (0, η_geo(Lx)) is still a zero-transport exterior.
+    # A consistency fix only: in a 6-day test (v0 = 0.05, 1.3 km) it changed
+    # little. The 0.3-0.4 m/s northward jet that grows along x = Lx in every
+    # open-y run is baroclinic (isotherms pushed ~15 m down against the
+    # boundary, a coastal-trapped signal the radiation condition partly
+    # reflects); the east nudging strip (EAST_SPONGE_WIDTH) is what removes it.
+    η_east = open_y && EAST_ETA_GEO ? η_geo(params.Lx) : 0.0
+    η_east != 0 && @info @sprintf("East boundary: exterior η = η_geo(Lx) = %.4f m", η_east)
     U_bcs = FieldBoundaryConditions(ib_grid, (Face(), Center(), nothing);
-        east=GravityWaveRadiationBoundaryCondition((0.0, 0.0)))
+        east=GravityWaveRadiationBoundaryCondition((0.0, η_east)))
 else
     T_bcs = FieldBoundaryConditions(; Ty...)
     S_bcs = FieldBoundaryConditions(; Sy...)
@@ -1227,6 +1272,9 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
+    ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
+    ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
+    ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
     # as a fixed reference for g'_h, and the tail below the last breakpoint
     # depends on this. Absent in older files, which all ran with 0.
@@ -1297,6 +1345,8 @@ end
  mass_flux:       $(mass_flux)
  periodic_y:      $(periodic_y)   (open_y = $(open_y))
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)
+ east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
+ east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d" : "none")
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)
  sigmoid_ic:      $(sigmoid_ic)
