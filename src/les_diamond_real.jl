@@ -313,7 +313,10 @@ if !pickup
 end
 
 const T_RUN = 30                                   # 10 spin-up + 20 statistics
-wall_limit = factor == 1 ? 23hours : 11.5hours
+# Stop and checkpoint before the scheduler's walltime: LES_WALL_HOURS (set by
+# the submit script, a little under its PBS walltime), else 23 h (f1) / 11.5 h.
+wall_limit = haskey(ENV, "LES_WALL_HOURS") ? parse(Float64, ENV["LES_WALL_HOURS"]) * hours :
+             factor == 1 ? 23hours : 11.5hours
 simulation = Simulation(model; Δt = 0.2 * Δz0 / V_m, stop_time = T_RUN * T_adv, wall_time_limit = wall_limit)
 # diffusive_cfl: DynamicSmagorinsky is explicit, so a spike in eddy viscosity
 # can outrun an advective-only step (the first f2 runs reached a diffusive
