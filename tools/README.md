@@ -67,3 +67,57 @@ gitignored. A clone anywhere else must install them before the runners work.
 | surface EKE sweeps (+log) | `vis_eke_sweeps.m` |
 | model vs theory | `plot_theory_vs_model.m`, `calc_Q_EKE.m` |
 | shoal vs cape-only offshore transport (cape runs) | `cape_transport.m` / `run_cape_transport.sh` |
+
+## Diamond Shoals export experiment
+
+`src/sweep/params_cape_export.toml` runs three no-wind pairs for 25 days. The first two
+hold summer stratification fixed and vary horizontal spacing (250 and 125 m).
+The third repeats the 250 m pair with homogeneous temperature and salinity.
+Each pair keeps the cape, forcing, and outflow sponge fixed while removing
+the shoal from one run.
+
+From the Derecho checkout on the login node, use a Julia 1.12 executable so
+the sweep uses `Manifest.toml` (Oceananigans 0.118). Precompile on the login
+node before starting the array.
+
+```sh
+JULIA_BIN=/path/to/julia-1.12/bin/julia
+"$JULIA_BIN" --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+qsub -v JULIA_BIN="$JULIA_BIN" src/sweep/submit_cape_export_derecho.pbs.template
+```
+
+To preview a run, open MATLAB from the checkout with the `cmocean` toolbox on
+the path. This example shows cross-shore velocity and relative vorticity
+alongside temperature and salinity. Change the label and numbered output
+directory together for each run. Output is saved every six simulated hours.
+
+```matlab
+addpath(genpath('tools'));
+tag = 'sweep_DSX_summer_250_shoal';
+data = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output/sweep_001_DSX_summer_250_shoal';
+vishoals(tag, 'datadir', data, 'outdir', 'animations', 'vel', 'u', ...
+    'vort', 'Ro', 'isopycnals', false, 'frame_dpi', 100, ...
+    'climT', [14 25], 'climS', [35.5 36.3], 'climv', [-0.1 0.1]);
+vis_ke_eke(tag, 'datadir', data, 'outdir', 'animations');
+```
+
+`vis_ke_eke` plots the latest completed averaging window. After all six jobs
+finish, summarize the pair differences with:
+
+```sh
+"$JULIA_BIN" --project=. tools/check_cape_export.jl \
+  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output cape_export_summary.csv
+```
+
+The summary uses the last two complete five-day windows, days 15–20 and 20–25
+for this pilot, plus their pooled average. Treat these as early wake and
+transport diagnostics while the flow may still be spinning up. It reports
+signed volume and tagged-water transport at 47 and 57 km, the mean and eddy
+contributions to tagged-water flux, and volume-mean EKE in the offshore wake
+box (52–65 km cross-shore, 85–130 km alongshore). The dye starts at zero and
+labels the inshore side of the incoming jet. Dye flux uses velocity times
+face-interpolated dye, so its budget mismatch also includes differences from
+the model's WENO tracer flux. The shelf-box volume budget uses native face
+velocities and the change in free-surface storage. Compare each mismatch
+with the paired effect. Compare the paired effect across grids and time
+blocks before treating its sign or size as robust.

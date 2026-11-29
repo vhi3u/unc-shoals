@@ -1,0 +1,31 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N dscapex
+#PBS -k eod
+#PBS -q main
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -J 1-6
+
+set -eo pipefail
+module purge
+module load ncarenv-basic/24.12
+module load ncarenv/24.12
+module load peak-memusage
+
+# Use the checked-in 1.12 manifest, which pins Oceananigans 0.118.
+# If Julia 1.12 is installed via juliaup or privately, pass its absolute
+# executable path as JULIA_BIN with qsub -v JULIA_BIN=/path/to/julia.
+JULIA_BIN="${JULIA_BIN:-julia}"
+command -v "$JULIA_BIN" >/dev/null || {
+    echo "Julia 1.12 was not found. Pass its executable with qsub -v JULIA_BIN=/path/to/julia." >&2
+    exit 1
+}
+"$JULIA_BIN" --startup-file=no -e 'VERSION.major == 1 && VERSION.minor == 12 || error("Use Julia 1.12 with Manifest.toml")'
+
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep
+export SWEEP_PARAMS=params_cape_export.toml
+
+peak_memusage "$JULIA_BIN" --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" \
+    2>&1 | tee "out/sweep/dscapex_${PBS_JOBID}_${PBS_ARRAY_INDEX}.log"

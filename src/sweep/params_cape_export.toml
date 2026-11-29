@@ -1,0 +1,167 @@
+# 25-day no-wind Diamond Shoals pilot. Consecutive entries are matched pairs.
+# 1-2: B1 summer stratification, 250 m. 3-4: same pair at 125 m.
+# 5-6: homogeneous T/S reference at 250 m, with the same jet, drag, and dye.
+# Dye enters at the southern reservoir and sponge and is dynamically passive.
+# The -50 m crest and tip remove the shoal while preserving the cape.
+
+[[runs]]
+run_label = "DSX_summer_250_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSX_summer_250_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSX_summer_125_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 125.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSX_summer_125_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 125.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSX_mixed_250_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 0.0
+strat_scale_S = 0.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+
+[[runs]]
+run_label = "DSX_mixed_250_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 80000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 25.0
+v0 = 0.2
+wind_stress = 0.0
+strat_scale_T = 0.0
+strat_scale_S = 0.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true

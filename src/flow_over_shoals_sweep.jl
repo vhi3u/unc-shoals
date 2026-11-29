@@ -74,6 +74,7 @@ const STRAT_SCALE_S = parse(Float64, get(ENV, "SWEEP_STRAT_SCALE_S", "1.0"))
 # (tools/locate_extremes.m). This switches on WENO's maximum-principle limiter
 # (Zhang & Shu 2010, experimental in Oceananigans) with that range as bounds.
 const BOUNDED_TRACERS = get(ENV, "SWEEP_BOUNDED_TRACERS", "false") == "true"
+const CAPE_DYE = get(ENV, "SWEEP_CAPE_DYE", "false") == "true"
 sweep_run_label = get(ENV, "SWEEP_RUN_LABEL", "standalone")
 sweep_run_index = parse(Int, get(ENV, "SWEEP_RUN_INDEX", "0"))
 sweep_wind_stress = parse(Float64, get(ENV, "SWEEP_WIND_STRESS", "0.0"))
@@ -355,6 +356,7 @@ const δ_smooth = 2.5
 end
 
 @inline function T_south_pwl(z, v1=24.5378)
+    STRAT_SCALE_T == 0 && return v1
     z1, z2, z3 = -5.0, -15.0, -30.0
     v2, v3 = 24.3073, 23.4116
     v2, v3 = v1 + STRAT_SCALE_T * (v2 - v1), v1 + STRAT_SCALE_T * (v3 - v1)   # strat_scale_T
@@ -387,6 +389,7 @@ end
 end
 
 @inline function S_south_pwl(z, v1=35.5830)
+    STRAT_SCALE_S == 0 && return v1
     z1, z2, z3 = -5.0, -15.0, -30.0
     v2, v3 = 35.9986, 36.1776
     v2, v3 = v1 + STRAT_SCALE_S * (v2 - v1), v1 + STRAT_SCALE_S * (v3 - v1)   # strat_scale_S
@@ -876,11 +879,30 @@ if BOUNDED_TRACERS
     S_range = (S_lo - abs(FRONT_DS), S_hi)                # the optional front only freshens
     # maximum_courant_number 0.45 (< 1/2): the limiter's guarantee holds for a
     # summed Courant number below it; above, it still limits, more weakly.
-    tracer_advection = (T=WENO(order=5, bounds=T_range, maximum_courant_number=0.45),
-                        S=WENO(order=5, bounds=S_range, maximum_courant_number=0.45))
+    tracer_advection = (T=STRAT_SCALE_T == 0 ? WENO(order=5) : WENO(order=5, bounds=T_range, maximum_courant_number=0.45),
+                        S=STRAT_SCALE_S == 0 && FRONT_DS == 0 ? WENO(order=5) : WENO(order=5, bounds=S_range, maximum_courant_number=0.45))
     @info "Bounded tracer advection: T in $(round.(T_range, digits=3)) C, S in $(round.(S_range, digits=3)) psu"
 else
     tracer_advection = WENO(order=5)
+end
+
+if CAPE_DYE
+    BATHY == "diamond" && open_y && open_east ||
+        error("The cape dye experiment needs Diamond bathymetry and open y/east boundaries.")
+    # Label water supplied inshore of the jet edge. Start with zero dye in
+    # the domain and zero in the offshore and downstream reservoirs.
+    @inline dye_supply(x, z, t) = sigmoidal_s2(x)
+    @inline dye_target(x, y, z, t) = dye_supply(x, z, t)
+    Cy = (south=ValueBoundaryCondition(dye_supply; scheme=reservoir),
+          north=ValueBoundaryCondition(0.0; scheme=reservoir))
+    dye_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(0.0; scheme=reservoir), Cy...)
+    dye_nudging = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask, target=dye_target)
+    bcs = (; bcs..., dye=dye_bcs)
+    forcings = (; forcings..., dye=dye_nudging)
+    tracers = (tracers..., :dye)
+    dye_advection = WENO(order=5, bounds=(0.0, 1.0), maximum_courant_number=0.45)
+    tracer_advection = BOUNDED_TRACERS ? (; tracer_advection..., dye=dye_advection) :
+                       (T=tracer_advection, S=tracer_advection, dye=dye_advection)
 end
 
 model = HydrostaticFreeSurfaceModel(ib_grid;
@@ -1087,11 +1109,17 @@ simulation.output_writers[:midx_slice] = NetCDFWriter(model, slice_fields,
     indices=(round(Int, params.Nx / 5), :, :),
     overwrite_files=overwrite_files)
 
-# (3) 3D Time Averages (10 day window)
+# (3) 3D time averages. Match the flux and storage windows for the cape pilot.
+averaging_interval = CAPE_DYE ? 5days : 10days
 simulation.output_writers[:time_avg_3d] = NetCDFWriter(model, tavg_fields,
     filename="time_avg_3d_$(run_tag).nc",
-    schedule=AveragedTimeInterval(10days, window=10days),
+    schedule=AveragedTimeInterval(averaging_interval, window=averaging_interval),
     overwrite_files=overwrite_files)
+
+if CAPE_DYE
+    include(joinpath(@__DIR__, "cape_dye_output.jl"))
+    add_cape_dye_output!(simulation, JET_XS, params.Ls; overwrite_files, interval=averaging_interval)
+end
 
 # ── Save sweep metadata to a small NetCDF file for postprocessing ──────
 using NCDatasets
@@ -1149,6 +1177,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["strat_scale_T"] = STRAT_SCALE_T
     ds.attrib["strat_scale_S"] = STRAT_SCALE_S
     ds.attrib["bounded_tracers"] = Int(BOUNDED_TRACERS)
+    ds.attrib["cape_dye"] = Int(CAPE_DYE)
 end
 
 # initial conditions

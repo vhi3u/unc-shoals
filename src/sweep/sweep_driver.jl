@@ -89,6 +89,7 @@ sweep_strat_scale_T = Float64(get(this_run, "strat_scale_T", 1.0))
 sweep_strat_scale_S = Float64(get(this_run, "strat_scale_S", 1.0))
 # Bounds-preserving tracer advection (see BOUNDED_TRACERS in the sweep script).
 sweep_bounded_tracers = Bool(get(this_run, "bounded_tracers", false))
+sweep_cape_dye = Bool(get(this_run, "cape_dye", false))
 
 if sweep_h_deep >= sweep_Zsh
     error("h_deep ($(sweep_h_deep)) must be deeper than Zsh ($(sweep_Zsh)); " *
@@ -227,6 +228,7 @@ ENV["SWEEP_DEEP_STRAT_FRAC"] = string(sweep_deep_strat)
 ENV["SWEEP_STRAT_SCALE_T"] = string(sweep_strat_scale_T)
 ENV["SWEEP_STRAT_SCALE_S"] = string(sweep_strat_scale_S)
 ENV["SWEEP_BOUNDED_TRACERS"] = string(sweep_bounded_tracers)
+ENV["SWEEP_CAPE_DYE"] = string(sweep_cape_dye)
 ENV["SWEEP_STRAT"] = sweep_strat
 ENV["SWEEP_WIND_STRESS"] = string(sweep_wind_stress)
 ENV["SWEEP_V0"] = string(sweep_v0)
