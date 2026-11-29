@@ -1,20 +1,27 @@
-# julia --project=. tools/compare_shoal_transport.jl SWEEP_OUTPUT [OLD_RUN_DIRECTORY]
+# julia --project=. tools/compare_shoal_transport.jl SWEEP_OUTPUT [OLD_RUN_OR_ARCHIVE_DIRECTORY]
 using NCDatasets
 using Printf
 using Statistics: mean
 
 const SECONDS_PER_DAY = 86400
 const LEGACY_LABEL = "Zs5_Ls40k"
+const LEGACY_ARCHIVE = "cluster_Fnnie_1_19"
 const PILOT_LABELS = ("DSX_summer_250_shoal", "DSX_summer_250_cape",
                       "DSX_mixed_250_shoal", "DSX_mixed_250_cape")
 
-function averages_file(root, label)
+function averages_file(root, label; preferred_archive=nothing)
     filename = "time_avg_3d_sweep_$label.nc"
     matches = [joinpath(directory, filename) for (directory, _, files) in walkdir(root)
                if filename in files]
-    length(matches) == 1 ||
-        error("Expected one $filename under $root, found $(length(matches)). Pass the old run directory if it has duplicate copies.")
-    return only(matches)
+    isempty(matches) && error("Could not find $filename under $root.")
+    length(matches) == 1 && return only(matches)
+    if !isnothing(preferred_archive)
+        preferred = filter(path -> first(splitpath(relpath(path, root))) == preferred_archive, matches)
+        length(preferred) == 1 && return only(preferred)
+    end
+    candidates = join(sort(matches), "\n  ")
+    hint = label == LEGACY_LABEL ? "\nPass the intended old run or archive directory as the second argument." : ""
+    error("Found multiple copies of $filename:\n  $candidates$hint")
 end
 
 function read_coordinate(ds, dimension, aliases)
@@ -122,14 +129,19 @@ end
 
 function main(args)
     1 <= length(args) <= 2 ||
-        error("Usage: compare_shoal_transport.jl SWEEP_OUTPUT [OLD_RUN_DIRECTORY]")
+        error("Usage: compare_shoal_transport.jl SWEEP_OUTPUT [OLD_RUN_OR_ARCHIVE_DIRECTORY]")
     root = abspath(first(args))
-    legacy_root = length(args) == 2 ? abspath(args[2]) : root
-    legacy = section_metrics(averages_file(legacy_root, LEGACY_LABEL), LEGACY_LABEL; legacy=true)
+    legacy_file = if length(args) == 2
+        averages_file(abspath(args[2]), LEGACY_LABEL)
+    else
+        averages_file(root, LEGACY_LABEL; preferred_archive=LEGACY_ARCHIVE)
+    end
+    legacy = section_metrics(legacy_file, LEGACY_LABEL; legacy=true)
     pilot = map(PILOT_LABELS) do label
         section_metrics(averages_file(root, label), label)
     end
 
+    println("Old reference: ", legacy_file)
     println("Transport in mSv. Both metrics use y relative to the shoal centre, from −20 to +80 km.")
     println("Signed = full-depth net flux. Upper+ = offshore-only flux of the mean velocity in the top 25 m.")
     @printf("Old run days %.0f–%.0f. Pilot runs days 15–25. Sections use the nearest saved velocity slice.\n",

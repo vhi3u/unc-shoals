@@ -152,5 +152,7 @@ julia --project=. tools/compare_shoal_transport.jl \
   /glade/derecho/scratch/nguyen/unc-shoals/sweep_output
 ```
 
-If the old run is outside this sweep tree or has duplicate copies, pass its
-directory as the second argument.
+If there are duplicate copies of the old run, the comparison uses the
+original Hs/Ls sweep archive, `cluster_Fnnie_1_19`, when it holds a single
+match. To select a different copy, pass its run or archive directory as the
+second argument. The comparison prints which reference file it used.
