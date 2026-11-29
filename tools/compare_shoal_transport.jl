@@ -48,9 +48,14 @@ function section_transports(section, y, z, y_min, y_max)
     dz = abs(z[2] - z[1])
     # All sweep grids here are uniform. Use identical cell areas for both
     # metrics so the paired comparison isolates clipping and depth limits.
-    signed = sum(section[iy, :]) * dy * dz / 1e3
-    positive_upper = sum(max.(section[iy, iz], 0.0)) * dy * dz / 1e3
-    return (; signed, positive_upper)
+    area_to_mSv = dy * dz / 1e3
+    upper = section[iy, iz]
+    lower = section[iy, z .< -25]
+    positive_upper = sum(max.(upper, 0.0)) * area_to_mSv
+    negative_upper = sum(min.(upper, 0.0)) * area_to_mSv
+    signed_lower = sum(lower) * area_to_mSv
+    signed = positive_upper + negative_upper + signed_lower
+    return (; signed, positive_upper, negative_upper, signed_lower)
 end
 
 function historical_transport(section, y, z)
@@ -112,19 +117,9 @@ function section_metrics(file, label; legacy=false)
     end
 end
 
-function print_metrics(result)
-    @printf("%-24s %8.2f %8.2f %10.3f %10.3f %10.3f %10.3f\n",
-            result.label, result.x40, result.xbreak, result.at40.signed,
-            result.at40.positive_upper, result.atbreak.signed, result.atbreak.positive_upper)
-end
-
-function print_difference(shoal, cape)
-    @printf("%-24s %8.2f %8.2f %10.3f %10.3f %10.3f %10.3f\n",
-            "  Shoal minus cape", shoal.x40, shoal.xbreak,
-            shoal.at40.signed - cape.at40.signed,
-            shoal.at40.positive_upper - cape.at40.positive_upper,
-            shoal.atbreak.signed - cape.atbreak.signed,
-            shoal.atbreak.positive_upper - cape.atbreak.positive_upper)
+function print_metrics(label, x, transport)
+    @printf("%-24s %8.2f %10.3f %10.3f %10.3f %10.3f\n", label, x, transport.signed,
+            transport.positive_upper, transport.negative_upper, transport.signed_lower)
 end
 
 function main(args)
@@ -142,17 +137,21 @@ function main(args)
     end
 
     println("Old reference: ", legacy_file)
-    println("Transport in mSv. Both metrics use y relative to the shoal centre, from −20 to +80 km.")
-    println("Signed = full-depth net flux. Upper+ = offshore-only flux of the mean velocity in the top 25 m.")
+    println("Transport in mSv, positive offshore. Integration spans −20 to +80 km relative to the shoal centre.")
+    println("Upper+ and Upper− sum offshore and onshore mean flow in the top 25 m. Below 25 m is signed.")
     @printf("Old run days %.0f–%.0f. Pilot runs days 15–25. Sections use the nearest saved velocity slice.\n",
             legacy.first_day, legacy.last_day)
-    @printf("%-24s %8s %8s %10s %10s %10s %10s\n", "Run", "x40 (km)", "xSB (km)",
-            "Signed@40", "Upper+@40", "Signed@SB", "Upper+@SB")
-    print_metrics(legacy)
-    for (shoal, cape) in ((pilot[1], pilot[2]), (pilot[3], pilot[4]))
-        print_metrics(shoal)
-        print_metrics(cape)
-        print_difference(shoal, cape)
+    for (title, gate, x_field) in (("40 km section", :at40, :x40), ("Shelf break", :atbreak, :xbreak))
+        println("\n", title)
+        @printf("%-24s %8s %10s %10s %10s %10s\n", "Run", "x (km)", "Signed", "Upper+", "Upper−", "Below 25 m")
+        print_metrics(legacy.label, legacy[x_field], legacy[gate])
+        for (shoal, cape) in ((pilot[1], pilot[2]), (pilot[3], pilot[4]))
+            q_shoal, q_cape = shoal[gate], cape[gate]
+            delta = (; (key => q_shoal[key] - q_cape[key] for key in keys(q_shoal))...)
+            print_metrics(shoal.label, shoal[x_field], q_shoal)
+            print_metrics(cape.label, cape[x_field], q_cape)
+            print_metrics("  Shoal minus cape", shoal[x_field], delta)
+        end
     end
     @printf("\nOriginal calc_Q_EKE transport for %s (x = %.2f km, y = 80–200 km): %.3f mSv\n",
             legacy.label, legacy.x40, legacy.historical)

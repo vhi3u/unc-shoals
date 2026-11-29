@@ -142,9 +142,10 @@ with the paired effect. Compare the paired effect across grids and time
 blocks before treating its sign or size as robust.
 
 To compare the old `Zs5_Ls40k` run with the 250 m cape pilot, use the saved
-3D averages. The comparison prints signed full-depth and offshore-only
-upper-25 m volume transport at 40 km and at each configuration's shelf
-break. It uses a common alongshore window relative to the shoal, along
+3D averages. The comparison splits full-depth volume transport into
+offshore and onshore flow in the upper 25 m and signed flow below 25 m,
+at 40 km and at each configuration's shelf break. It uses a common
+alongshore window relative to the shoal, along
 with the original `calc_Q_EKE` transport for the old run. It writes no files.
 
 ```sh
