@@ -76,14 +76,15 @@ The third repeats the 250 m pair with homogeneous temperature and salinity.
 Each pair keeps the cape, forcing, and outflow sponge fixed while removing
 the shoal from one run.
 
-From the Derecho checkout on the login node, use a Julia 1.12 executable so
-the sweep uses `Manifest.toml` (Oceananigans 0.118). Precompile on the login
-node before starting the array.
+The PBS script loads Derecho's Julia 1.11.2 module. From the Derecho
+checkout, verify that its active project loads Oceananigans 0.118 before
+starting the array.
 
 ```sh
-JULIA_BIN=/path/to/julia-1.12/bin/julia
-"$JULIA_BIN" --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
-qsub -v JULIA_BIN="$JULIA_BIN" src/sweep/submit_cape_export_derecho.pbs.template
+module --force purge
+module load ncarenv/24.12 julia/1.11.2
+julia --project=. -e 'using Oceananigans; println(pkgversion(Oceananigans))'
+qsub src/sweep/submit_cape_export_derecho.pbs.template
 ```
 
 To preview a run, open MATLAB from the checkout with the `cmocean` toolbox on
@@ -105,7 +106,7 @@ vis_ke_eke(tag, 'datadir', data, 'outdir', 'animations');
 finish, summarize the pair differences with:
 
 ```sh
-"$JULIA_BIN" --project=. tools/check_cape_export.jl \
+julia --project=. tools/check_cape_export.jl \
   /glade/derecho/scratch/nguyen/unc-shoals/sweep_output cape_export_summary.csv
 ```
 
