@@ -1,4 +1,4 @@
-# julia --project=. tools/check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv]
+# julia --project=. tools/check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv] [--dx METRES]
 using NCDatasets
 using Printf
 using Statistics: mean
@@ -152,11 +152,22 @@ function paired_rows(label, shoal, cape)
 end
 
 function main(args)
-    1 <= length(args) <= 2 || error("Usage: check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv]")
+    usage = "Usage: check_cape_export.jl SWEEP_OUTPUT [SUMMARY.csv] [--dx METRES]"
+    dx = nothing
+    if length(args) >= 2 && args[end-1] == "--dx"
+        dx = tryparse(Float64, args[end])
+        isnothing(dx) && error(usage)
+        args = args[1:end-2]
+    end
+    1 <= length(args) <= 2 && !any(startswith("--"), args) || error(usage)
     root = abspath(args[1])
     isdir(root) || error("Sweep output directory not found: $root")
     output = length(args) == 2 ? args[2] : "cape_export_summary.csv"
     runs = TOML.parsefile(CAPE_TABLE)["runs"]
+    if !isnothing(dx)
+        runs = filter(run -> run["dx"] == dx, runs)
+        isempty(runs) && error("No cape export pairs at dx = $dx m.")
+    end
     labels = [run["run_label"] for run in runs]
     duration = only(unique(run["sim_days"] for run in runs))
     last_day = floor(Int, duration / WINDOW_DAYS) * WINDOW_DAYS
@@ -170,32 +181,37 @@ function main(args)
         append!(rows, [(; run=label, row...) for row in summaries[label]])
     end
     println("Shoal minus cape for days $(first_day)–$(last_day). Positive offshore, transports in mSv.")
-    differences = NamedTuple[]
+    differences = Dict{String, NamedTuple}()
     for (shoal, cape) in zip(labels[1:2:end], labels[2:2:end])
         paired = paired_rows(replace(shoal, "_shoal" => "_difference"), summaries[shoal], summaries[cape])
         append!(rows, paired)
         p = first(paired)
-        push!(differences, p)
+        differences[p.run] = p
         a, b = first(summaries[shoal]), first(summaries[cape])
         residual = max(abs(a.volume_residual_mSv), abs(b.volume_residual_mSv))
         dye_residual = max(abs(a.dye_residual_mSv), abs(b.dye_residual_mSv))
-        @printf("%-26s ΔQ=%+.3f  Δdye=%+.3f  Δouter dye=%+.3f  ΔEKE=%+.3e  max |Q residual|=%.3f\n",
-                p.run, p.volume_mSv, p.shelf_dye_mSv, p.outer_dye_mSv, p.wake_EKE_m2_s2, residual)
+        println(p.run)
+        @printf("  %.0f km: Δvolume=%+.3f  Δdye=%+.3f\n", p.shelf_km, p.volume_mSv, p.shelf_dye_mSv)
+        @printf("  %.0f km: Δvolume=%+.3f  Δdye=%+.3f\n", p.outer_km, p.outer_volume_mSv, p.outer_dye_mSv)
+        @printf("  Δwake EKE=%+.3e m²/s²  max |volume residual|=%.3f mSv\n", p.wake_EKE_m2_s2, residual)
         if residual >= abs(p.volume_mSv)
             println("  Volume residual is at least as large as the paired shelf-break signal.")
         end
         if dye_residual >= abs(p.shelf_dye_mSv)
             @printf("  Dye budget mismatch (up to %.3f mSv) is at least as large as the paired shelf-break signal.\n", dye_residual)
         end
-        for field in (:volume_mSv, :shelf_dye_mSv, :outer_dye_mSv, :wake_EKE_m2_s2)
+        for field in (:volume_mSv, :outer_volume_mSv, :shelf_dye_mSv, :outer_dye_mSv, :wake_EKE_m2_s2)
             low, high = extrema(row[field] for row in paired[2:end])
             @printf("  %-18s %d-day range [%+.3g, %+.3g]\n", string(field), WINDOW_DAYS, low, high)
         end
     end
-    coarse, fine = differences
-    @printf("125 m minus 250 m in the summer paired effect: ΔQ=%+.3f  Δdye=%+.3f  Δouter dye=%+.3f  ΔEKE=%+.3e\n",
-            fine.volume_mSv - coarse.volume_mSv, fine.shelf_dye_mSv - coarse.shelf_dye_mSv,
-            fine.outer_dye_mSv - coarse.outer_dye_mSv, fine.wake_EKE_m2_s2 - coarse.wake_EKE_m2_s2)
+    coarse = get(differences, "DSX_summer_250_difference", nothing)
+    fine = get(differences, "DSX_summer_125_difference", nothing)
+    if !isnothing(coarse) && !isnothing(fine)
+        @printf("125 m minus 250 m in the summer paired effect: ΔQ=%+.3f  Δdye=%+.3f  Δouter dye=%+.3f  ΔEKE=%+.3e\n",
+                fine.volume_mSv - coarse.volume_mSv, fine.shelf_dye_mSv - coarse.shelf_dye_mSv,
+                fine.outer_dye_mSv - coarse.outer_dye_mSv, fine.wake_EKE_m2_s2 - coarse.wake_EKE_m2_s2)
+    end
     open(output, "w") do io
         println(io, join(keys(first(rows)), ','))
         for row in rows

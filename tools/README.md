@@ -117,13 +117,16 @@ vishoals(tag, 'datadir', data, 'outdir', 'animations', 'vel', 'u', ...
 vis_ke_eke(tag, 'datadir', data, 'outdir', 'animations');
 ```
 
-`vis_ke_eke` plots the latest completed averaging window. After all six jobs
-finish, summarize the pair differences with:
+`vis_ke_eke` plots the latest completed averaging window. To summarize the
+two 250 m pairs, run:
 
 ```sh
 julia --project=. tools/check_cape_export.jl \
-  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output cape_export_summary.csv
+  /glade/derecho/scratch/nguyen/unc-shoals/sweep_output cape_export_250m.csv --dx 250
 ```
+
+Omit `--dx 250` when the 125 m pair is also complete to include the
+summer resolution comparison. Use a different CSV filename to keep both summaries.
 
 The summary uses the last two complete five-day windows, days 15–20 and 20–25
 for this pilot, plus their pooled average. Treat these as early wake and

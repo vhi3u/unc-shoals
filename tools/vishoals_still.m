@@ -321,16 +321,15 @@ if full_panel || need_auto_T || need_auto_S || need_auto_v || need_auto_Ro
     end
 end
 
-pad = @(lo,hi) [lo - 0.02*(hi-lo+eps), hi + 0.02*(hi-lo+eps)];
 if isempty(climT_user)
-    climT_xy = pad(mins.Txy, maxs.Txy);
-    climT_xz = pad(mins.Txz, maxs.Txz);
+    climT_xy = padded_tracer_limits(mins.Txy, maxs.Txy);
+    climT_xz = padded_tracer_limits(mins.Txz, maxs.Txz);
 else
     climT_xy = climT_user; climT_xz = climT_user;
 end
 if isempty(climS_user)
-    climS_xy = pad(mins.Sxy, maxs.Sxy);
-    climS_xz = pad(mins.Sxz, maxs.Sxz);
+    climS_xy = padded_tracer_limits(mins.Sxy, maxs.Sxy);
+    climS_xz = padded_tracer_limits(mins.Sxz, maxs.Sxz);
 else
     climS_xy = climS_user; climS_xz = climS_user;
 end
