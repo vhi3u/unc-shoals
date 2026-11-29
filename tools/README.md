@@ -146,7 +146,9 @@ To compare the old `Zs5_Ls40k` run with the 250 m cape pilot, use the saved
 offshore and onshore flow in the upper 25 m and signed flow below 25 m,
 at 40 km and at each configuration's shelf break. It uses a common
 alongshore window relative to the shoal, along
-with the original `calc_Q_EKE` transport for the old run. It writes no files.
+with the original `calc_Q_EKE` transport for the old run. For the cape pilot,
+it also prints the shoal-minus-cape differences on the upstream flank,
+in the lee, and farther downstream. It writes no files.
 
 ```sh
 julia --project=. tools/compare_shoal_transport.jl \

@@ -8,6 +8,9 @@ const LEGACY_LABEL = "Zs5_Ls40k"
 const LEGACY_ARCHIVE = "cluster_Fnnie_1_19"
 const PILOT_LABELS = ("DSX_summer_250_shoal", "DSX_summer_250_cape",
                       "DSX_mixed_250_shoal", "DSX_mixed_250_cape")
+const ALONGSHORE_BANDS = ((label="Upstream flank", start=-20e3, stop=0.0),
+                        (label="Cape lee", start=0.0, stop=25e3),
+                        (label="Farther downstream", start=25e3, stop=80e3))
 
 function averages_file(root, label; preferred_archive=nothing)
     filename = "time_avg_3d_sweep_$label.nc"
@@ -40,8 +43,8 @@ function average_section(u, index, records)
     return mean(slices)
 end
 
-function section_transports(section, y, z, y_min, y_max)
-    iy = findall(v -> y_min <= v <= y_max, y)
+function section_transports(section, y, z, y_min, y_max; include_end=true)
+    iy = findall(v -> y_min <= v && (include_end ? v <= y_max : v < y_max), y)
     iz = findall(>=(-25), z)
     length(iy) >= 2 && !isempty(iz) || error("Section lacks the requested alongshore or upper-layer cells.")
     dy = abs(y[2] - y[1])
@@ -56,6 +59,13 @@ function section_transports(section, y, z, y_min, y_max)
     signed_lower = sum(lower) * area_to_mSv
     signed = positive_upper + negative_upper + signed_lower
     return (; signed, positive_upper, negative_upper, signed_lower)
+end
+
+function band_transports(section, y, z, y0)
+    return map(ALONGSHORE_BANDS) do band
+        section_transports(section, y, z, y0 + band.start, y0 + band.stop;
+                           include_end=band == last(ALONGSHORE_BANDS))
+    end
 end
 
 function historical_transport(section, y, z)
@@ -111,15 +121,28 @@ function section_metrics(file, label; legacy=false)
         y_min, y_max = y0 - 20e3, y0 + 80e3
         at40 = section_transports(u40, y, z, y_min, y_max)
         atbreak = section_transports(ubreak, y, z, y_min, y_max)
+        bands = legacy ? nothing : (; at40=band_transports(u40, y, z, y0),
+                                     atbreak=band_transports(ubreak, y, z, y0))
         historical = legacy ? historical_transport(u40, y, z) : nothing
         return (; label, first_day, last_day, x40=x[ix40]/1e3, xbreak=x[ixbreak]/1e3,
-                at40, atbreak, historical)
+                at40, atbreak, bands, historical)
     end
 end
 
 function print_metrics(label, x, transport)
     @printf("%-24s %8.2f %10.3f %10.3f %10.3f %10.3f\n", label, x, transport.signed,
             transport.positive_upper, transport.negative_upper, transport.signed_lower)
+end
+
+transport_difference(shoal, cape) = (; (key => shoal[key] - cape[key] for key in keys(shoal))...)
+
+function print_bands(shoal, cape, gate)
+    @printf("%-20s %10s %10s %10s %10s\n", "Alongshore band", "ΔSigned", "ΔUpper+", "ΔUpper−", "ΔBelow")
+    for (band, q_shoal, q_cape) in zip(ALONGSHORE_BANDS, shoal.bands[gate], cape.bands[gate])
+        delta = transport_difference(q_shoal, q_cape)
+        @printf("%-20s %10.3f %10.3f %10.3f %10.3f\n",
+                band.label, delta.signed, delta.positive_upper, delta.negative_upper, delta.signed_lower)
+    end
 end
 
 function main(args)
@@ -147,12 +170,17 @@ function main(args)
         print_metrics(legacy.label, legacy[x_field], legacy[gate])
         for (shoal, cape) in ((pilot[1], pilot[2]), (pilot[3], pilot[4]))
             q_shoal, q_cape = shoal[gate], cape[gate]
-            delta = (; (key => q_shoal[key] - q_cape[key] for key in keys(q_shoal))...)
+            delta = transport_difference(q_shoal, q_cape)
             print_metrics(shoal.label, shoal[x_field], q_shoal)
             print_metrics(cape.label, cape[x_field], q_cape)
             print_metrics("  Shoal minus cape", shoal[x_field], delta)
         end
+        for (regime, shoal, cape) in (("Summer", pilot[1], pilot[2]), ("Mixed", pilot[3], pilot[4]))
+            println("\n", regime, " shoal minus cape by alongshore band")
+            print_bands(shoal, cape, gate)
+        end
     end
+    println("\nAlongshore bands relative to the cape tip: upstream flank −20 to 0 km, cape lee 0 to 25 km, farther downstream 25 to 80 km.")
     @printf("\nOriginal calc_Q_EKE transport for %s (x = %.2f km, y = 80–200 km): %.3f mSv\n",
             legacy.label, legacy.x40, legacy.historical)
     println("Differences within a pilot pair hold the geometry and sampling settings fixed apart from the shoal.")
