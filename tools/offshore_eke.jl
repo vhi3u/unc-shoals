@@ -168,9 +168,10 @@ for r in runs
     c = runs[i]
     so, co = mean(r.off.EKE[r.late]), mean(c.off.EKE[c.late])
     decay = so / mean(r.off.EKE[r.early])
-    verdict = decay < 0.5 ? "decaying: spin-up transient" :
-              so / co > 1.5 ? "steady, shoal > cape: shoal export" :
-              so / co < 1 / 1.5 ? "steady, cape > shoal" : "steady, shoal ≈ cape: background"
+    trend = decay < 0.5 ? "decaying (spin-up transient)" : decay > 1.5 ? "growing" : "steady"
+    verdict = decay < 0.5 ? trend :
+              so / co > 1.5 ? "$(trend), shoal > cape: shoal export" :
+              so / co < 1 / 1.5 ? "$(trend), cape > shoal" : "$(trend), shoal ≈ cape: background"
     @printf("%-18s late offshore EKE shoal/cape = %.2f, late/early = %.2f  -> %s\n",
         replace(r.label, "_shoal" => ""), so / co, decay, verdict)
 end
