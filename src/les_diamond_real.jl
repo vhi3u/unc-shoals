@@ -4,10 +4,31 @@
 # (github.com/tomchor/rough-seamounts): real bathymetry, smoothed and rescaled,
 # open inflow/outflow instead of a periodic channel.
 #
-#   julia --project src/les_diamond_real.jl <config> [f1|f2|f4|f8|f16] [smoothing_km] [periodic|open]
+#   julia --project src/les_diamond_real.jl <config> [f1|f2|f4|f8|f16] [smoothing_km] [periodic|open] [cyclonic|anticyclonic]
 #
 #   julia --project src/les_diamond_real.jl DS_summer f2        # GEBCO as is
 #   julia --project src/les_diamond_real.jl DS_summer f2 2      # smoothed 2 km
+#   julia --project src/les_diamond_real.jl DS_summer f2 0 periodic anticyclonic
+#
+# ── ROTATION ───────────────────────────────────────────────────────────────
+# The frame (tools/make_les_bathymetry.jl) is LEFT-handed in the real ocean:
+# model x points SE along the shoal axis, model y SW (NE side at small y). So
+# with f > 0 the model is the mirror image of the real southward flow: the
+# coast is on the LEFT of the flow and the shed shear is CYCLONIC, as in the
+# sweep (northward flow, coast on its left). "cyclonic" (the default, every
+# run before 2026-11-30) keeps that. "anticyclonic" flips the sign of f,
+# which is the real southward flow past Hatteras, coast on its right: Chor &
+# Wenegrat's main configuration (negative PV shed at the headland), where
+# "cyclonic" is their Appendix B. The fifth argument also tags the run name
+# (_cyc / _acyc), so a run given it never picks up an untagged run's
+# checkpoints.
+#
+# ── DIAGNOSTICS ────────────────────────────────────────────────────────────
+# src/les_diagnostics.jl, ported from Oceanostics (what Chor & Wenegrat used):
+# εₖ = 2ν SᵢⱼSᵢⱼ (ν the dynamic-Smagorinsky viscosity), χ = -2∂ⱼb·qⱼ (their
+# buoyancy mixing rate is εₚ = χ / 2N∞²), Ertel PV q (their Fig. 5 shows
+# q / N∞² f) and Ro = ζ / f (> 0 cyclonic for either sign of f): on every
+# slice and in the 3D time averages.
 #
 # ── BATHYMETRY ─────────────────────────────────────────────────────────────
 # data/diamond_shoals_frame.nc (tools/make_les_bathymetry.jl): GEBCO 2026
@@ -71,6 +92,7 @@ using Random
 using CUDA: has_cuda_gpu
 
 include(joinpath(@__DIR__, "ProgressMessengers.jl"))
+include(joinpath(@__DIR__, "les_diagnostics.jl"))
 using .ProgressMessengers: TimedMessenger
 
 # ── command line ─────────────────────────────────────────────────────────
@@ -88,6 +110,11 @@ factor in (1, 2, 4, 8, 16) || error("resolution factor must be f1, f2, f4, f8 or
 # were named LES2_* and left checkpoints of their blown-up state behind
 simname = boundaries == "open" ? @sprintf("LES2_%s_S%g_f%d_open", config_name, smooth_km, factor) :
                                  @sprintf("LES2p_%s_S%g_f%d", config_name, smooth_km, factor)
+# rotation: see ROTATION in the header; given explicitly, it tags the name
+rotation = length(ARGS) >= 5 ? ARGS[5] : "cyclonic"
+rotation in ("cyclonic", "anticyclonic") || error("rotation must be cyclonic or anticyclonic")
+length(ARGS) >= 5 && (simname *= rotation == "cyclonic" ? "_cyc" : "_acyc")
+const f_sign = rotation == "cyclonic" ? 1 : -1
 arch = has_cuda_gpu() ? GPU() : CPU()
 @info "LES v2 (real bathymetry) $simname on $arch"
 
@@ -109,7 +136,7 @@ const L_m = H_m / α_m
 const V_m = 0.1
 μ = H_m / prototype_.H
 λ = L_m / prototype_.L
-f_m = V_m / (Ro_h * L_m)
+f_m = f_sign * V_m / (Ro_h * L_m)          # signed: see ROTATION; |f_m| sets Ro_h
 N_m = V_m / (Fr_h * H_m)
 const N²_m = N_m^2
 T_adv = L_m / V_m
@@ -328,7 +355,12 @@ simulation.callbacks[:progress] = Callback(TimedMessenger(), IterationInterval(1
 u, v, w = model.velocities
 b = model.tracers.b
 ωz = Field(∂x(v) - ∂y(u))
-fields2d = (; u, v, w, b, ωz)
+# Oceanostics diagnostics (src/les_diagnostics.jl): εₖ, χ_b, Ertel PV, Ro
+εk = Field(KineticEnergyDissipationRate(model))
+χb = Field(BuoyancyVarianceDissipationRate(model))
+PV = Field(ErtelPotentialVorticity(model))
+Ro = Field(RossbyNumber(model))
+fields2d = (; u, v, w, b, ωz, Ro, PV, εk, χb)
 
 zc = (zf[1:end-1] .+ zf[2:end]) ./ 2
 k_mid = searchsortedfirst(zc, μ * prototype_.Zsh / 2)
@@ -341,7 +373,8 @@ for (name, idx) in ((:top, (:, :, Nz)), (:midshelf, (:, :, k_mid)), (:axis_xz, (
         indices = idx, schedule = TimeInterval(Δt_slice), overwrite_files = ow)
 end
 averages = (; u, v, w, b, uu = Field(u * u), vv = Field(v * v), ww = Field(w * w),
-            uv = Field(u * v), ub = Field(u * b), vb = Field(v * b), wb = Field(w * b))
+            uv = Field(u * v), ub = Field(u * b), vb = Field(v * b), wb = Field(w * b),
+            εk, χb, PV)
 simulation.output_writers[:avg] = NetCDFWriter(model, averages; filename = joinpath(outdir, "time_avg_3d.nc"),
     schedule = AveragedTimeInterval(10T_adv, window = 10T_adv), overwrite_files = ow)
 simulation.output_writers[:checkpointer] = Checkpointer(model; dir = outdir, prefix = "checkpoint",
@@ -349,7 +382,7 @@ simulation.output_writers[:checkpointer] = Checkpointer(model; dir = outdir, pre
 
 NCDataset(joinpath(outdir, "metadata.nc"), "c") do ds
     for (k, v) in pairs((; config = config_name, boundaries, factor, smooth_km, Ro_h, Fr_h, S_h = Ro_h / Fr_h, alpha = α_m,
-                          H_m, L_m, V_m, f = f_m, N = N_m, T_adv, mu = μ, lambda = λ, C_d, z0 = z₀,
+                          H_m, L_m, V_m, f = f_m, rotation, N = N_m, T_adv, mu = μ, lambda = λ, C_d, z0 = z₀,
                           Lx = Lx_m, Ly = Ly_m, Lz, x_cape, y_cape, Nx, Ny, Nz, dh = Δh, dz_top = Δz0,
                           proto_L = prototype_.L, proto_H = prototype_.H, proto_f = prototype_.f,
                           proto_V = cfg.V, proto_N = cfg.N, bathymetry = basename(bathy_file)))

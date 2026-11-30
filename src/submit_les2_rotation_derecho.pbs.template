@@ -1,0 +1,66 @@
+#!/bin/bash -l
+#═══════════════════════════════════════════════════════════════════════════
+# Real Diamond Shoals LES v2: the rotation pair, f2, Derecho A100
+#═══════════════════════════════════════════════════════════════════════════
+# Submit FROM A DERECHO LOGIN NODE:  qsub src/submit_les2_rotation_derecho.pbs.template
+#
+# Two runs, identical but for the sign of f (src/les_diamond_real.jl, the
+# ROTATION note in its header), both with the Oceanostics diagnostics
+# (src/les_diagnostics.jl: εₖ, χ_b, Ertel PV, Ro on every slice and in the
+# time averages):
+#   1  DS_summer, GEBCO as is, ANTICYCLONIC   the real southward flow past
+#                                             Hatteras (coast on its right):
+#                                             negative PV shed at the shoal,
+#                                             Chor & Wenegrat's main case
+#   2  DS_summer, GEBCO as is, CYCLONIC       the twin, as the existing
+#                                             LES2p_DS_summer_S0_f2 and the
+#                                             sweep, but with the new output
+# Output: les/LES2p_DS_summer_S0_f2_acyc/ and _cyc/ (tagged names, so neither
+# picks up the existing untagged run's checkpoints).
+#
+# Time: LES2p_DS_summer_S0_f2 ran all 30 advective periods in 2.0 h on an
+# A100; the extra diagnostics add a little. Walltime 4 h, the model stops
+# itself at LES_WALL_HOURS = 3.75 and checkpoints; resubmit to continue.
+# (No comments after a #PBS directive: PBS reads them as arguments.)
+#═══════════════════════════════════════════════════════════════════════════
+
+#PBS -A UOSC0040
+#PBS -N les2_rot
+#PBS -k eod
+#PBS -o logs/les2_rot.out
+#PBS -e logs/les2_rot.err
+#PBS -l walltime=04:00:00
+#PBS -q main
+#PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -m abe
+#PBS -J 1-2
+
+module purge
+module load ncarenv-basic/24.12
+module load ncarenv/24.12
+module load julia/1.11.2
+module load peak-memusage
+module li
+
+PROJECT_DIR="/glade/work/nguyen/unc-shoals"
+cd "${PROJECT_DIR}"
+export LES_WALL_HOURS=3.75   # model stops and checkpoints before the 4 h PBS limit
+mkdir -p logs out/les /glade/derecho/scratch/nguyen/unc-shoals/les
+
+case "${PBS_ARRAY_INDEX}" in
+    1) ROT=anticyclonic; TAG=acyc ;;
+    2) ROT=cyclonic;     TAG=cyc ;;
+    *) echo "ERROR: no configuration for array index ${PBS_ARRAY_INDEX}"; exit 1 ;;
+esac
+
+echo "════════════════════════════════════════════════════════"
+echo " LES v2: DS_summer, S0, f2, ${ROT}  (array index ${PBS_ARRAY_INDEX})"
+echo " Host:  $(hostname)"
+echo " GPU:   $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || echo 'N/A')"
+echo " Date:  $(date)"
+echo "════════════════════════════════════════════════════════"
+
+peak_memusage julia --project=. src/les_diamond_real.jl DS_summer f2 0 periodic ${ROT} \
+    2>&1 | tee -a out/les/LES2p_DS_summer_S0_f2_${TAG}.log
+
+echo "LES v2 DS_summer S0 f2 ${ROT} stopped at $(date)"
