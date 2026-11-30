@@ -7,9 +7,10 @@
 # per run, from the 3D time averages time_avg_3d_sweep_<label>.nc:
 #
 #   row 1  EKE = (<u'²> + <v'²> + <w'²>)/2 over the last N_WINDOWS averaging
-#          windows (default 1, i.e. the last 10 days), log10 colour. Primes
-#          are deviations from the mean over those windows, so with one
-#          window this is the variance at periods shorter than 10 days.
+#          windows (default 1), log10 colour. A window is 5 days in cape_dye
+#          runs (all DSE/DSV runs) and 10 days otherwise. Primes are
+#          deviations from the mean over those windows, so with one window
+#          this is the variance at periods shorter than the window.
 #   row 2  Ertel PV of the time-mean flow over the same windows,
 #            q = (f + ∂x V - ∂y U) ∂z B - ∂z V ∂x B + ∂z U ∂y B,
 #          B = g(α T - β S) with the model's α, β (sweep metadata), w terms
@@ -144,7 +145,7 @@ for (row, (key, clims, cmap, cl)) in enumerate(((:logE, EKE_CLIM, :thermal, "log
 end
 n = length(runs)
 # the last column carries the colour bar: give it the extra width
-w = [fill(1.0, n - 1); 1.35]
+w = [fill(1.0, n - 1); 1.6]
 fig = plot(panels...; layout=grid(2, n; widths=w ./ sum(w)), size=(330n + 110, 1000),
            left_margin=4Plots.mm, bottom_margin=4Plots.mm)
 outdir = joinpath(ROOT, "animations"); mkpath(outdir)
