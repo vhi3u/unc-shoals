@@ -30,7 +30,7 @@
 #PBS -o logs/les2_rot.out
 #PBS -e logs/les2_rot.err
 #PBS -l walltime=04:00:00
-#PBS -q main
+#PBS -q develop
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
 #PBS -m abe
 #PBS -J 1-2

@@ -2,7 +2,7 @@
 #PBS -A UOSC0040
 #PBS -N dsunpin
 #PBS -k eod
-#PBS -q main
+#PBS -q develop
 #PBS -l walltime=05:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
 #PBS -J 1-2
