@@ -29,6 +29,19 @@ function T = les_rotation(runs, varargin)
 %                   L_O = 2 pi (<eps_k> / N^3)^(1/2), <eps_k> the mean over
 %                   turbulent cells (eps_k > 'eps_turb'); Chor & Wenegrat
 %                   count a run resolved when dz / L_O <= 1 (Khani 2018)
+%   wake-only budget: the cape's own share. K and P above mix the wake with
+%     what the coast does anyway; here the x,z-integrated eps_k and eps_p
+%     over the wake window ('wake', in L past the tip) minus the upstream
+%     rate per unit length ('upstream'), integrated over the window
+%   bottom boundary layer (the lowest 'bbl' m), on the shelf slope, upstream
+%     and beyond the wake:
+%     Ub / (C_d V^2/|f|)   time-mean upslope transport in the layer, relative
+%                   to the interior above it, over the Ekman scale. Cyclonic wall shear turns it toward the
+%                   coast (upslope): dense water carried up restratifies the
+%                   layer (Ekman arrest). Anticyclonic: downslope, light
+%                   water under dense, a mixed or convective, low-PV layer.
+%     N2b / N^2     layer stratification (> 1 restratified, < 0 convective)
+%     K, P in BBL   share of the region's dissipation and mixing in it
 %
 % runs: run names (folders under the LES output root), default the rotation
 % pair. All in MODEL units (the LES is scaled: see its metadata, lambda, mu).
@@ -41,9 +54,15 @@ function T = les_rotation(runs, varargin)
 %   'eps_turb'  turbulent-cell threshold for L_O, m^2 s^-3 (default
 %               0.02 V^3/L, Chor & Wenegrat's 1e-10 in their units, scaled)
 %   'name'      figure name (default: the run names joined)
+%   'upstream'  baseline window, in L from the tip (default [-4 -1])
+%   'wake'      wake window, in L from the tip (default [0 2])
+%   'far'       end of the far-wake bottom-layer window (default 8 L)
+%   'bbl'       bottom-layer thickness, m (default 2 dz_top: 4 m at f2)
+%   'slope_min' |grad h| for a column to count as slope (default 0.005)
 %
 % Returns a table, one row per run (prints it), and writes
-% animations/les_rotation_maps_<name>.png and les_rotation_<name>.png.
+% animations/les_rotation_maps_<name>.png, les_rotation_bbl_<name>.png and
+% les_rotation_<name>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/les';
@@ -53,6 +72,11 @@ addParameter(ip, 'root', root0);
 addParameter(ip, 'stats', 10);
 addParameter(ip, 'eps_turb', []);
 addParameter(ip, 'name', '');
+addParameter(ip, 'upstream', [-4 -1]);
+addParameter(ip, 'wake', [0 2]);
+addParameter(ip, 'far', 8);
+addParameter(ip, 'bbl', []);
+addParameter(ip, 'slope_min', 0.005);
 parse(ip, varargin{:});
 o = ip.Results;
 if nargin < 1 || isempty(runs), runs = {'LES2p_DS_summer_S0_f2_cyc', 'LES2p_DS_summer_S0_f2_acyc'}; end
@@ -72,8 +96,12 @@ lab = cellfun(@(r) r.label, R, 'UniformOutput', false);
 col = @(f) cellfun(f, R);
 T = table(cellfun(@(r) string(r.rotation), R), col(@(r) r.f), col(@(r) r.K), col(@(r) r.P), col(@(r) r.Kn), col(@(r) r.Pn), ...
           col(@(r) r.P / (r.P + r.K)), col(@(r) r.qneg), col(@(r) r.qmin), col(@(r) r.LO), col(@(r) r.dz / r.LO), ...
+          col(@(r) r.Kwake_n), col(@(r) r.Pwake_n), col(@(r) r.Kbase_n), col(@(r) r.Pbase_n), ...
+          col(@(r) r.bl(1).Ub), col(@(r) r.bl(1).N2b), col(@(r) r.bl(1).Pbbl), ...
+          col(@(r) r.bl(2).Ub), col(@(r) r.bl(2).N2b), col(@(r) r.bl(2).Pbbl), ...
           'RowNames', matlab.lang.makeUniqueStrings(lab), ...
-          'VariableNames', {'rotation', 'f', 'K', 'P', 'K_norm', 'P_norm', 'mix_share', 'q_neg', 'q_min', 'L_O', 'dz_over_LO'});
+          'VariableNames', {'rotation', 'f', 'K', 'P', 'K_norm', 'P_norm', 'mix_share', 'q_neg', 'q_min', 'L_O', 'dz_over_LO', ...
+                            'K_wake', 'P_wake', 'K_up_perL', 'P_up_perL', 'Ub_up', 'N2b_up', 'Pbbl_up', 'Ub_far', 'N2b_far', 'Pbbl_far'});
 r1 = R{1};
 fprintf('\nLES %s: Ro_h = %.3f, Fr_h = %.3f, S_h = %.2f; V = %.2f m/s, L = %.0f m, H = %.0f m, N = %.2e s^-1 (model units)\n', ...
         r1.config, r1.Ro_h, r1.Fr_h, r1.S_h, r1.V, r1.L, r1.H, r1.N);
@@ -95,6 +123,45 @@ if ~isempty(ic) && ~isempty(ia)
             R{ia}.K / R{ic}.K, R{ia}.P / R{ic}.P, R{ia}.P / (R{ia}.P + R{ia}.K), R{ic}.P / (R{ic}.P + R{ic}.K));
     fprintf('(Chor & Wenegrat, Appendix B: cyclonic headlands dissipate and mix less, the gap growing with S_h.)\n');
 end
+
+% wake-only budget
+fprintf(['\nWake-only budget: the cape''s share, over %g to %g L downstream of the tip, after removing the\n' ...
+         'upstream rate per unit length (%g to %g L). Normalised by V^3 L H.\n\n'], o.wake, o.upstream);
+fprintf('%-30s %13s %10s %10s %10s %10s %9s\n', 'run', 'rotation', 'K_up/L', 'P_up/L', 'K_wake', 'P_wake', 'P share');
+fprintf('%s\n', repmat('-', 1, 98));
+for k = 1:n
+    r = R{k};
+    fprintf('%-30s %13s %10.3f %10.4f %10.3f %10.4f %9.3f\n', r.label, r.rotation, r.Kbase_n, r.Pbase_n, ...
+            r.Kwake_n, r.Pwake_n, r.Pwake_n / (r.Pwake_n + r.Kwake_n));
+end
+fprintf(['K_up/L, P_up/L: upstream dissipation and mixing per headland length L (the coast without the wake).\n' ...
+         'K_wake, P_wake: the excess over that rate, integrated over the wake window (< 0: below the upstream rate).\n']);
+if ~isempty(ic) && ~isempty(ia)
+    fprintf('Anticyclonic / cyclonic, wake only: K x %s, P x %s\n', ratio_(R{ia}.Kwake, R{ic}.Kwake), ratio_(R{ia}.Pwake, R{ic}.Pwake));
+end
+
+% bottom boundary layer
+fprintf(['\nBottom boundary layer: the lowest %.1f m, time mean, on the shelf slope (|grad h| > %g),\n' ...
+         'upstream (%g to %g L) and beyond the wake (%g to %g L).\n\n'], R{1}.delta, o.slope_min, o.upstream, o.wake(2), o.far);
+fprintf('%-30s %13s %10s %10s %10s %10s %10s %10s\n', 'run', 'region', 'Ub/UEk', 'N2b/N2', 'N2b<0', ...
+        'K in BBL', 'P in BBL', 'P/area');
+fprintf('%s\n', repmat('-', 1, 118));
+for k = 1:n
+    r = R{k};
+    nm = {'upstream', 'far wake'};
+    for g = 1:2
+        b = r.bl(g);
+        fprintf('%-30s %13s %10.2f %10.2f %9.1f%% %9.1f%% %9.1f%% %10.4f\n', r.label, nm{g}, b.Ub, b.N2b, 100 * b.N2neg, ...
+                100 * b.Kbbl, 100 * b.Pbbl, b.Pcol);
+    end
+end
+fprintf(['Ub/UEk: median upslope bottom-layer transport (relative to the interior above) over C_d V^2 / |f| (%.2e m^2/s here). N2b/N2: median\n' ...
+         'bottom-layer stratification over the ambient (> 1 restratified, ~0 mixed, < 0 convective); N2b<0: share\n' ...
+         'of slope columns convective. K, P in BBL: share of the region''s dissipation and mixing in the layer.\n' ...
+         'P/area: mixing per unit bed area over V^3 H / L.\n' ...
+         'Expected from Ekman: cyclonic wall shear turns the bottom transport toward the coast (upslope,\n' ...
+         'Ub > 0): dense water carried up restratifies the layer. Anticyclonic: downslope (Ub < 0), light\n' ...
+         'water carried under dense, a mixed or convective layer with low PV.\n'], R{1}.CdUEk);
 fprintf('\n');
 
 % ── maps ─────────────────────────────────────────────────────────────────
@@ -104,49 +171,22 @@ if isempty(o.name)
 end
 outdir = fullfile(here, '..', 'animations');
 if ~isfolder(outdir), mkdir(outdir); end
-% maps are twice as tall as wide (3.2 x 6.4 km): size the figure to them
-f = figure('Color', 'w', 'Position', [50 50 255 * n + 230, 1500], 'Visible', 'off');
-outer = tiledlayout(f, 3, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
-rows = {struct('key', 'Ron', 'clim', [-10 10], 'cmap', diverging_(), 'cb', 'Ro / Ro_h', ...
+rows = {struct('key', 'Ron', 'grid', 's', 'clim', [-10 10], 'cmap', diverging_(), 'cb', 'Ro / Ro_h', ...
                'ttl', 'vertical vorticity, snapshot (Ro = \zeta/f > 0 cyclonic)'), ...
-        struct('key', 'qn', 'clim', [-4 4], 'cmap', diverging_(), 'cb', 'q / (N^2 f)', ...
+        struct('key', 'qn', 'grid', 's', 'clim', [-4 4], 'cmap', diverging_(), 'cb', 'q / (N^2 f)', ...
                'ttl', 'Ertel PV, snapshot (< 0: centrifugal/symmetric instability possible)'), ...
-        struct('key', 'logEz', 'clim', [], 'cmap', seq_(), 'cb', 'log_{10} \int\epsilon_k dz (m^3 s^{-3})', ...
+        struct('key', 'logEz', 'grid', '3', 'clim', [], 'cmap', seq_(), 'cb', 'log_{10} \int\epsilon_k dz (m^3 s^{-3})', ...
                'ttl', 'KE dissipation, time mean, depth-integrated')};
-allE = cell2mat(cellfun(@(r) r.logEz(isfinite(r.logEz)), R, 'UniformOutput', false));
-rows{3}.clim = [prctile(allE, 5), prctile(allE, 99.5)];
-for row = 1:3
-    s = rows{row};
-    inner = tiledlayout(outer, 1, n, 'TileSpacing', 'compact', 'Padding', 'none');
-    inner.Layout.Tile = row;
-    for k = 1:n
-        r = R{k};
-        ax = nexttile(inner);
-        Z = r.(s.key);
-        if row < 3, xs = r.xs; ys = r.ys; wet = r.wet_s; else, xs = r.x3; ys = r.y3; wet = r.wet_z; end
-        Z(~wet) = NaN;
-        pcolor(ax, xs / 1e3, ys / 1e3, Z'); shading(ax, 'flat');
-        colormap(ax, s.cmap); clim(ax, s.clim);
-        hold(ax, 'on');
-        contour(ax, xs / 1e3, ys / 1e3, double(wet'), [0.5 0.5], 'k', 'LineWidth', 0.8);
-        yline(ax, 0.1 * r.Ly / 1e3, ':', 'Color', [0.3 0.3 0.3]);
-        set(ax, 'Color', [0.75 0.75 0.75], 'Layer', 'top', 'TickDir', 'out');
-        axis(ax, 'equal', 'tight');
-        xlabel(ax, 'x (km, model)');
-        if k == 1, ylabel(ax, 'y (km, model)'); else, ax.YTickLabel = []; end
-        if row == 1
-            title(ax, sprintf('%s\n%s, t = %.0f T_{adv}', r.label, r.rotation, r.tsnap), 'Interpreter', 'none');
-        end
-    end
-    cb = colorbar(ax); cb.Layout.Tile = 'east'; cb.Label.String = s.cb;
-    title(inner, s.ttl, 'FontWeight', 'bold');
-end
-title(outer, sprintf('LES %s, mid-shelf z = %.0f m (model); S_h = %.2f. Dotted: sponge edge.', r1.config, r1.zmid, r1.S_h), ...
-      'FontWeight', 'bold', 'Interpreter', 'none');
-png = fullfile(outdir, ['les_rotation_maps_' o.name '.png']);
-exportgraphics(f, png, 'Resolution', 130);
-fprintf('Wrote %s\n', png);
-close(f);
+draw_maps_(R, rows, sprintf('LES %s, mid-shelf z = %.0f m (model); S_h = %.2f. Dotted: sponge edge.', r1.config, r1.zmid, r1.S_h), ...
+           fullfile(outdir, ['les_rotation_maps_' o.name '.png']));
+rows = {struct('key', 'Ubn', 'grid', '3', 'clim', [-3 3], 'cmap', diverging_(), 'cb', 'U_b / (C_d V^2 / |f|)', ...
+               'ttl', sprintf('upslope transport in the bottom %.1f m, time mean (> 0 upslope)', r1.delta)), ...
+        struct('key', 'N2bn', 'grid', '3', 'clim', [-1 3], 'cmap', diverging_(), 'cb', 'N^2_b / N^2', ...
+               'ttl', 'bottom-layer stratification, time mean (1 ambient, < 0 convective)'), ...
+        struct('key', 'logPz', 'grid', '3', 'clim', [], 'cmap', seq_(), 'cb', 'log_{10} \int\epsilon_p dz (m^3 s^{-3})', ...
+               'ttl', 'buoyancy mixing, time mean, depth-integrated')};
+draw_maps_(R, rows, sprintf('LES %s bottom boundary layer; shelf slope only (blank: floor or flat). Dotted: sponge edge.', r1.config), ...
+           fullfile(outdir, ['les_rotation_bbl_' o.name '.png']));
 
 % ── downstream profiles and bulk ─────────────────────────────────────────
 pal = double([0x25 0x7d 0xe0; 0xec 0x46 0x47; 0x00 0xb8 0x94; 0xf2 0xa6 0x00]) / 255;
@@ -161,8 +201,10 @@ for which = 1:2
         plot(ax, r.yd, yv, '-', 'Color', pal(min(k, end), :), 'LineWidth', 2, 'DisplayName', [r.label ' (' r.rotation ')']);
     end
     set(ax, 'YScale', 'log');
+    xregion(ax, o.upstream(1), o.upstream(2), 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0.35, 'HandleVisibility', 'off');
+    xregion(ax, o.wake(1), o.wake(2), 'FaceColor', [0.95 0.75 0.4], 'FaceAlpha', 0.25, 'HandleVisibility', 'off');
     xline(ax, 0, '-', 'cape tip', 'Color', ink2, 'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
-    xlabel(ax, '(y - y_{cape}) / L, downstream of the cape tip');
+    xlabel(ax, '(y - y_{cape}) / L, downstream of the cape tip (shaded: upstream baseline, wake)');
     if which == 1
         ylabel(ax, '\int\int \epsilon_k dx dz (m^4 s^{-3})'); title(ax, 'KE dissipation along the flow (time mean)');
         legend(ax, 'Location', 'best', 'Interpreter', 'none');
@@ -242,10 +284,13 @@ if isempty(dzv), dzv = gradient(zc); end
 dzv = reshape(abs(dzv), 1, 1, []);
 dx = x(2) - x(1); dy = y(2) - y(1);
 wet = ~logical(read3_(fa, 'inactive_nodes_ccc', []));
-E = zeros(size(wet)); X = E;
+E = zeros(size(wet)); X = E; U = 0; V = 0; B = 0;
 for t = use(:)'
     E = E + read3_(fa, 'εk', t) / numel(use);
     X = X + read3_(fa, 'χb', t) / numel(use);
+    U = U + read3_(fa, 'u', t) / numel(use);
+    V = V + read3_(fa, 'v', t) / numel(use);
+    B = B + read3_(fa, 'b', t) / numel(use);
 end
 E(~wet) = 0; X(~wet) = 0;
 P = X / (2 * N2);                                  % eps_p = chi_b / 2N^2
@@ -263,6 +308,71 @@ Ez = sum(E .* dzv, 3);
 r.logEz = log10(Ez); r.logEz(Ez <= 0) = NaN;      % zero dissipation: no colour
 r.wet_z = any(wet, 3);
 r.x3 = x; r.y3 = y;
+Pz = sum(P .* dzv, 3);
+r.logPz = log10(Pz); r.logPz(Pz <= 0) = NaN;
+nrm = r.V^3 * r.L * r.H;
+
+% ── wake-only budget ──
+% The cape's own share: the x,z-integrated eps over the wake window minus
+% the upstream rate per unit length (the coast without the cape's wake),
+% integrated over the same length. Ky, Py are NaN in the sponge.
+up = r.yd >= o.upstream(1) & r.yd <= o.upstream(2) & inside;
+wk = r.yd >= o.wake(1) & r.yd <= o.wake(2) & inside;
+r.Kbase = mean(r.Ky(up), 'omitnan'); r.Pbase = mean(r.Py(up), 'omitnan');
+r.Kbase_n = r.Kbase * r.L / nrm;                    % per headland length L
+r.Pbase_n = r.Pbase * r.L / nrm;
+r.Kwake = sum(r.Ky(wk) - r.Kbase, 'omitnan') * dy;
+r.Pwake = sum(r.Py(wk) - r.Pbase, 'omitnan') * dy;
+r.Kwake_n = r.Kwake / nrm; r.Pwake_n = r.Pwake / nrm;
+
+% ── bottom boundary layer ──
+% Cells within 'bbl' metres of the bottom (immersed or floor). On the
+% shelf slope (bottom above the floor, |grad h| > 'slope_min', h smoothed
+% over 5 x 5 cells), from the time-mean fields:
+%   Ub    bottom-layer transport upslope relative to the interior just
+%         above the layer, int ((u - u_int) . n_up) dz (the Ekman part),
+%         over the Ekman transport scale C_d V^2 / |f|
+%   N2b   (b at the first cell above the layer - b at the bottom cell) / dz,
+%         over N^2: > 1 restratified, ~0 mixed, < 0 convective
+[nx, ny, nz] = size(wet);
+delta = o.bbl; if isempty(delta), delta = 2 * r.dz; end
+r.delta = delta;
+dz1 = squeeze(dzv); dz1 = dz1(:); zc = zc(:);
+[has, kb] = max(wet, [], 3); kb(~has) = 1;
+zb = zc(kb) - dz1(kb) / 2; zb(~has) = NaN;
+hab = reshape(zc, 1, 1, []) - zb;
+bbl = wet & hab < delta;
+h = -zb; h(~has) = 0;
+hs = movmean(movmean(h, 5, 1), 5, 2);
+[gy, gx] = gradient(hs, dy, dx);                    % dims (x, y): gradient's first output is along dim 2
+gm = hypot(gx, gy);
+nxu = -gx ./ gm; nyu = -gy ./ gm;                   % upslope unit vector
+k2 = min(kb + sum(bbl, 3), nz);
+[I, J] = ndgrid(1:nx, 1:ny);
+i1 = sub2ind([nx ny nz], I, J, kb); i2 = sub2ind([nx ny nz], I, J, k2);
+% the Ekman part: the layer's velocity relative to the interior just above
+% it, so flow crossing isobaths at all depths (around the cape) drops out
+uc = to_c_(U, 1, nx); vc = to_c_(V, 2, ny);
+Ub = sum(((uc - uc(i2)) .* nxu + (vc - vc(i2)) .* nyu) .* dzv .* bbl, 3);
+r.CdUEk = gatt_(fm, 'C_d', NaN) * r.V^2 / abs(r.f);
+slope = has & kb > 1 & gm > o.slope_min & any(bbl, 3) & k2 > kb;
+r.Ubn = Ub / r.CdUEk; r.Ubn(~slope) = NaN;
+N2b = (B(i2) - B(i1)) ./ (zc(k2) - zc(kb));
+N2b(~has | k2 <= kb | ~wet(i2)) = NaN;
+r.N2bn = N2b / N2; r.N2bn(~(has & kb > 1)) = NaN;
+regs = {o.upstream, [o.wake(2), o.far]};
+dV3 = dV .* wet;
+for g = 1:2
+    cm = slope & reshape(r.yd >= regs{g}(1) & r.yd <= regs{g}(2) & inside, 1, []);
+    s = struct('y', regs{g});
+    s.Ub = median(r.Ubn(cm), 'omitnan');
+    s.N2b = median(r.N2bn(cm), 'omitnan');
+    s.N2neg = mean(r.N2bn(cm & isfinite(r.N2bn)) < 0);
+    s.Kbbl = sum(E .* dV3 .* bbl .* cm, 'all') / sum(E .* dV3 .* cm, 'all');
+    s.Pbbl = sum(P .* dV3 .* bbl .* cm, 'all') / sum(P .* dV3 .* cm, 'all');
+    s.Pcol = sum(P .* dV3 .* cm, 'all') / (r.V^3 * r.H * sum(cm, 'all') * dx * dy / r.L);   % per unit area, / (V^3 H / L)
+    r.bl(g) = s;
+end
 
 % Ozmidov scale over turbulent cells (outside the sponge)
 thr = o.eps_turb; if isempty(thr), thr = 0.02 * r.V^3 / r.L; end
@@ -283,6 +393,65 @@ r.qneg = mean(Qn(wq) < 0);
 r.qmin = min(Qn(wq));
 fprintf('%-30s %s: snapshot t = %.1f T_adv, %d statistics window(s), %.1f%% of cells turbulent\n', ...
         r.label, r.rotation, r.tsnap, numel(use), 100 * nnz(turb) / max(nnz(wet & inside), 1));
+end
+
+function draw_maps_(R, rows, suptitle, png)
+% one column per run, one row per struct in rows (key, grid 's' slice or
+% '3' 3D horizontal grid, clim ([] = 5th-99.5th percentile), cmap, cb, ttl)
+n = numel(R);
+% maps are twice as tall as wide (3.2 x 6.4 km): size the figure to them
+f = figure('Color', 'w', 'Position', [50 50 255 * n + 230, 1500], 'Visible', 'off');
+outer = tiledlayout(f, numel(rows), 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+for row = 1:numel(rows)
+    s = rows{row};
+    if isempty(s.clim)
+        a = cell2mat(cellfun(@(r) r.(s.key)(isfinite(r.(s.key))), R, 'UniformOutput', false));
+        s.clim = [prctile(a, 5), prctile(a, 99.5)];
+    end
+    inner = tiledlayout(outer, 1, n, 'TileSpacing', 'compact', 'Padding', 'none');
+    inner.Layout.Tile = row;
+    for k = 1:n
+        r = R{k};
+        ax = nexttile(inner);
+        Z = r.(s.key);
+        if s.grid == 's', xs = r.xs; ys = r.ys; wet = r.wet_s; else, xs = r.x3; ys = r.y3; wet = r.wet_z; end
+        Z(~wet) = NaN;
+        pcolor(ax, xs / 1e3, ys / 1e3, Z'); shading(ax, 'flat');
+        colormap(ax, s.cmap); clim(ax, s.clim);
+        hold(ax, 'on');
+        contour(ax, xs / 1e3, ys / 1e3, double(wet'), [0.5 0.5], 'k', 'LineWidth', 0.8);
+        yline(ax, 0.1 * r.Ly / 1e3, ':', 'Color', [0.3 0.3 0.3]);
+        set(ax, 'Color', [0.75 0.75 0.75], 'Layer', 'top', 'TickDir', 'out');
+        axis(ax, 'equal', 'tight');
+        xlabel(ax, 'x (km, model)');
+        if k == 1, ylabel(ax, 'y (km, model)'); else, ax.YTickLabel = []; end
+        if row == 1
+            title(ax, sprintf('%s\n%s, t = %.0f T_{adv}', r.label, r.rotation, r.tsnap), 'Interpreter', 'none');
+        end
+    end
+    cb = colorbar(ax); cb.Layout.Tile = 'east'; cb.Label.String = s.cb;
+    title(inner, s.ttl, 'FontWeight', 'bold');
+end
+title(outer, suptitle, 'FontWeight', 'bold', 'Interpreter', 'none');
+exportgraphics(f, png, 'Resolution', 130);
+fprintf('Wrote %s\n', png);
+close(f);
+end
+
+function a = to_c_(a, dim, n)
+% a face field to cell centres along dim: n + 1 faces (bounded) or n (periodic)
+m = size(a, dim);
+if m == n + 1
+    if dim == 1, a = (a(1:end-1, :, :) + a(2:end, :, :)) / 2; else, a = (a(:, 1:end-1, :) + a(:, 2:end, :)) / 2; end
+elseif m == n
+    a = (a + circshift(a, -1, dim)) / 2;
+else
+    error('les_rotation: %d faces along dim %d for %d cells', m, dim, n);
+end
+end
+
+function s = ratio_(a, b)
+if a > 0 && b > 0, s = sprintf('%.2f', a / b); else, s = sprintf('n/a (%.2e vs %.2e)', a, b); end
 end
 
 function [a, xs, ys] = slice_(f, name, t)
