@@ -141,6 +141,9 @@ run_offshore_free_slip = Bool(get(this_run, "offshore_free_slip", false))
 # Open y only: relax u, v in the north outflow strip too (default false:
 # tracer-only strip, every earlier run). See OUTFLOW_SPONGE in the sweep script.
 run_outflow_sponge = Bool(get(this_run, "outflow_sponge", false))
+# With it: relax v -> v∞ too (default true); false leaves v free, so the
+# downstream shelf transport is not pinned. See OUTFLOW_SPONGE_V.
+run_outflow_sponge_v = Bool(get(this_run, "outflow_sponge_v", true))
 # Open y + open east: exterior sea level at the east boundary = the inflow's
 # geostrophic level (default false: 0, every earlier run). See EAST_ETA_GEO.
 run_east_eta_geo = Bool(get(this_run, "east_eta_geo", false))
@@ -176,7 +179,7 @@ run_cape_length = Float64(get(this_run, "cape_length", 0.0))
  rise_mid:        $sweep_rise_mid m  (shelf length $(round((sweep_rise_mid - sweep_shelf_break_end)/1e3, digits=1)) km)
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
- y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? ", velocity sponge in the outflow strip" : "")
+ y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") : "")
  east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
@@ -259,6 +262,7 @@ ENV["SWEEP_CREST_LENGTH"] = string(run_crest_length)
 ENV["SWEEP_INFLOW_NOISE"] = string(run_inflow_noise)
 ENV["SWEEP_OFFSHORE_FREE_SLIP"] = string(run_offshore_free_slip)
 ENV["SWEEP_OUTFLOW_SPONGE"] = string(run_outflow_sponge)
+ENV["SWEEP_OUTFLOW_SPONGE_V"] = string(run_outflow_sponge_v)
 ENV["SWEEP_EAST_ETA_GEO"] = string(run_east_eta_geo)
 ENV["SWEEP_EAST_SPONGE_WIDTH"] = string(run_east_sponge_width)
 ENV["SWEEP_EAST_SPONGE_DAYS"] = string(run_east_sponge_days)

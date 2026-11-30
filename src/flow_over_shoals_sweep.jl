@@ -106,6 +106,10 @@ const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "tru
 # across its full width (false = tracer-only strip, every run before
 # 2026-11-28). See the outflow-strip block by the sponges.
 const OUTFLOW_SPONGE = get(ENV, "SWEEP_OUTFLOW_SPONGE", "false") == "true"
+# With OUTFLOW_SPONGE: also relax v -> v∞(x) there (true, every run before
+# 2026-11-30). false relaxes u -> 0 only and leaves v free, so the outflow's
+# split between shelf and offshore is the model's own: see the strip block.
+const OUTFLOW_SPONGE_V = get(ENV, "SWEEP_OUTFLOW_SPONGE_V", "true") == "true"
 # Open y + open east: hold the east boundary's exterior sea level at the
 # inflow's geostrophic level, eta_geo(Lx), instead of 0 (false = 0, every run
 # before 2026-11-29). See the east-boundary block.
@@ -712,9 +716,20 @@ if true
         # radiation BC still carries the transport out; the strip damps what
         # it cannot pass. The strip's dynamics are not physical, so the
         # analysis excludes y > Ly - Ls.
+        #
+        # OUTFLOW_SPONGE_V = false drops the v part. v -> v∞(x) PINS the
+        # downstream shelf transport to the inflow's: water the shoal turns
+        # offshore must come back onto the shelf before the strip, so the net
+        # cross-shelf transport is set by the boundaries (Q_net ~ Q_shelf(y_up)
+        # - Q_target in DSE_*). Without it the strip still damps u (the
+        # cross-stream eddies that piled up in the NE corner) and T, S, and
+        # Flather still pins the TOTAL outflow (no mean sea-level drift), but
+        # how that outflow splits between the shelf and offshore is free.
         if OUTFLOW_SPONGE
             u_sponge_inflow = (u_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=0.0))
-            v_sponge_inflow = (v_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=v_target_inflow))
+            if OUTFLOW_SPONGE_V
+                v_sponge_inflow = (v_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=v_target_inflow))
+            end
         end
     end
 
@@ -1272,6 +1287,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
+    ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
     ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
     ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
@@ -1344,7 +1360,7 @@ end
  LES:             $(LES)
  mass_flux:       $(mass_flux)
  periodic_y:      $(periodic_y)   (open_y = $(open_y))
- outflow_sponge:  $(open_y && OUTFLOW_SPONGE)
+ outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
  east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d" : "none")
  gradient_IC:     $(gradient_IC)

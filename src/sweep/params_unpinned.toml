@@ -1,0 +1,85 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# UNPINNED OUTFLOW: the downstream shelf transport left free
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. In DSE_v0075 the north outflow strip relaxes v -> v∞(x) (6 h), which
+# pins the shelf transport leaving the domain to the inflow's. Whatever the
+# shoal turns offshore must then come back onto the shelf before the strip,
+# so the net transport through the shelf break is set by the boundaries:
+# Q_net ~ Q_shelf(y = 30 km) - Q_target (cape_transport on DSE_*: -16.6
+# predicted against -13.6 measured, shoal v0050). Here the strip relaxes u -> 0
+# and T, S only; Flather still pins the TOTAL outflow (no sea-level drift),
+# but its split between shelf and offshore is the model's own.
+#
+# THE RUNS. DSE_v0075_shoal/_cape (params_east_sponge.toml) with only
+#   outflow_sponge_v = false
+#   1-2  DSU_v0075_shoal/_cape    v0 = 0.075    70 d
+# Read against DSE_v0075 with tools/run_cape_dye_export.sh (the exported
+# share E: shelf dye leaving the north gate offshore of the shelf break) and
+# tools/run_cape_transport.sh (Q_net should no longer track
+# Q_shelf - Q_target). Watch the north-east corner (the reason the v sponge
+# was added, DSN_cape_*_bt); the east strip now damps it too.
+#
+# Submit:  qsub src/sweep/submit_unpinned_derecho.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+[[runs]]
+run_label = "DSU_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+
+[[runs]]
+run_label = "DSU_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
