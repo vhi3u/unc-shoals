@@ -1,0 +1,167 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# WHERE DOES THE SHOAL'S WATER GO? A longer domain, and a Gulf Stream
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. In DSE_v0075 and DSU_v0075 the shoal pushes ~17 mSv of shelf water
+# across the shelf break on its upstream flank and takes nearly all of it
+# back just past its tip (y ~ 60-85 km): the exported share E is 1.5-2.2 %
+# with or without the shoal, and unpinning v in the outflow strip (DSU)
+# changed nothing. Two candidate causes:
+#   (a) the north boundary: Flather's exterior state is the inflow's
+#       v∞(x) h(x) and η_geo(x), which pins the outflow's split between shelf
+#       and offshore column by column (freeing it from the interior is
+#       ill-posed: |u| to 1-2 m/s in a test), and
+#   (b) the physics: steady flow over a slope follows f/h, so water turned
+#       over deeper water is steered back to its isobath once past the shoal;
+#       only something that breaks the constraint (friction, eddies, a current
+#       offshore that carries it away) makes the excursion an export.
+#
+# THE RUNS. DSU_v0075_shoal (params_unpinned.toml) with one change each:
+#   1  DSL_v0075_shoal   Ly = 260 km (north boundary 100 km farther away).
+#                        If the return at y ~ 60-85 km and E are unchanged,
+#                        (b) the physics returns the water, not the boundary.
+#   2  DSG_v0075_shoal   a Gulf Stream-like jet offshore: v_gs = 0.5 sech²(
+#                        (x - 65 km) / 8 km) m/s, depth-uniform and
+#                        geostrophic, part of v∞ (inflow, boundaries, east
+#                        strip, initial state). Its inshore edge (10 % of the
+#                        peak) is at ~51 km, just past the 47 km shelf break,
+#                        and it carries ~0.4 Sv. Does an offshore current
+#                        capture the water the shoal pushes over the slope?
+#                        At Hatteras the Gulf Stream leaves the shelf close to
+#                        the shoals; here it is scaled to the 50 m basin.
+#   3-4 the cape-only twins (not in the default array: qsub -J 1-4).
+# Read with tools/run_cape_dye_export.sh and tools/run_cape_transport.sh
+# against DSU_v0075. Note the jet's shear (Ro = V/fW ~ 0.7) will meander:
+# offshore eddies are expected in run 2, and physical.
+#
+# Submit:  qsub src/sweep/submit_gulf_stream_derecho.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+[[runs]]
+run_label = "DSL_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 260000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+
+[[runs]]
+run_label = "DSG_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 65000.0
+gs_w = 8000.0
+
+[[runs]]
+run_label = "DSL_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 260000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+
+[[runs]]
+run_label = "DSG_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 65000.0
+gs_w = 8000.0

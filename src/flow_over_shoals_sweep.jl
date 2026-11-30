@@ -110,6 +110,15 @@ const OUTFLOW_SPONGE = get(ENV, "SWEEP_OUTFLOW_SPONGE", "false") == "true"
 # 2026-11-30). false relaxes u -> 0 only and leaves v free, so the outflow's
 # split between shelf and offshore is the model's own: see the strip block.
 const OUTFLOW_SPONGE_V = get(ENV, "SWEEP_OUTFLOW_SPONGE_V", "true") == "true"
+# Gulf Stream-like offshore jet added to the inflow profile:
+#   v_gs(x) = GS_V sech²((x - GS_X) / GS_W), depth-uniform, geostrophic
+# (its sea-level step is in η_geo). GS_V = 0 (default): no jet, every run
+# before 2026-11-30. It is part of v∞, so it enters everything the inflow
+# does: the inflow strip and boundary, the transport pin, the east strip's
+# target, the initial state.
+const GS_V = parse(Float64, get(ENV, "SWEEP_GS_V", "0.0"))
+const GS_X = parse(Float64, get(ENV, "SWEEP_GS_X", "65000.0"))
+const GS_W = parse(Float64, get(ENV, "SWEEP_GS_W", "8000.0"))
 # Open y + open east: hold the east boundary's exterior sea level at the
 # inflow's geostrophic level, eta_geo(Lx), instead of 0 (false = 0, every run
 # before 2026-11-29). See the east-boundary block.
@@ -607,6 +616,10 @@ const G_TW = 9.80665
 FRONT_TW && @info @sprintf("Thermal-wind inflow: alpha %.3e, beta %.3e, surface speed at the front %+.3f m/s",
                            FRONT_ALPHA, FRONT_BETA, v_tw(FRONT_X, 0.0))
 
+# Gulf Stream-like jet (GS_V; zero by default) and its integral, for η_geo
+@inline v_gs(x) = GS_V / cosh((x - GS_X) / GS_W)^2
+@inline V_gs_int(x) = GS_V * GS_W * (tanh((x - GS_X) / GS_W) - tanh(-GS_X / GS_W))   # ∫₀ˣ v_gs dx
+
 # velocity function
 if sigmoid_v_bc
     @inline function v∞(x, z, t, p)
@@ -617,11 +630,11 @@ if sigmoid_v_bc
         s2 = sigmoidal_s2(x)
         s = (s1 - 1) + s2
         sc = clamp(s, 0.0, 1.0)
-        return p.v₀ * sc + v_tw(x, z)
+        return p.v₀ * sc + v_tw(x, z) + v_gs(x)
     end
 else
     @inline function v∞(x, z, t, p)
-        return p.v₀ + v_tw(x, z)
+        return p.v₀ + v_tw(x, z) + v_gs(x)
     end
 end
 
@@ -816,7 +829,7 @@ if open_y
     # + the front's share: g dη/dx = f v_tw(x, 0), so the thermal-wind jet is
     # geostrophic at the surface and the flow below it is the depth-uniform jet
     @inline η_tw(x) = FRONT_TW ? front_tw_η(x, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) - front_tw_η(0.0, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) : zero(x)
-    @inline η_geo(x) = f₀ / 9.80665 * global_params.v₀ * (Fjet(x) - Fjet(0.0)) + η_tw(x)
+    @inline η_geo(x) = f₀ / 9.80665 * (global_params.v₀ * (Fjet(x) - Fjet(0.0)) + V_gs_int(x)) + η_tw(x)
     @inline η_ext_bc(i, k, grid, clock, fields) = η_geo(xnode(i, grid, Center()))
 
     @inline T_ext_y(x, z, t) = T_south_pwl(z, 24.5378) + T_front(x, z)
@@ -835,6 +848,13 @@ if open_y
           north=ValueBoundaryCondition(T_ext_y; scheme=reservoir))
     Sy = (south=ValueBoundaryCondition(S_ext_y; scheme=reservoir),
           north=ValueBoundaryCondition(S_ext_y; scheme=reservoir))
+    # The north exterior state stays the inflow's (v∞ h, η_geo): taking it
+    # from the interior instead (zero-gradient U and η, target_transport for
+    # the total) is ill-posed for the barotropic mode -- in a 1-day 1.3 km
+    # test (2026-11-30) |u| reached 1-2 m/s from 0.05 after half a day, while
+    # the same run with this condition stayed at 0.13. Test the north pin by
+    # moving the boundary (Ly) instead.
+    GS_V != 0 && @info @sprintf("Gulf Stream jet: %.2f m/s at x = %.1f km, sech² width %.1f km", GS_V, GS_X / 1e3, GS_W / 1e3)
     V_bcs = FieldBoundaryConditions(south=GravityWaveRadiationBoundaryCondition((V_ext_bc, η_ext_bc); target_transport=Q_in),
                                     north=GravityWaveRadiationBoundaryCondition((V_ext_bc, η_ext_bc); target_transport=Q_in))
 else
@@ -1288,6 +1308,9 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
+    ds.attrib["gs_v"] = GS_V
+    ds.attrib["gs_x"] = GS_X
+    ds.attrib["gs_w"] = GS_W
     ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
     ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
@@ -1361,6 +1384,7 @@ end
  mass_flux:       $(mass_flux)
  periodic_y:      $(periodic_y)   (open_y = $(open_y))
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
+ gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
  east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d" : "none")
  gradient_IC:     $(gradient_IC)

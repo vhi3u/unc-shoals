@@ -144,6 +144,10 @@ run_outflow_sponge = Bool(get(this_run, "outflow_sponge", false))
 # With it: relax v -> v∞ too (default true); false leaves v free, so the
 # downstream shelf transport is not pinned. See OUTFLOW_SPONGE_V.
 run_outflow_sponge_v = Bool(get(this_run, "outflow_sponge_v", true))
+# Gulf Stream-like offshore jet: peak (m/s, 0 = none), centre and sech² width (m). See GS_V.
+run_gs_v = Float64(get(this_run, "gs_v", 0.0))
+run_gs_x = Float64(get(this_run, "gs_x", 65000.0))
+run_gs_w = Float64(get(this_run, "gs_w", 8000.0))
 # Open y + open east: exterior sea level at the east boundary = the inflow's
 # geostrophic level (default false: 0, every earlier run). See EAST_ETA_GEO.
 run_east_eta_geo = Bool(get(this_run, "east_eta_geo", false))
@@ -263,6 +267,9 @@ ENV["SWEEP_INFLOW_NOISE"] = string(run_inflow_noise)
 ENV["SWEEP_OFFSHORE_FREE_SLIP"] = string(run_offshore_free_slip)
 ENV["SWEEP_OUTFLOW_SPONGE"] = string(run_outflow_sponge)
 ENV["SWEEP_OUTFLOW_SPONGE_V"] = string(run_outflow_sponge_v)
+ENV["SWEEP_GS_V"] = string(run_gs_v)
+ENV["SWEEP_GS_X"] = string(run_gs_x)
+ENV["SWEEP_GS_W"] = string(run_gs_w)
 ENV["SWEEP_EAST_ETA_GEO"] = string(run_east_eta_geo)
 ENV["SWEEP_EAST_SPONGE_WIDTH"] = string(run_east_sponge_width)
 ENV["SWEEP_EAST_SPONGE_DAYS"] = string(run_east_sponge_days)
