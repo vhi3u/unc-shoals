@@ -35,7 +35,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     encoder=(ffmpeg)
 else
     if ! command -v julia >/dev/null 2>&1 && type module >/dev/null 2>&1; then
-        module load julia/1.11.2 || exit $?
+        source "$(dirname "${BASH_SOURCE[0]}")/load_julia.sh" || exit $?
     fi
     if ! command -v julia >/dev/null 2>&1; then
         echo "Error: neither FFmpeg nor Julia is available. See tools/README.md." >&2

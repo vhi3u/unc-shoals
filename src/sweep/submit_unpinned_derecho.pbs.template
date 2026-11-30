@@ -15,7 +15,7 @@ log="out/sweep/dsunpin_${PBS_ARRAY_INDEX}.log"
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
     module load ncarenv/24.12
-    module load julia/1.11.2
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
     module load peak-memusage
     echo "Julia: $(julia --version)"
     printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"

@@ -1,6 +1,6 @@
 # julia --project=. tools/test_les_diagnostics.jl
 #
-# Checks src/les_diagnostics.jl (the Oceanostics port) against exact values.
+# Checks src/les_diagnostics.jl (Oceanostics, wrapped) against exact values.
 # Flow u = α z + β y, v = w = 0, b = N² z, with a constant ScalarDiffusivity
 # (ν, κ), on (Periodic, Bounded, Bounded): divergence-free and nothing
 # crosses a wall, so set!'s projection leaves it exactly as set.

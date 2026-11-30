@@ -18,10 +18,12 @@ using Oceananigans.OutputWriters
 using Oceananigans.Forcings
 using Oceananigans.Models.BulkDragBoundaryConditions: speed²ᶠᶜᶜ, speed²ᶜᶠᶜ
 using Statistics: mean
-# No Oceanostics: every release that supports Oceananigans 0.118 requires
-# Julia 1.12, and Casper's module is 1.11. Its three diagnostics (Rossby
-# number, kinetic energy, Ertel PV) and the progress printer are a few lines
-# each with Oceananigans' own operators; see the output section.
+# Not Oceanostics: its releases for Oceananigans 0.118 need Julia 1.12, which
+# NCAR's module (1.11) lacked when these were written. The project now runs
+# 1.12 from juliaup (tools/load_julia.sh) and has Oceanostics (the LES uses
+# it, src/les_diagnostics.jl), but the sweep keeps its own three diagnostics
+# (Rossby number, kinetic energy, Ertel PV, at cell centres) and progress
+# printer so that new output stays comparable with every earlier run.
 using SeawaterPolynomials.TEOS10
 import SeawaterPolynomials
 using Printf: @sprintf

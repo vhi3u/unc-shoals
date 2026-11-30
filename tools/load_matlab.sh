@@ -34,7 +34,7 @@ load_matlab_modules() {
             casper|derecho)
                 module load ffmpeg 2>/dev/null || true
                 if ! command -v ffmpeg >/dev/null 2>&1 && ! command -v julia >/dev/null 2>&1; then
-                    module load julia/1.11.2 || true
+                    source "$(dirname "${BASH_SOURCE[0]}")/load_julia.sh" || true
                 fi
                 ;;
         esac

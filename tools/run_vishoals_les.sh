@@ -43,9 +43,7 @@ for f in top.nc axis_xz.nc metadata.nc; do
 done
 
 # 1. convert (needs Julia; load_matlab.sh purges modules, so this goes first)
-if ! command -v julia >/dev/null 2>&1; then
-    module load ncarenv/24.12 julia/1.11.2
-fi
+source "${ROOT}/tools/load_julia.sh" || exit $?
 echo "=== Converting LES slices in ${DATADIR} ==="
 julia --project="${ROOT}" "${ROOT}/tools/les_to_vishoals.jl" "${DATADIR}"
 

@@ -37,7 +37,7 @@ module load ncarenv/24.12
 # No `cuda` module: CUDA.jl ships its own CUDA libraries, and the module puts
 # a second copy on LD_LIBRARY_PATH ("loaded from a system path ... may cause
 # errors"). The GPU driver comes from the system, not that module.
-module load julia/1.11.2
+source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
 module load peak-memusage
 module li
 

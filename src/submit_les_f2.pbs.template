@@ -31,7 +31,7 @@
 module purge
 module load ncarenv-basic/24.12
 module load ncarenv/24.12
-module load julia/1.11.2
+source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
 module load peak-memusage
 module li
 
