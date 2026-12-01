@@ -1,0 +1,167 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# HOW CLOSE MUST THE JET BE? DSG with the Gulf Stream-like jet moved in and out
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. In DSG_v0075 (jet set at gs_x = 65 km, 0.5 m/s, w = 8 km) the shoal
+# adds ~9 mSv of exported shelf water over its cape-only twin (dye: dN_off
+# +9.3 mSv, dE +19.5 points): the shoal still pushes ~24 mSv over the shelf
+# break and takes ~13 back past the tip, but in the lee the jet catches what
+# used to return. Without the jet the shoal exports nothing (DSL: +0.4 mSv).
+# So the shoal's export depends on the jet. How strongly on its distance
+# from the shelf break (47 km)?
+#
+# THE RUNS. DSG_v0075 shoal/cape pairs with only the jet moved:
+#   1-2  DSG55_v0075_shoal / _cape   gs_x = 55 km: half-peak inshore edge at
+#                                    ~48 km, on the shelf break
+#   3-4  DSG75_v0075_shoal / _cape   gs_x = 75 km: edge ~68 km, 21 km off.
+#                                    Lx = 105 km (95 in DSG) so the core stays
+#                                    15 km inshore of the east sponge, as in DSG
+# with DSG_v0075 (65 km, edge ~58 km) between them. Everything else as DSG.
+#
+# CHECK FIRST where the jets actually sit: DSG_v0075_shoal looked to drift
+# offshore of 65 km. tools/run_cape_transport.sh prints each jet run's core
+# and edge against the imposed profile (cape_transport_jet_*.png); compare
+# against the edge-to-break distance, not the gs_x set here.
+#
+# Read, as pairs:
+#   tools/run_cape_dye_export.sh DSG55_v0075_shoal:DSG55_v0075_cape \
+#       DSG_v0075_shoal:DSG_v0075_cape DSG75_v0075_shoal:DSG75_v0075_cape
+#   tools/run_cape_transport.sh  (the same pairs)
+#
+# Submit:  qsub src/sweep/submit_gs_distance_derecho.pbs.template
+# ═══════════════════════════════════════════════════════════════════════════
+[[runs]]
+run_label = "DSG55_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 55000.0
+gs_w = 8000.0
+
+[[runs]]
+run_label = "DSG55_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 55000.0
+gs_w = 8000.0
+
+[[runs]]
+run_label = "DSG75_v0075_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 105000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 75000.0
+gs_w = 8000.0
+
+[[runs]]
+run_label = "DSG75_v0075_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 105000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 70.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+gs_v = 0.5
+gs_x = 75000.0
+gs_w = 8000.0
