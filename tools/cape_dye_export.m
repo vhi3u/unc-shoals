@@ -97,6 +97,12 @@ fprintf(['\nDye fluxes in mSv of shelf water (1e3 m^3/s), + offshore. D_in: shel
          'share of the shelf water exported. Zones (km): upstream %g-%g, cape S %g-%g, cape N %g-%g, lee %g-%g.\n' ...
          'resid: D_in - N_on - F_shelf - storage change, the shelf box''s dye budget (should be ~0).\n'], ...
         r1.zones([1 2 2 3 3 4 4 5]) / 1e3);
+yn = cellfun(@(r) r.zones(end), rr);
+if any(abs(yn - yn(1)) > 1)
+    fprintf('NOTE: the runs differ in length. Each uses its own north gate and lee zone (85 km to the gate):\n');
+    for k = 1:numel(rr), fprintf('    %-24s north gate y = %.0f km\n', rr{k}.label, rr{k}.zones(end) / 1e3); end
+    fprintf('    Compare E and the lee zone across runs of different length with care.\n');
+end
 
 if paired
     fprintf('\nShoal contribution = (cape + shoal) - (cape only)\n');

@@ -112,6 +112,12 @@ fprintf(['\nQ_* in mSv (1e3 m^3/s), u > 0 offshore. Q_tgt / Q_shelf: target (v_i
          'Zones (km): upstream %g-%g, cape S %g-%g, cape N %g-%g, lee %g-%g.\n' ...
          'EKE: depth-mean on the line (m^2/s^2). F_T'': eddy heat flux, int int <u''T''> dz dy (C m^3/s).\n'], ...
         o.y_up, r1.z_split, r1.zones([1 2 2 3 3 4 4 5]) / 1e3);
+yn = cellfun(@(r) r.zones(end), rr);
+if any(abs(yn - yn(1)) > 1)
+    fprintf('NOTE: the runs differ in length. Each uses its own line end and lee zone:\n');
+    for k = 1:numel(rr), fprintf('    %-30s y = %g-%.0f km\n', rr{k}.label, rr{k}.zones(1) / 1e3, rr{k}.zones(end) / 1e3); end
+    fprintf('    Compare Q_net and the lee zone across runs of different length with care.\n');
+end
 
 if paired
     fprintf('\nShoal contribution = (cape + shoal) - (cape only)\n');
