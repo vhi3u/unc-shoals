@@ -149,21 +149,22 @@ if ~isempty(J)
     snm = {'upstream', 'cape tip', 'lee flank', 'mid lee'};
     fprintf(['Gulf Stream jet position: depth-mean time-mean v, last %g days. Core: x of the peak offshore\n' ...
              'of the shelf break; edge: inshore half-peak point. Imposed: v∞(x) as set.\n\n'], o.last);
-    fprintf('%-30s %-10s %8s %8s %10s %8s %8s %10s\n', 'run', 'section', 'y (km)', 'peak', 'core (km)', 'edge', ...
-            'shift', 'edge-break');
-    fprintf('%s\n', repmat('-', 1, 100));
+    fprintf('%-30s %-10s %8s %8s %10s %8s %8s %10s %8s\n', 'run', 'section', 'y (km)', 'peak', 'core (km)', 'edge', ...
+            'shift', 'edge-break', 'v_break');
+    fprintf('%s\n', repmat('-', 1, 109));
     for k = 1:numel(J)
         r = J{k};
-        fprintf('%-30s %-10s %8s %8.3f %10.1f %8.1f %8s %10.1f\n', r.label, 'imposed', '-', r.pk0, r.xc0 / 1e3, ...
-                r.xe0 / 1e3, '-', (r.xe0 - r.x_line) / 1e3);
+        fprintf('%-30s %-10s %8s %8.3f %10.1f %8.1f %8s %10.1f %8.3f\n', r.label, 'imposed', '-', r.pk0, r.xc0 / 1e3, ...
+                r.xe0 / 1e3, '-', (r.xe0 - r.x_line) / 1e3, r.vb0);
         for q = 1:numel(r.sec)
             c = r.sec(q);
-            fprintf('%-30s %-10s %8.0f %8.3f %10.1f %8.1f %+8.1f %10.1f\n', '', snm{q}, c.y / 1e3, c.pk, c.xc / 1e3, ...
-                    c.xe / 1e3, (c.xc - r.xc0) / 1e3, (c.xe - r.x_line) / 1e3);
+            fprintf('%-30s %-10s %8.0f %8.3f %10.1f %8.1f %+8.1f %10.1f %8.3f\n', '', snm{q}, c.y / 1e3, c.pk, c.xc / 1e3, ...
+                    c.xe / 1e3, (c.xc - r.xc0) / 1e3, (c.xe - r.x_line) / 1e3, c.vb);
         end
     end
-    fprintf(['peak in m/s. shift: core x minus the imposed core. edge-break: the inshore edge''s distance\n' ...
-             'offshore of the shelf break (km): how close the jet comes to the shelf.\n\n']);
+    fprintf(['peak, v_break in m/s. shift: core x minus the imposed core. edge-break: the inshore half-peak\n' ...
+             'edge''s distance offshore of the shelf break (km); 0: half-peak speeds reach the break.\n' ...
+             'v_break: depth-mean v at the shelf break (the shelf inflow v0 is %.3f).\n\n'], J{1}.v0);
 end
 
 % ── summary figure ───────────────────────────────────────────────────────
@@ -527,9 +528,9 @@ r.Q_tgt = sum(sum(vinf(sh) .* wetr(sh,:) .* dz)) * dx;
 % middle of the lee; against the imposed v∞(x). Only for jet runs.
 r.vinf = vinf; r.xk = x(:) / 1e3; r.zk = z(:);
 r.Lx = gatt_(fm, 'Lx', max(x) + dx / 2); r.Le = gatt_(fm, 'east_sponge_width', 0);
-r.sec = struct('y', {}, 'vdm', {}, 'V', {}, 'T', {}, 'wet', {}, 'pk', {}, 'xc', {}, 'xe', {});
+r.sec = struct('y', {}, 'vdm', {}, 'V', {}, 'T', {}, 'wet', {}, 'pk', {}, 'xc', {}, 'xe', {}, 'vb', {});
 if r.gs(1) > 0
-    [r.pk0, r.xc0, r.xe0] = jet_core_(x(:), vinf, r.x_line);
+    [r.pk0, r.xc0, r.xe0, r.vb0] = jet_core_(x(:), vinf, r.x_line);
     ysec = [o.y_up * 1e3, r.y0, r.y0 + b, (r.y0 + b + r.Ly - s) / 2];
     tn = nm({'T'});
     for k = 1:numel(ysec)
@@ -539,9 +540,9 @@ if r.gs(1) > 0
         wk = UU > 0;
         Hk = sum(wk .* dz, 2);
         vdm = sum(V .* wk .* dz, 2) ./ max(Hk, eps); vdm(Hk == 0) = NaN;
-        [pk, xc, xe] = jet_core_(x(:), vdm, r.x_line);
+        [pk, xc, xe, vb] = jet_core_(x(:), vdm, r.x_line);
         V(~wk) = NaN; TT(~wk) = NaN;
-        r.sec(k) = struct('y', y(j), 'vdm', vdm, 'V', V, 'T', TT, 'wet', wk, 'pk', pk, 'xc', xc, 'xe', xe);
+        r.sec(k) = struct('y', y(j), 'vdm', vdm, 'V', V, 'T', TT, 'wet', wk, 'pk', pk, 'xc', xc, 'xe', xe, 'vb', vb);
     end
 end
 
@@ -572,15 +573,18 @@ if nargin > 3 && gs(1) ~= 0
 end
 end
 
-function [pk, xc, xe] = jet_core_(x, v, x_line)
-% the jet offshore of the shelf break: peak, core x, and the inshore edge at
-% half the peak (walking inshore from the core while v >= pk/2)
+function [pk, xc, xe, vb] = jet_core_(x, v, x_line)
+% the jet offshore of the shelf break: peak, core x, the inshore edge at half
+% the peak (walking inshore from the core while v >= pk/2, stopping at the
+% shelf break: = x_line when half-peak speeds reach onto the shelf), and v at
+% the shelf break
 off = find(x > x_line);
 [pk, i] = max(v(off)); i = off(i);
 xc = x(i);
 j = i;
-while j > 1 && v(j - 1) >= pk / 2, j = j - 1; end
+while j > off(1) && v(j - 1) >= pk / 2, j = j - 1; end
 xe = x(j);
+vb = interp1(x, v, x_line);
 end
 
 function val = gatt_(f, name, default)

@@ -5,7 +5,7 @@
 #PBS -q develop
 #PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
-#PBS -J 1-4
+#PBS -J 1-6
 
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
