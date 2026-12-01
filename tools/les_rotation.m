@@ -29,10 +29,16 @@ function T = les_rotation(runs, varargin)
 %                   L_O = 2 pi (<eps_k> / N^3)^(1/2), <eps_k> the mean over
 %                   turbulent cells (eps_k > 'eps_turb'); Chor & Wenegrat
 %                   count a run resolved when dz / L_O <= 1 (Khani 2018)
-%   wake-only budget: the cape's own share. K and P above mix the wake with
-%     what the coast does anyway; here the x,z-integrated eps_k and eps_p
-%     over the wake window ('wake', in L past the tip) minus the upstream
-%     rate per unit length ('upstream'), integrated over the window
+%   windows along the flow ('upstream' flank, 'wake' past the tip, 'far'
+%     wake beyond it, and all), each split into turbulent cells (time-mean
+%     eps_k > 'eps_turb', as for L_O) and quiet ones:
+%     K, P          integrals over the window, / (V^3 L H)
+%     P turb        share of the window's mixing in turbulent cells
+%     Gamma         mixing efficiency P/K, turbulent and quiet cells apart.
+%                   Shear turbulence gives ~0.2; far above it in quiet
+%                   cells is the closure diffusing sharp stratification,
+%                   not overturning. (No upstream baseline is subtracted:
+%                   between the sponge and the tip is the cape's own flank.)
 %   bottom boundary layer (the lowest 'bbl' m), on the shelf slope, upstream
 %     and beyond the wake:
 %     Ub / (C_d V^2/|f|)   time-mean upslope transport in the layer, relative
@@ -54,9 +60,9 @@ function T = les_rotation(runs, varargin)
 %   'eps_turb'  turbulent-cell threshold for L_O, m^2 s^-3 (default
 %               0.02 V^3/L, Chor & Wenegrat's 1e-10 in their units, scaled)
 %   'name'      figure name (default: the run names joined)
-%   'upstream'  baseline window, in L from the tip (default [-4 -1])
+%   'upstream'  upstream-flank window, in L from the tip (default [-4 -1])
 %   'wake'      wake window, in L from the tip (default [0 2])
-%   'far'       end of the far-wake bottom-layer window (default 8 L)
+%   'far'       end of the far-wake window (default 8 L)
 %   'bbl'       bottom-layer thickness, m (default 2 dz_top: 4 m at f2)
 %   'slope_min' |grad h| for a column to count as slope (default 0.005)
 %
@@ -96,12 +102,13 @@ lab = cellfun(@(r) r.label, R, 'UniformOutput', false);
 col = @(f) cellfun(f, R);
 T = table(cellfun(@(r) string(r.rotation), R), col(@(r) r.f), col(@(r) r.K), col(@(r) r.P), col(@(r) r.Kn), col(@(r) r.Pn), ...
           col(@(r) r.P / (r.P + r.K)), col(@(r) r.qneg), col(@(r) r.qmin), col(@(r) r.LO), col(@(r) r.dz / r.LO), ...
-          col(@(r) r.Kwake_n), col(@(r) r.Pwake_n), col(@(r) r.Kbase_n), col(@(r) r.Pbase_n), ...
+          col(@(r) r.win(2).K), col(@(r) r.win(2).P), col(@(r) r.win(3).K), col(@(r) r.win(3).P), ...
+          col(@(r) r.win(4).Pt / r.win(4).P), col(@(r) r.win(4).Pt / r.win(4).Kt), col(@(r) r.win(4).Pq / r.win(4).Kq), ...
           col(@(r) r.bl(1).Ub), col(@(r) r.bl(1).N2b), col(@(r) r.bl(1).Pbbl), ...
           col(@(r) r.bl(2).Ub), col(@(r) r.bl(2).N2b), col(@(r) r.bl(2).Pbbl), ...
           'RowNames', matlab.lang.makeUniqueStrings(lab), ...
           'VariableNames', {'rotation', 'f', 'K', 'P', 'K_norm', 'P_norm', 'mix_share', 'q_neg', 'q_min', 'L_O', 'dz_over_LO', ...
-                            'K_wake', 'P_wake', 'K_up_perL', 'P_up_perL', 'Ub_up', 'N2b_up', 'Pbbl_up', 'Ub_far', 'N2b_far', 'Pbbl_far'});
+                            'K_wake', 'P_wake', 'K_far', 'P_far', 'P_turb_share', 'Gamma_turb', 'Gamma_quiet', 'Ub_up', 'N2b_up', 'Pbbl_up', 'Ub_far', 'N2b_far', 'Pbbl_far'});
 r1 = R{1};
 fprintf('\nLES %s: Ro_h = %.3f, Fr_h = %.3f, S_h = %.2f; V = %.2f m/s, L = %.0f m, H = %.0f m, N = %.2e s^-1 (model units)\n', ...
         r1.config, r1.Ro_h, r1.Fr_h, r1.S_h, r1.V, r1.L, r1.H, r1.N);
@@ -124,20 +131,29 @@ if ~isempty(ic) && ~isempty(ia)
     fprintf('(Chor & Wenegrat, Appendix B: cyclonic headlands dissipate and mix less, the gap growing with S_h.)\n');
 end
 
-% wake-only budget
-fprintf(['\nWake-only budget: the cape''s share, over %g to %g L downstream of the tip, after removing the\n' ...
-         'upstream rate per unit length (%g to %g L). Normalised by V^3 L H.\n\n'], o.wake, o.upstream);
-fprintf('%-30s %13s %10s %10s %10s %10s %9s\n', 'run', 'rotation', 'K_up/L', 'P_up/L', 'K_wake', 'P_wake', 'P share');
-fprintf('%s\n', repmat('-', 1, 98));
+% windows, turbulent and quiet cells apart
+fprintf(['\nAlong the flow, turbulent cells (time-mean eps_k > %.1e m^2 s^-3) and quiet ones apart.\n' ...
+         'Windows in L from the tip: upstream %g to %g, wake %g to %g, far wake %g to %g. K, P / (V^3 L H).\n\n'], ...
+        R{1}.epsthr, o.upstream, o.wake, o.wake(2), o.far);
+fprintf('%-30s %10s %8s %8s %8s %8s %8s %9s %9s\n', 'run', 'window', 'K', 'P', 'vol turb', 'K turb', 'P turb', ...
+        'Gamma t', 'Gamma q');
+fprintf('%s\n', repmat('-', 1, 106));
 for k = 1:n
     r = R{k};
-    fprintf('%-30s %13s %10.3f %10.4f %10.3f %10.4f %9.3f\n', r.label, r.rotation, r.Kbase_n, r.Pbase_n, ...
-            r.Kwake_n, r.Pwake_n, r.Pwake_n / (r.Pwake_n + r.Kwake_n));
+    for g = 1:numel(r.win)
+        w = r.win(g);
+        fprintf('%-30s %10s %8.3f %8.3f %7.1f%% %7.1f%% %7.1f%% %9.2f %9.2f\n', r.label, r.winname{g}, w.K, w.P, ...
+                100 * w.vturb, 100 * w.Kt / w.K, 100 * w.Pt / w.P, w.Pt / w.Kt, w.Pq / w.Kq);
+    end
 end
-fprintf(['K_up/L, P_up/L: upstream dissipation and mixing per headland length L (the coast without the wake).\n' ...
-         'K_wake, P_wake: the excess over that rate, integrated over the wake window (< 0: below the upstream rate).\n']);
+fprintf(['vol turb: share of the window''s volume that is turbulent. K turb, P turb: share of K and P there.\n' ...
+         'Gamma t, Gamma q: mixing efficiency P/K in turbulent and in quiet cells (shear turbulence ~0.2).\n']);
 if ~isempty(ic) && ~isempty(ia)
-    fprintf('Anticyclonic / cyclonic, wake only: K x %s, P x %s\n', ratio_(R{ia}.Kwake, R{ic}.Kwake), ratio_(R{ia}.Pwake, R{ic}.Pwake));
+    fprintf('\nAnticyclonic / cyclonic by window:  %-10s %8s %8s %10s %10s\n', 'window', 'K', 'P', 'K turb', 'P turb');
+    for g = 1:numel(R{ia}.win)
+        a = R{ia}.win(g); c = R{ic}.win(g);
+        fprintf('%35s %-10s %8.2f %8.2f %10.2f %10.2f\n', '', R{ia}.winname{g}, a.K / c.K, a.P / c.P, a.Kt / c.Kt, a.Pt / c.Pt);
+    end
 end
 
 % bottom boundary layer
@@ -204,7 +220,7 @@ for which = 1:2
     xregion(ax, o.upstream(1), o.upstream(2), 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0.35, 'HandleVisibility', 'off');
     xregion(ax, o.wake(1), o.wake(2), 'FaceColor', [0.95 0.75 0.4], 'FaceAlpha', 0.25, 'HandleVisibility', 'off');
     xline(ax, 0, '-', 'cape tip', 'Color', ink2, 'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
-    xlabel(ax, '(y - y_{cape}) / L, downstream of the cape tip (shaded: upstream baseline, wake)');
+    xlabel(ax, '(y - y_{cape}) / L, downstream of the cape tip (shaded: upstream and wake windows)');
     if which == 1
         ylabel(ax, '\int\int \epsilon_k dx dz (m^4 s^{-3})'); title(ax, 'KE dissipation along the flow (time mean)');
         legend(ax, 'Location', 'best', 'Interpreter', 'none');
@@ -312,19 +328,6 @@ Pz = sum(P .* dzv, 3);
 r.logPz = log10(Pz); r.logPz(Pz <= 0) = NaN;
 nrm = r.V^3 * r.L * r.H;
 
-% ── wake-only budget ──
-% The cape's own share: the x,z-integrated eps over the wake window minus
-% the upstream rate per unit length (the coast without the cape's wake),
-% integrated over the same length. Ky, Py are NaN in the sponge.
-up = r.yd >= o.upstream(1) & r.yd <= o.upstream(2) & inside;
-wk = r.yd >= o.wake(1) & r.yd <= o.wake(2) & inside;
-r.Kbase = mean(r.Ky(up), 'omitnan'); r.Pbase = mean(r.Py(up), 'omitnan');
-r.Kbase_n = r.Kbase * r.L / nrm;                    % per headland length L
-r.Pbase_n = r.Pbase * r.L / nrm;
-r.Kwake = sum(r.Ky(wk) - r.Kbase, 'omitnan') * dy;
-r.Pwake = sum(r.Py(wk) - r.Pbase, 'omitnan') * dy;
-r.Kwake_n = r.Kwake / nrm; r.Pwake_n = r.Pwake / nrm;
-
 % ── bottom boundary layer ──
 % Cells within 'bbl' metres of the bottom (immersed or floor). On the
 % shelf slope (bottom above the floor, |grad h| > 'slope_min', h smoothed
@@ -376,9 +379,25 @@ end
 
 % Ozmidov scale over turbulent cells (outside the sponge)
 thr = o.eps_turb; if isempty(thr), thr = 0.02 * r.V^3 / r.L; end
+r.epsthr = thr;
 turb = wet & E > thr & inside;
 r.epsT = mean(E(turb));
 r.LO = 2 * pi * sqrt(r.epsT / r.N^3);
+
+% ── windows along the flow, turbulent and quiet cells apart ──
+wins = {o.upstream, o.wake, [o.wake(2), o.far], [-Inf Inf]};
+r.winname = {'upstream', 'wake', 'far wake', 'all'};
+EdV = E .* dV .* wet; PdV = P .* dV .* wet;
+for g = 1:numel(wins)
+    m = wet & reshape(r.yd >= wins{g}(1) & r.yd <= wins{g}(2) & inside, 1, []);
+    mt = m & turb; mq = m & ~turb;
+    w = struct('y', wins{g});
+    w.K = sum(EdV(m), 'all') / nrm;  w.P = sum(PdV(m), 'all') / nrm;
+    w.Kt = sum(EdV(mt), 'all') / nrm; w.Pt = sum(PdV(mt), 'all') / nrm;
+    w.Kq = w.K - w.Kt; w.Pq = w.P - w.Pt;
+    w.vturb = nnz(mt) / max(nnz(m), 1);
+    r.win(g) = w;
+end
 
 % time-mean PV at the mid-shelf level
 [~, kz] = min(abs(zc - r.zmid));
@@ -448,10 +467,6 @@ elseif m == n
 else
     error('les_rotation: %d faces along dim %d for %d cells', m, dim, n);
 end
-end
-
-function s = ratio_(a, b)
-if a > 0 && b > 0, s = sprintf('%.2f', a / b); else, s = sprintf('n/a (%.2e vs %.2e)', a, b); end
 end
 
 function [a, xs, ys] = slice_(f, name, t)
