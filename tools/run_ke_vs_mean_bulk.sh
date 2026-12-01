@@ -8,7 +8,7 @@
 #   ./run_ke_vs_mean_bulk.sh [cluster_name]
 
 CLUSTER_NAME="${1:-cluster13_111_117}"
-OUTDIR="/glade/work/nguyen/unc-shoals/animations/"
+OUTDIR="/glade/work/nguyen/unc-shoals/plots/"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools/"
 
 # Load environment

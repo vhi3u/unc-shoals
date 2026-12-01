@@ -51,7 +51,7 @@ end
 % ---------- options ----------
 p = inputParser;
 addParameter(p, 'sweep_root', '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output', @ischar);
-addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/animations', @ischar);
+addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 addParameter(p, 'wind_sign', 'positive', @(x)ischar(x) && ismember(x, {'positive','negative','both'}));
 addParameter(p, 'runs', {}, @(c)iscellstr(c) || ischar(c));
 addParameter(p, 'ref_run', 'Zs5_Ls40k', @ischar);

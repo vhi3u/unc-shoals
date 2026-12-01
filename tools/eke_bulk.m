@@ -4,7 +4,7 @@ function eke_bulk(cluster_name)
 % Runs eke_clipped for every sweep under:
 %   /glade/derecho/scratch/nguyen/unc-shoals/sweep_output/<cluster_name>/
 %
-% PNGs are written to: /glade/work/nguyen/unc-shoals/animations/
+% PNGs are written to: /glade/work/nguyen/unc-shoals/plots/
 %
 % Example:
 %   eke_bulk('cluster10_81_89')
@@ -26,7 +26,7 @@ cluster_dir       = fullfile(sweep_output_root, cluster_name);
 [sweep_labels, sweep_tags] = discover_sweeps(cluster_dir);
 sweeps = sweep_labels;
 
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 
 % Fixed clims for presentation consistency (Presentation quality)
 climKE  = [0, 3e-3]; 

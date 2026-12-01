@@ -9,7 +9,8 @@ set -euo pipefail
 
 RUN_TAG="${1:?Usage: $0 <run_tag>  (e.g. sweep_001_Hs05_Ls20k)}"
 DATADIR="/glade/derecho/scratch/nguyen/unc-shoals/sweep_output/${RUN_TAG}"
-OUTDIR="/glade/work/nguyen/unc-shoals/animations"
+ANIMDIR="/glade/work/nguyen/unc-shoals/animations"
+PLOTDIR="/glade/work/nguyen/unc-shoals/plots"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools"
 
 if [ ! -d "${DATADIR}" ]; then
@@ -23,10 +24,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 echo "═══════════════════════════════════════════════════════"
 echo "  Run tag:    ${RUN_TAG}"
 echo "  Data dir:   ${DATADIR}"
-echo "  Output dir: ${OUTDIR}"
+echo "  Output dirs: ${ANIMDIR} (movie), ${PLOTDIR} (figures)"
 echo "═══════════════════════════════════════════════════════"
 
-mkdir -p "${OUTDIR}"
+mkdir -p "${ANIMDIR}" "${PLOTDIR}"
 cd "${TOOLDIR}"
 
 matlab -nodisplay -nosplash -r "\
@@ -35,7 +36,7 @@ matlab -nodisplay -nosplash -r "\
     try; \
         vishoals('${RUN_TAG}', \
             'datadir', '${DATADIR}', \
-            'outdir', '${OUTDIR}', \
+            'outdir', '${ANIMDIR}', \
             'isopycnals', true, \
             'rho_levels', 22.5:0.1:25.0, 'fps', 5); \
     catch e; \
@@ -44,14 +45,14 @@ matlab -nodisplay -nosplash -r "\
     try; \
         offshore_flux('${RUN_TAG}', \
             'datadir', '${DATADIR}', \
-            'outdir', '${OUTDIR}'); \
+            'outdir', '${PLOTDIR}'); \
     catch e; \
         fprintf('offshore_flux failed: %s\n', e.message); \
     end; \
     try; \
         vis_ke_eke('${RUN_TAG}', \
             'datadir', '${DATADIR}', \
-            'outdir', '${OUTDIR}'); \
+            'outdir', '${PLOTDIR}'); \
     catch e; \
         fprintf('vis_ke_eke failed: %s\n', e.message); \
     end; \

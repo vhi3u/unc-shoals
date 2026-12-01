@@ -3,7 +3,7 @@ function offshore_flux_bulk_full(cluster_name)
 %
 % Runs offshore_flux (Full Model Extent) for every sweep.
 %
-% PNGs are written to: /glade/work/nguyen/unc-shoals/animations/
+% PNGs are written to: /glade/work/nguyen/unc-shoals/plots/
 
 if nargin < 1 || isempty(cluster_name)
     cluster_name = 'cluster_Cnnie_1_15';
@@ -21,7 +21,7 @@ cluster_dir       = fullfile(sweep_output_root, cluster_name);
 [sweep_labels, sweep_tags] = discover_sweeps(cluster_dir);
 sweeps = sweep_labels;
 
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 
 % Fixed clims for presentation consistency
 climuT = [-6.5e-3, 6.5e-3]; 

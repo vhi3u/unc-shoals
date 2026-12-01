@@ -29,5 +29,5 @@ matlab -nodisplay -nosplash -r "\
 
 echo "=== Done ==="
 echo "Outputs:"
-echo "  1. Profiles: /glade/work/nguyen/unc-shoals/animations/offshore_transport_profiles.png"
-echo "  2. Summary:  /glade/work/nguyen/unc-shoals/animations/offshore_transport_summary.png"
+echo "  1. Profiles: /glade/work/nguyen/unc-shoals/plots/offshore_transport_profiles.png"
+echo "  2. Summary:  /glade/work/nguyen/unc-shoals/plots/offshore_transport_summary.png"

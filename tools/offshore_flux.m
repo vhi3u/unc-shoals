@@ -23,7 +23,7 @@ parse(p, varargin{:});
 datadir = p.Results.datadir;
 if isempty(datadir), datadir = pwd; end
 outdir = p.Results.outdir;
-if isempty(outdir), outdir = fullfile(fileparts(mfilename('fullpath')), 'animations'); end
+if isempty(outdir), outdir = fullfile(fileparts(mfilename('fullpath')), 'plots'); end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 
 climuT_user = p.Results.climuT;

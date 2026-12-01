@@ -33,7 +33,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 echo "=== Running Wind-Sweep Vorticity Still ==="
 echo "    Cluster:          ${CLUSTER_NAME}"
 echo "    Wind signs:       ${SIGNS[*]}"
-echo "    Output Directory: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output Directory: /glade/work/nguyen/unc-shoals/plots/"
 
 # Run from the tools directory so the toolbox paths resolve
 cd "$(dirname "$0")"

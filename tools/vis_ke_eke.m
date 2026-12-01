@@ -110,7 +110,7 @@ sgtitle(tl, sprintf('%s — Depth-Averaged Energy\n%s', ...
 
 % ---------- saving ----------
 outdir = p.Results.outdir;
-if isempty(outdir), outdir = fullfile(fileparts(mfilename('fullpath')), 'animations'); end
+if isempty(outdir), outdir = fullfile(fileparts(mfilename('fullpath')), 'plots'); end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 
 outname = fullfile(outdir, [run_tag '_energy_maps.png']);

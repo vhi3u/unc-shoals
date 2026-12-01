@@ -126,7 +126,7 @@ xlim(ax, [0, 60]);
 ylim(ax, [min(zc)-2,  2]);
 
 % ---------- save ----------
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), mkdir(outdir); end
 outfile = fullfile(outdir, [run_tag '_topo_xz.fig']);
 

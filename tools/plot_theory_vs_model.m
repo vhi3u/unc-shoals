@@ -96,7 +96,7 @@ end
 sweep_output_root = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
 cluster_dir       = fullfile(sweep_output_root, cluster_name);
 any_open          = cluster_any_open_(cluster_dir);  % one y window for the whole cluster
-outdir            = '/glade/work/nguyen/unc-shoals/animations';
+outdir            = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 
 % Sweep groups. These set MARKER STYLE only, for the Annie-Fnnie clusters

@@ -6,7 +6,7 @@ function check_eke_theory(cluster_name)
 % against the diagnosed EKE from our runs, and fits alternatives.
 %
 % Run plot_theory_vs_model(cluster_name) first: it saves the per-run inputs to
-%   <animations>/<cluster>_theory_inputs.mat
+%   <plots>/<cluster>_theory_inputs.mat
 %
 % Models compared (all predict specific EKE, m^2 s^-2; base = g' H0):
 %   M0  paper coefficients (regime), rectangle  C_geom = 1/2
@@ -27,7 +27,7 @@ function check_eke_theory(cluster_name)
 if nargin < 1 || isempty(cluster_name)
     cluster_name = 'cluster_Fnnie_1_19';
 end
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 in_file = fullfile(outdir, sprintf('%s_theory_inputs.mat', cluster_name));
 if ~isfile(in_file)

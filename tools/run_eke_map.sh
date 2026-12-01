@@ -30,7 +30,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 echo "=== Running eke_map ==="
 echo "    Run tag:    ${RUN_TAG}"
 echo "    Data dir:   ${DATADIR}"
-echo "    Output dir: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output dir: /glade/work/nguyen/unc-shoals/plots/"
 
 cd "${TOOLDIR}"
 

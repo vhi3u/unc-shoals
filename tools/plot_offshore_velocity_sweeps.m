@@ -93,7 +93,7 @@ ylim(ax2, 'auto');     % Auto-scale velocity axis
 drawnow;
 
 % Save the figure
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 outfile = fullfile(outdir, 'offshore_velocity_comparison.png');
 exportgraphics(fig, outfile, 'Resolution', 300);

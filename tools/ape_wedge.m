@@ -91,7 +91,7 @@ addParameter(p, 'y_box', [20 Inf], @(v)isnumeric(v)&&numel(v)==2);
 addParameter(p, 'x_ambient_width', 10, @isnumeric);
 addParameter(p, 'x_g_range', [5 50], @(v)isnumeric(v)&&numel(v)==2);
 addParameter(p, 'x_break', 50, @isnumeric);
-addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/animations', @ischar);
+addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 addParameter(p, 'figures', true, @islogical);   % false: numbers only (plot_theory_vs_model)
 parse(p, varargin{:});
 o = p.Results;

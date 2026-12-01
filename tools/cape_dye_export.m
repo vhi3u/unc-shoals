@@ -44,8 +44,8 @@ function T = cape_dye_export(runs, varargin)
 %   'name'    figure name (default: the run labels joined)
 %
 % Returns a table, one row per run. Prints it and the pair differences;
-% writes animations/cape_dye_export_<name>.png and, per pair, a map of the
-% dye column, animations/cape_dye_export_map_<label>.png.
+% writes plots/cape_dye_export_<name>.png and, per pair, a map of the
+% dye column, plots/cape_dye_export_map_<label>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -190,7 +190,7 @@ if isempty(o.name)
     if numel(o.name) > 120, o.name = o.name(1:120); end
 end
 title(tl, sprintf('Where shelf water goes: passive dye, last %g days', o.last), 'FontWeight', 'bold');
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['cape_dye_export_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);

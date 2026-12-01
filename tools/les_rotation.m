@@ -67,7 +67,7 @@ function T = les_rotation(runs, varargin)
 %   'slope_min' |grad h| for a column to count as slope (default 0.005)
 %
 % Returns a table, one row per run (prints it), and writes
-% animations/les_rotation_maps_<name>.png, les_rotation_bbl_<name>.png and
+% plots/les_rotation_maps_<name>.png, les_rotation_bbl_<name>.png and
 % les_rotation_<name>.png.
 
 ip = inputParser;
@@ -185,7 +185,7 @@ if isempty(o.name)
     o.name = strjoin(lab', '__');
     if numel(o.name) > 120, o.name = o.name(1:120); end
 end
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 rows = {struct('key', 'Ron', 'grid', 's', 'clim', [-10 10], 'cmap', diverging_(), 'cb', 'Ro / Ro_h', ...
                'ttl', 'vertical vorticity, snapshot (Ro = \zeta/f > 0 cyclonic)'), ...

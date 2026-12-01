@@ -13,7 +13,7 @@ function locate_extremes(run, varargin)
 %
 % The run is found as in inflow_diagnostics.m (label, cluster/label, folder,
 % or path). The initial range is taken from the first snapshot of the section.
-% Writes animations/extremes_<label>.png.
+% Writes plots/extremes_<label>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -99,7 +99,7 @@ plot(ax, t, worst(:, 2), 'r', t, worst(:, 1), 'b', 'LineWidth', 1.5);
 yline(ax, [Tlo + o.tolT, Thi - o.tolT], 'k--');
 xlabel(ax, 'day');  ylabel(ax, 'T (C)');  title(ax, 'surface T max (red) and min (blue); dashed: initial range');
 title(tl, label, 'Interpreter', 'none', 'FontWeight', 'bold');
-outdir = fullfile(here, '..', 'animations');  if ~isfolder(outdir), mkdir(outdir); end
+outdir = fullfile(here, '..', 'plots');  if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['extremes_' label '.png']);
 exportgraphics(f, png, 'Resolution', 120);
 fprintf('Wrote %s\n', png);

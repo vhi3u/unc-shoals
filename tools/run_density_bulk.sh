@@ -13,7 +13,7 @@ TOOLDIR="/glade/work/nguyen/unc-shoals/tools/"
 # That path does not exist on Casper -- matlabvis is a laptop-only directory --
 # so the addpath below silently did nothing and this script has been running on
 # whatever happened to be in TOOLDIR. All MATLAB code now lives in TOOLDIR.
-OUTDIR="/glade/work/nguyen/unc-shoals/animations/"
+OUTDIR="/glade/work/nguyen/unc-shoals/plots/"
 
 if [ ! -d "${DATADIR}" ]; then
     echo "ERROR: cluster directory not found: ${DATADIR}"

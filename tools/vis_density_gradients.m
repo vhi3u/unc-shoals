@@ -106,7 +106,7 @@ xlabel('x (km)'); ylabel('y (km)');
 sgtitle(tl, sprintf('%s: Density Gradient Diagnostics', run_tag), 'Interpreter', 'none');
 
 % ---------- save ----------
-if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/animations/'; end
+if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/plots/'; end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 
 outname = fullfile(outdir, [run_tag '_density_gradients.png']);

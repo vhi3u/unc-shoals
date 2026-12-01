@@ -4,7 +4,7 @@ function vis_froude_bulk(cluster_name)
 % Runs vis_froude for every sweep under:
 %   /glade/derecho/scratch/nguyen/unc-shoals/sweep_output/<cluster_name>/
 %
-% PNGs are written to: /glade/work/nguyen/unc-shoals/animations/
+% PNGs are written to: /glade/work/nguyen/unc-shoals/plots/
 %
 % Example:
 %   vis_froude_bulk('cluster13_111_117')
@@ -25,7 +25,7 @@ cluster_dir       = fullfile(sweep_output_root, cluster_name);
 [sweep_labels, sweep_tags] = discover_sweeps(cluster_dir);
 sweeps = sweep_labels;
 
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 
 % Fixed clims for presentation consistency
 climFr = [0, 1.5]; % Focus on the transition around Fr=1

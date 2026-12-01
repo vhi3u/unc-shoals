@@ -26,7 +26,7 @@ climu = [];
 
 clipped = true;   % clip XY to x=0-100 km, y=20-200 km (XZ clipped to same x)
 
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 
 fprintf('\n=== vishoals_still_bulk: %d sweeps ===\n\n', numel(sweeps));
 

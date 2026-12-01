@@ -14,7 +14,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running vishoals_still_bulk ==="
 echo "    Cluster: $CLUSTER_NAME"
-echo "    Output:  /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output:  /glade/work/nguyen/unc-shoals/plots/"
 
 # Ensure we are in the directory containing the script
 cd "$(dirname "$0")"
@@ -32,4 +32,4 @@ matlab -nodisplay -nosplash -r " \
     exit"
 
 echo "=== Done ==="
-echo "Check /glade/work/nguyen/unc-shoals/animations/ for resulting .png files."
+echo "Check /glade/work/nguyen/unc-shoals/plots/ for resulting .png files."

@@ -146,7 +146,7 @@ ylim(ax2b, [ymin2, ymax2]);
 drawnow;
 
 %% Saving
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 
 outfile1 = fullfile(outdir, 'offshore_transport_profiles.png');

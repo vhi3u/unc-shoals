@@ -780,7 +780,7 @@ drawnow;
 % ---------- output directory ----------
 outdir = p.Results.outdir;
 if isempty(outdir)
-    outdir = fullfile(fileparts(mfilename('fullpath')), 'animations');
+    outdir = fullfile(fileparts(mfilename('fullpath')), 'plots');
 end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 

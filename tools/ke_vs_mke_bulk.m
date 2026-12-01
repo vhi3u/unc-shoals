@@ -13,14 +13,14 @@ function ke_vs_mke_bulk(cluster_name, outdir_user)
 % Both panels use the same color scale (clims) to allow direct comparison.
 %
 % Example:
-%   ke_vs_mke_bulk('cluster13_111_117', '/glade/work/nguyen/unc-shoals/animations/')
+%   ke_vs_mke_bulk('cluster13_111_117', '/glade/work/nguyen/unc-shoals/plots/')
 
 if nargin < 1 || isempty(cluster_name)
     cluster_name = 'cluster13_111_117';
 end
 
 if nargin < 2 || isempty(outdir_user)
-    outdir = '/glade/work/nguyen/unc-shoals/animations/';
+    outdir = '/glade/work/nguyen/unc-shoals/plots/';
 else
     outdir = outdir_user;
 end

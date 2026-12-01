@@ -12,7 +12,7 @@
 # A RUN is a label, a folder, cluster/label, or a full path; labels are
 # searched for under /glade/derecho/scratch/nguyen/unc-shoals/sweep_output at
 # any depth. Needs a cape_dye run (cape_south/shelf/outer/north/storage.nc).
-# Prints a table and writes animations/cape_dye_export_*.png.
+# Prints a table and writes plots/cape_dye_export_*.png.
 # Extra MATLAB options: set OPTS, e.g. OPTS="'last', 20" ./run_cape_dye_export.sh ...
 
 set -u

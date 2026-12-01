@@ -40,7 +40,7 @@ function T = eke_pv(runs, varargin)
 %   'name'      figure name (default: the run labels joined)
 %
 % Returns a table, one row per run (prints it too), and writes
-% animations/eke_pv_<name>.png.
+% plots/eke_pv_<name>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -126,7 +126,7 @@ if isempty(o.name)
     o.name = strjoin(lab', '__');
     if numel(o.name) > 120, o.name = o.name(1:120); end
 end
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['eke_pv_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);

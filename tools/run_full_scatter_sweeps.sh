@@ -14,7 +14,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running Full Scatter Diagnostic ==="
 echo "    Cluster:          ${CLUSTER_NAME}"
-echo "    Output Directory: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output Directory: /glade/work/nguyen/unc-shoals/plots/"
 
 # Run MATLAB in non-interactive mode
 matlab -nodisplay -nosplash -r "\

@@ -154,7 +154,7 @@ legend(ax2, [h_mod, h_th, h_pct], {'Q_{Ek}, model', '\tau L / \rho_0 f', 'Q_{Ek}
 drawnow;
 
 % ---------- save ----------
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 outfile = fullfile(outdir, sprintf('%s_wind_ekman_sweep.png', cluster_name));
 exportgraphics(fig, outfile, 'Resolution', 300);

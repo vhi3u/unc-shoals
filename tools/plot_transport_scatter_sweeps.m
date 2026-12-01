@@ -143,7 +143,7 @@ lgd.Layout.Tile = 'north';
 drawnow;
 
 % Save
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 outfile = fullfile(outdir, 'transport_scatter_comparison.png');
 exportgraphics(fig, outfile, 'Resolution', 300);

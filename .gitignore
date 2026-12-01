@@ -27,6 +27,12 @@
 # No trailing slash on sweep_output: on Casper it is a symlink to scratch, and
 # git applies a "dir/" pattern only to real directories.
 /figures/
+# Figures (PNG, PDF, FIG, MAT) go to plots/, movies (MP4, GIF) to animations/.
+# plots/ is kept in git (empty) so the scripts that write there by absolute
+# path find it; plots_archive/ holds the stills that used to sit in animations/.
+/plots/*
+!/plots/.gitkeep
+/plots_archive/
 # /pbs/ holds PBS run artifacts on Casper, and is the natural home for
 # personal qsub wrappers now that *.pbs is ignored everywhere.
 /pbs/

@@ -31,4 +31,4 @@ matlab -nodisplay -nosplash -r "\
     exit"
 
 echo "=== Done ==="
-echo "Output should be in: /glade/work/nguyen/unc-shoals/animations/offshore_velocity_comparison.png"
+echo "Output should be in: /glade/work/nguyen/unc-shoals/plots/offshore_velocity_comparison.png"

@@ -36,7 +36,7 @@ end
 % ---------- options ----------
 p = inputParser;
 addParameter(p, 'sweep_root', '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output', @ischar);
-addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/animations', @ischar);
+addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 addParameter(p, 'run', 'Zs5_Ls40k', @ischar);
 addParameter(p, 'clipped', true, @(x)islogical(x)&&isscalar(x));
 addParameter(p, 'y_range', [], @(v)isempty(v) || (isnumeric(v) && numel(v)==2));  % km; [] = whole domain

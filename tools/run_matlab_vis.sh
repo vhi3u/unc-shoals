@@ -8,7 +8,8 @@
 
 RUN_TAG="${1:?Usage: $0 <run_tag>  (e.g. periodic_hpc_shoals1)}"
 DATADIR="/glade/derecho/scratch/nguyen/unc-shoals/"
-OUTDIR="/glade/work/nguyen/unc-shoals/animations/"
+ANIMDIR="/glade/work/nguyen/unc-shoals/animations/"
+PLOTDIR="/glade/work/nguyen/unc-shoals/plots/"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools/"
 
 # Load modules
@@ -16,7 +17,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" video || exit $?
 
 echo "=== Running visualizations for run_tag: ${RUN_TAG} ==="
 echo "    Data dir:  ${DATADIR}"
-echo "    Output dir: ${OUTDIR}"
+echo "    Output dirs: ${ANIMDIR} (movie), ${PLOTDIR} (figures)"
 
 cd "${TOOLDIR}"
 
@@ -25,15 +26,15 @@ matlab -nodisplay -nosplash -r "\
     addpath(genpath('cmocean')); \
     vishoals('${RUN_TAG}', \
         'datadir', '${DATADIR}', \
-        'outdir', '${OUTDIR}', \
+        'outdir', '${ANIMDIR}', \
         'isopycnals', true, \
         'rho_levels', 22.5:0.1:25.0, 'fps', 5); \
     offshore_flux('${RUN_TAG}', \
         'datadir', '${DATADIR}', \
-        'outdir', '${OUTDIR}'); \
+        'outdir', '${PLOTDIR}'); \
     vis_ke_eke('${RUN_TAG}', \
         'datadir', '${DATADIR}', \
-        'outdir', '${OUTDIR}'); \
+        'outdir', '${PLOTDIR}'); \
     exit"
 
 echo "=== Done ==="

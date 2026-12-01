@@ -39,7 +39,7 @@ function T = offshore_eke(runs, varargin)
 %   'name'        figure name (default: the run labels joined)
 %
 % Returns a table, one row per run (prints it and the pair verdicts), and
-% writes animations/offshore_eke_<name>.png.
+% writes plots/offshore_eke_<name>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -169,7 +169,7 @@ if isempty(o.name)
 end
 title(tl, sprintf('Offshore vs wake eddy energy, surface, y = shoal_y0 + 10 km to Ly - %g km (running mean %g d)', ...
       o.strip, o.runmean), 'FontWeight', 'bold', 'Interpreter', 'none');
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['offshore_eke_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);

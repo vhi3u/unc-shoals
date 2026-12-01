@@ -10,7 +10,7 @@
 #
 # Reads metadata.nc, midshelf.nc and time_avg_3d.nc in each run folder under
 # /glade/derecho/scratch/nguyen/unc-shoals/les. Prints a table and writes
-# animations/les_rotation_maps_*.png and animations/les_rotation_*.png.
+# plots/les_rotation_maps_*.png and plots/les_rotation_*.png.
 # Extra MATLAB options: set OPTS, e.g. OPTS="'stats', 20" ./run_les_rotation.sh
 
 set -u

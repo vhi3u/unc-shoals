@@ -25,7 +25,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 echo "=== Running eke_bulk + offshore_flux_bulk ==="
 echo "    Cluster:    ${CLUSTER_NAME}"
 echo "    Data dir:   ${DATADIR}"
-echo "    Output dir: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output dir: /glade/work/nguyen/unc-shoals/plots/"
 
 cd "${TOOLDIR}"
 

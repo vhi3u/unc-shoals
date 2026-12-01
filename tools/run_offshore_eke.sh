@@ -14,7 +14,7 @@
 # A RUN is a label, a folder, cluster/label, or a full path; labels are
 # searched for under /glade/derecho/scratch/nguyen/unc-shoals/sweep_output at
 # any depth. Reads top_*.nc (6-hourly surface slices) and sweep_metadata_*.nc;
-# needs no rerun. Prints a table and writes animations/offshore_eke_*.png.
+# needs no rerun. Prints a table and writes plots/offshore_eke_*.png.
 # Extra MATLAB options: set OPTS, e.g.
 #   OPTS="'offshore_x', [60 78]" ./run_offshore_eke.sh ...   move the offshore box (km)
 #   OPTS="'runmean', 5" ./run_offshore_eke.sh ...            5-day running mean

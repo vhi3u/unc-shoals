@@ -43,7 +43,7 @@ addParameter(p, 'sweep_root', '/glade/derecho/scratch/nguyen/unc-shoals/sweep_ou
 addParameter(p, 'window', [], @(x)isempty(x) || (isnumeric(x)&&isscalar(x)));
 addParameter(p, 'x_box', [0 100], @(v)isnumeric(v)&&numel(v)==2);
 addParameter(p, 'y_box', [20 200], @(v)isnumeric(v)&&numel(v)==2);
-addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/animations', @ischar);
+addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 parse(p, varargin{:});
 o = p.Results;
 

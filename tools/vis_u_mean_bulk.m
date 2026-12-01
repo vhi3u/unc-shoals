@@ -26,7 +26,7 @@ if z_target == 0
 else
     subfolder = sprintf('u_mean_z%d', round(abs(z_target)));
 end
-outdir = fullfile('/glade/work/nguyen/unc-shoals/animations', subfolder);
+outdir = fullfile('/glade/work/nguyen/unc-shoals/plots', subfolder);
 
 if ~exist(outdir, 'dir'), mkdir(outdir); end
 

@@ -7,7 +7,7 @@
 
 RUN_TAG="${1:?Usage: $0 <run_tag>  (e.g. periodic_hpc_shoals1)}"
 DATADIR="/glade/derecho/scratch/nguyen/unc-shoals/"
-OUTDIR="/glade/work/nguyen/unc-shoals/animations/"
+OUTDIR="/glade/work/nguyen/unc-shoals/plots/"
 TOOLDIR="/glade/work/nguyen/unc-shoals/tools/"
 
 # Load modules

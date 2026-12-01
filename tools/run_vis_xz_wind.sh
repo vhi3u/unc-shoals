@@ -14,7 +14,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running x-z u (wind sweep) ==="
 echo "    Cluster:          ${CLUSTER_NAME}"
-echo "    Output Directory: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output Directory: /glade/work/nguyen/unc-shoals/plots/"
 
 # Run from the tools directory so the toolbox paths resolve
 cd "$(dirname "$0")"

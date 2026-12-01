@@ -17,7 +17,7 @@
 #   ./run_inflow_diagnostics.sh B_narrow_open_500 B_narrow_periodic_500 B_narrow_open_seed1_500 B_narrow_open_seed5_500
 #
 # Reads top_*.nc and time_avg_3d_*.nc; needs no rerun. Prints a table and
-# writes animations/inflow_<labels>.png.
+# writes plots/inflow_<labels>.png.
 
 set -u
 if [ "$#" -lt 1 ]; then

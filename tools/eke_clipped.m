@@ -4,7 +4,7 @@ function eke_clipped(run_tag, varargin)
 % Identical computation to vis_ke_eke.m, but clips the figure to
 % x=[0, 60] km, y=[100, 200] km for presentation.
 %
-% Output: PNG saved to '/glade/work/nguyen/unc-shoals/animations/'
+% Output: PNG saved to '/glade/work/nguyen/unc-shoals/plots/'
 
 % ---------- options ----------
 p = inputParser;
@@ -17,7 +17,7 @@ parse(p, varargin{:});
 datadir = p.Results.datadir;
 if isempty(datadir), datadir = pwd; end
 outdir = p.Results.outdir;
-if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/animations'; end
+if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/plots'; end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 
 climKE_user  = p.Results.climKE;

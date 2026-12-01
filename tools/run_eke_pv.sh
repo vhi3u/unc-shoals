@@ -13,7 +13,7 @@
 # A RUN is a label, a folder, cluster/label, or a full path; labels are
 # searched for under /glade/derecho/scratch/nguyen/unc-shoals/sweep_output at
 # any depth. Reads time_avg_3d_*.nc and sweep_metadata_*.nc; needs no rerun.
-# Prints a table and writes animations/eke_pv_*.png.
+# Prints a table and writes plots/eke_pv_*.png.
 # Extra MATLAB options: set OPTS, e.g.
 #   OPTS="'windows', 4" ./run_eke_pv.sh ...      last 4 windows (20 days)
 #   OPTS="'z', -4" ./run_eke_pv.sh ...           near-surface section

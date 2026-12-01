@@ -21,9 +21,9 @@ datadir = p.Results.datadir;
 if isempty(datadir), datadir = pwd; end
 outdir = p.Results.outdir;
 if isempty(outdir)
-    % Default to /glade/work/nguyen/unc-shoals/animations
+    % Default to /glade/work/nguyen/unc-shoals/plots
     script_dir = fileparts(mfilename('fullpath'));
-    outdir = fullfile(fileparts(script_dir), 'animations');
+    outdir = fullfile(fileparts(script_dir), 'plots');
 end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 

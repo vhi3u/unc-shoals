@@ -11,7 +11,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 
 echo "=== Running 3-Panel Transport Comparison Plots ==="
-echo "    Target Directory: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Target Directory: /glade/work/nguyen/unc-shoals/plots/"
 
 # Ensure we are in the directory containing the scripts
 cd "$(dirname "$0")"
@@ -27,4 +27,4 @@ matlab -nodisplay -nosplash -r "\
     exit"
 
 echo "=== Done ==="
-echo "Check /glade/work/nguyen/unc-shoals/animations/ for resulting .png files."
+echo "Check /glade/work/nguyen/unc-shoals/plots/ for resulting .png files."

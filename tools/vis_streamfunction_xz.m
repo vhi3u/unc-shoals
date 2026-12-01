@@ -4,12 +4,12 @@ function vis_streamfunction_xz(run_tag, varargin)
 % Calculates and plots the XZ streamfunction by integrating the mean 
 % cross-shore velocity (u) over depth, overlaid on density.
 %
-% Output: PDF/PNG saved to '/glade/work/nguyen/unc-shoals/animations/'
+% Output: PDF/PNG saved to '/glade/work/nguyen/unc-shoals/plots/'
 
 % ---------- options ----------
 p = inputParser;
 addParameter(p, 'datadir', '', @ischar);
-addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/animations', @ischar);
+addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 addParameter(p, 'y_range', [155 200], @(x)isnumeric(x) && numel(x)==2); % in km
 addParameter(p, 'background', 'density', @ischar);
 parse(p, varargin{:});

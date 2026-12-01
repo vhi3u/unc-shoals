@@ -10,7 +10,7 @@ function offshore_flux_clipped(run_tag, varargin)
 %   - Formula: uT_offshore = -uT  (Offshore Positive)
 %   - Panels and labels consistent with vishoals_clipped.m.
 %
-% Output: PNG saved to '/glade/work/nguyen/unc-shoals/animations/'
+% Output: PNG saved to '/glade/work/nguyen/unc-shoals/plots/'
 
 % ---------- options ----------
 p = inputParser;
@@ -23,7 +23,7 @@ parse(p, varargin{:});
 datadir = p.Results.datadir;
 if isempty(datadir), datadir = pwd; end
 outdir = p.Results.outdir;
-if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/animations'; end
+if isempty(outdir), outdir = '/glade/work/nguyen/unc-shoals/plots'; end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 
 climuT_user = p.Results.climuT;

@@ -6,7 +6,7 @@
 #
 # Prints, per run, how many surface cells are out of range by zone (north
 # outflow, south inflow, east, coast, interior), the worst values and when they
-# first appear; writes animations/extremes_<label>.png.
+# first appear; writes plots/extremes_<label>.png.
 set -u
 [ "$#" -lt 1 ] && { sed -n '2,8p' "$0"; exit 1; }
 source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?

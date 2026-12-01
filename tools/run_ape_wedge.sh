@@ -22,7 +22,7 @@
 # defined even when wind has mixed the column) and a signed cross-shelf tilt
 # measured against the shelf box's own mean profile.
 #
-# Prints a table and writes three figures to animations/:
+# Prints a table and writes three figures to plots/:
 #   <cluster>_ape_wedge.png     the b' cross-section, i.e. the actual shape
 #   <cluster>_ape_scaling.png   APE vs g' H0^2 L, where a constant C_geom
 #                               shows up as one line through the origin;

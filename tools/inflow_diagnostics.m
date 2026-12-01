@@ -33,7 +33,7 @@ function inflow_diagnostics(runs, varargin)
 %   'last'     days at the end averaged for the table (default 30)
 %   'name'     figure name (default: the run labels joined)
 %
-% Writes animations/inflow_<name>.png and prints a table.
+% Writes plots/inflow_<name>.png and prints a table.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -137,7 +137,7 @@ if isempty(o.name)
     if numel(o.name) > 120, o.name = o.name(1:120); end
 end
 title(tl, 'What reaches the shoal: flow speed and incoming disturbance', 'FontWeight', 'bold');
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['inflow_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);

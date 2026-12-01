@@ -169,7 +169,7 @@ style_axis(ax2); pbaspect(ax2, [1 1 1]);
 legend(ax2, h2, lab2, 'Location', 'best', 'FontSize', fs - 2);
 
 drawnow;
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 if ~exist(outdir, 'dir'), outdir = pwd; end
 outfile = fullfile(outdir, sprintf('%s_ekman_number.png', cluster_name));
 exportgraphics(fig, outfile, 'Resolution', 300);

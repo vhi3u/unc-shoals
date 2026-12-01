@@ -16,7 +16,7 @@
 # A RUN is a label, a folder, cluster/label, or a full path; labels are
 # searched for under /glade/derecho/scratch/nguyen/unc-shoals/sweep_output at
 # any depth. Reads time_avg_3d_*.nc and sweep_metadata_*.nc; needs no rerun.
-# Prints a table and writes animations/cape_transport_*.png.
+# Prints a table and writes plots/cape_transport_*.png.
 # Extra MATLAB options: set OPTS, e.g. OPTS="'last', 20" ./run_cape_transport.sh ...
 
 set -u

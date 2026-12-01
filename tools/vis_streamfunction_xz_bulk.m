@@ -16,7 +16,7 @@ cluster_dir       = fullfile(sweep_output_root, cluster_name);
 [sweep_labels, sweep_tags] = discover_sweeps(cluster_dir);
 sweeps = sweep_labels;
 
-outdir = '/glade/work/nguyen/unc-shoals/animations';
+outdir = '/glade/work/nguyen/unc-shoals/plots';
 
 fprintf('\n=== vis_streamfunction_xz_bulk: %d sweeps ===\n\n', numel(sweeps));
 

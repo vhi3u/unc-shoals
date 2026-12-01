@@ -62,11 +62,11 @@ function T = cape_transport(runs, varargin)
 % the lee flank, mid-lee): peak, core x, the inshore half-peak edge, the
 % core's shift from where it was set and the edge's distance from the shelf
 % break, against the imposed v∞(x); plus v(x, z) with isotherms upstream and
-% mid-lee (animations/cape_transport_jet_<name>.png). Q_tgt includes the jet.
+% mid-lee (plots/cape_transport_jet_<name>.png). Q_tgt includes the jet.
 %
 % Returns a table, one row per run. Prints it and the pair differences;
-% writes animations/cape_transport_<name>.png and one map figure per pair,
-% animations/cape_transport_map_<label>.png.
+% writes plots/cape_transport_<name>.png and one map figure per pair,
+% plots/cape_transport_map_<label>.png.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -262,7 +262,7 @@ if isempty(o.name)
     if numel(o.name) > 120, o.name = o.name(1:120); end
 end
 title(tl, sprintf('Cross-shelf transport at the shelf break, cape runs (last %g days)', o.last), 'FontWeight', 'bold');
-outdir = fullfile(here, '..', 'animations');
+outdir = fullfile(here, '..', 'plots');
 if ~isfolder(outdir), mkdir(outdir); end
 png = fullfile(outdir, ['cape_transport_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);

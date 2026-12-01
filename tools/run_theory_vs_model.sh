@@ -2,7 +2,7 @@
 # run_theory_vs_model.sh
 #
 # Generates the theory vs model comparison (sqrt(EKE) and offshore Q) on Casper.
-# Two figures per cluster, in /glade/work/nguyen/unc-shoals/animations/:
+# Two figures per cluster, in /glade/work/nguyen/unc-shoals/plots/:
 #   <cluster>_theory_vs_model_stepwise.png    each step fed measured inputs
 #                                             (Eq. 7 <- sorted APE; Eq. 5 <- EKE, g'_h)
 #   <cluster>_theory_vs_model_predictive.png  initial stratification only (g'_0)
@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/load_matlab.sh" analysis || exit $?
 echo "=== Running Theory vs Model Comparison ==="
 echo "    Cluster:          ${CLUSTER_NAME}"
 echo "    coeff_mode:       ${COEFF_MODE}   C_geom: ${C_GEOM}   include_wind: ${INCLUDE_WIND}"
-echo "    Output Directory: /glade/work/nguyen/unc-shoals/animations/"
+echo "    Output Directory: /glade/work/nguyen/unc-shoals/plots/"
 
 # Run from the tools directory so the toolbox paths resolve
 cd "$(dirname "$0")"
