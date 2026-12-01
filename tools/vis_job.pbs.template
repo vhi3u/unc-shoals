@@ -1,6 +1,6 @@
 #!/bin/bash -l
 # vis_job.pbs -- one sweep run's animation, as a CPU job. Submitted by
-# tools/after_sweep_run.sh with RUN_TAG and PROJECT_DIR passed in (qsub -v);
+# tools/after_sweep_run.sh (VIS_MODE=job) with RUN_TAG and PROJECT_DIR passed in (qsub -v);
 # the queue, account and resources come from its qsub line.
 #
 # By hand:  qsub -A UOSC0040 -q develop -l walltime=02:00:00 -l select=1:ncpus=4:mem=40gb \

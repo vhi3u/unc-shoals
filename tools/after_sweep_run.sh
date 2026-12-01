@@ -1,29 +1,31 @@
 #!/bin/bash
-# after_sweep_run.sh -- what happens when a sweep run finishes: queue its animation.
+# after_sweep_run.sh -- what happens when a sweep run finishes: draw its animation.
 #
 # Called at the end of the sweep PBS templates (src/sweep/submit_*_derecho.pbs.template),
 # only when the run succeeded (the templates run under set -eo pipefail):
 #   bash tools/after_sweep_run.sh "$PBS_ARRAY_INDEX" "$SWEEP_PARAMS" >> "$log" 2>&1 || true
 #
-# It submits a separate small CPU job (tools/vis_job.pbs.template) that runs
-#   tools/run_vishoals.sh sweep_<label>
-# so the GPU is released at once and MATLAB runs on a CPU core. The movie
-# lands in animations/ as usual; its log in out/sweep/vis_<label>.log.
+# By default it draws the animation right there, on the GPU node, in the same
+# job: tools/run_vishoals.sh sweep_<label> (MATLAB on the node's CPU cores; the
+# GPU sits idle meanwhile). This is how tomchor/CoarseGrainedKHAPE does it:
+# the simulation job draws its own animation and figures after the run, and a
+# failed plot is reported, not fatal. The movie lands in animations/ as usual.
 #
 # Switches (environment, set in the template or with qsub -v):
-#   AUTO_VIS=0      do nothing
-#   VIS_QUEUE       queue for the animation job (default develop: routed to
-#                   cpudev for a CPU-only job)
-#   VIS_ACCOUNT     project to charge (default UOSC0040)
-#   VIS_WALLTIME    default 02:00:00
+#   AUTO_VIS=0       do nothing
+#   VIS_MODE=job     instead submit a separate CPU job (tools/vis_job.pbs.template),
+#                    releasing the GPU at once; its log in out/sweep/vis_<label>.log.
+#                    Then VIS_QUEUE (default develop -> cpudev), VIS_ACCOUNT
+#                    (UOSC0040), VIS_WALLTIME (02:00:00) apply.
 #
-# If qsub is unavailable on the compute node, it prints the command to run by
-# hand instead; the sweep job itself never fails because of this hook.
+# The sweep job never fails because of this hook. Leave walltime for the
+# animation (minutes) beyond the run itself: if PBS kills the job mid-movie, the
+# run is complete and the movie is drawn by hand with run_vishoals.sh.
 
 set -u
 idx="${1:?usage: after_sweep_run.sh <array index> <params toml>}"
 params="${2:?usage: after_sweep_run.sh <array index> <params toml>}"
-[ "${AUTO_VIS:-1}" = "0" ] && { echo "after_sweep_run: AUTO_VIS=0, no animation queued."; exit 0; }
+[ "${AUTO_VIS:-1}" = "0" ] && { echo "after_sweep_run: AUTO_VIS=0, no animation drawn."; exit 0; }
 
 ROOT="${PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 toml="${ROOT}/src/sweep/${params}"
@@ -41,7 +43,18 @@ tag="sweep_${label}"
 scratch="${SWEEP_OUTPUT:-/glade/derecho/scratch/nguyen/unc-shoals/sweep_output}"
 dir="${scratch}/sweep_$(printf '%03d' "$idx")_${label}"
 if [ ! -f "${dir}/top_${tag}.nc" ] || [ ! -f "${dir}/midy_${tag}.nc" ]; then
-    echo "after_sweep_run: ${dir} lacks top_/midy_${tag}.nc; no animation queued."
+    echo "after_sweep_run: ${dir} lacks top_/midy_${tag}.nc; no animation drawn."
+    exit 0
+fi
+
+if [ "${VIS_MODE:-node}" != "job" ]; then
+    echo "after_sweep_run: drawing the animation of ${tag} on $(hostname) at $(date)"
+    if (cd "${ROOT}" && ./tools/run_vishoals.sh "${tag}"); then
+        echo "after_sweep_run: animation done at $(date)"
+    else
+        echo "after_sweep_run: WARNING the animation failed (see above); the run itself completed. By hand:"
+        echo "    cd ${ROOT} && ./tools/run_vishoals.sh ${tag}"
+    fi
     exit 0
 fi
 
