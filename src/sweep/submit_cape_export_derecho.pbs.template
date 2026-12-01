@@ -2,6 +2,8 @@
 #PBS -A UOSC0040
 #PBS -N dscapex
 #PBS -k eod
+#PBS -j oe
+#PBS -o out/sweep/
 #PBS -q main
 #PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
