@@ -24,3 +24,7 @@ log="out/sweep/dsgd_${PBS_ARRAY_INDEX}.log"
 export SWEEP_PARAMS=params_gs_distance.toml
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
+
+# The run succeeded (set -eo pipefail stops here otherwise): queue its
+# animation as a CPU job, tools/run_vishoals.sh sweep_<label>. AUTO_VIS=0 to skip.
+bash tools/after_sweep_run.sh "$PBS_ARRAY_INDEX" "$SWEEP_PARAMS" >> "$log" 2>&1 || true
