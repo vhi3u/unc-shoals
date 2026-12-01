@@ -222,7 +222,13 @@ const ROOT = project_root(@__DIR__)
 # sweep_output outgrew it. Off Casper (a local test) it goes to <root>/sweep_output.
 const SCRATCH_OUTPUT = "/glade/derecho/scratch/nguyen/unc-shoals/sweep_output"
 const OUTPUT_ROOT = isdir("/glade/derecho/scratch/nguyen") ? SCRATCH_OUTPUT : joinpath(ROOT, "sweep_output")
-output_dir = joinpath(OUTPUT_ROOT, "sweep_$(lpad(run_index, 3, '0'))_$(sweep_run_label)")
+# Runs are grouped by cluster: sweep_output/<cluster>/sweep_NNN_<label>. The
+# cluster is SWEEP_CLUSTER if set (empty: no cluster folder, the old flat
+# layout), else the params table's name without params_ and .toml
+# (params_gs_distance.toml -> gs_distance). The templates log to
+# out/sweep/<cluster>/ to match.
+sweep_cluster = get(ENV, "SWEEP_CLUSTER", replace(params_name, r"^params_" => "", r"\.toml$" => ""))
+output_dir = joinpath(OUTPUT_ROOT, sweep_cluster, "sweep_$(lpad(run_index, 3, '0'))_$(sweep_run_label)")
 mkpath(output_dir)
 cd(output_dir)
 @info "Output directory: $output_dir"

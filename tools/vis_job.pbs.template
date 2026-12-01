@@ -9,7 +9,7 @@
 set -u
 cd "${PROJECT_DIR:?}" || exit 1
 echo "vis_job: ${RUN_TAG:?} on $(hostname) at $(date)"
-./tools/run_vishoals.sh "${RUN_TAG}"
+./tools/run_vishoals.sh "${RUN_TAG}" ${RUN_CLUSTER:+"${RUN_CLUSTER}"}
 status=$?
 echo "vis_job: finished with status ${status} at $(date)"
 exit "${status}"

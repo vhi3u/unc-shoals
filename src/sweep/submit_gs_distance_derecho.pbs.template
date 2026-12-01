@@ -1,9 +1,8 @@
 #!/bin/bash -l
 #PBS -A UOSC0040
 #PBS -N dsgd
-#PBS -k eod
 #PBS -j oe
-#PBS -o out/sweep/
+#PBS -o out/sweep/gs_distance/
 #PBS -q develop
 #PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
@@ -11,8 +10,8 @@
 
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
-mkdir -p out/sweep
-log="out/sweep/dsgd_${PBS_ARRAY_INDEX}.log"
+mkdir -p out/sweep/gs_distance
+log="out/sweep/gs_distance/dsgd_${PBS_ARRAY_INDEX}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
@@ -24,6 +23,9 @@ log="out/sweep/dsgd_${PBS_ARRAY_INDEX}.log"
 } >> "$log" 2>&1
 
 export SWEEP_PARAMS=params_gs_distance.toml
+# Output to sweep_output/gs_distance/, logs to out/sweep/gs_distance/ (the PBS file too, copied
+# there at the end: the -o line above must name the same folder).
+export SWEEP_CLUSTER=gs_distance
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
 

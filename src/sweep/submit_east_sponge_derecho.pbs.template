@@ -1,9 +1,8 @@
 #!/bin/bash -l
 #PBS -A UOSC0040
 #PBS -N dseast
-#PBS -k eod
 #PBS -j oe
-#PBS -o out/sweep/
+#PBS -o out/sweep/east_sponge/
 #PBS -q main
 #PBS -l walltime=05:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
@@ -11,8 +10,8 @@
 
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
-mkdir -p out/sweep
-log="out/sweep/dseast_${PBS_ARRAY_INDEX}.log"
+mkdir -p out/sweep/east_sponge
+log="out/sweep/east_sponge/dseast_${PBS_ARRAY_INDEX}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
@@ -24,6 +23,9 @@ log="out/sweep/dseast_${PBS_ARRAY_INDEX}.log"
 } >> "$log" 2>&1
 
 export SWEEP_PARAMS=params_east_sponge.toml
+# Output to sweep_output/east_sponge/, logs to out/sweep/east_sponge/ (the PBS file too, copied
+# there at the end: the -o line above must name the same folder).
+export SWEEP_CLUSTER=east_sponge
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
 

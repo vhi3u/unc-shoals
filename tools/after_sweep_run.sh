@@ -41,7 +41,16 @@ label=$(awk -v n="$idx" '
 tag="sweep_${label}"
 
 scratch="${SWEEP_OUTPUT:-/glade/derecho/scratch/nguyen/unc-shoals/sweep_output}"
-dir="${scratch}/sweep_$(printf '%03d' "$idx")_${label}"
+# the driver's layout: sweep_output/<cluster>/sweep_NNN_<label>, the cluster
+# SWEEP_CLUSTER or the params name without params_ and .toml
+stem="${params#params_}"; stem="${stem%.toml}"
+cluster="${SWEEP_CLUSTER-$stem}"
+dir="${scratch}${cluster:+/${cluster}}/sweep_$(printf '%03d' "$idx")_${label}"
+# a run from before the cluster layout (submitted with an older template)
+if [ ! -d "$dir" ] && [ -d "${scratch}/sweep_$(printf '%03d' "$idx")_${label}" ]; then
+    cluster=""
+    dir="${scratch}/sweep_$(printf '%03d' "$idx")_${label}"
+fi
 if [ ! -f "${dir}/top_${tag}.nc" ] || [ ! -f "${dir}/midy_${tag}.nc" ]; then
     echo "after_sweep_run: ${dir} lacks top_/midy_${tag}.nc; no animation drawn."
     exit 0
@@ -49,24 +58,24 @@ fi
 
 if [ "${VIS_MODE:-node}" != "job" ]; then
     echo "after_sweep_run: drawing the animation of ${tag} on $(hostname) at $(date)"
-    if (cd "${ROOT}" && ./tools/run_vishoals.sh "${tag}"); then
+    if (cd "${ROOT}" && ./tools/run_vishoals.sh "${tag}" ${cluster:+"${cluster}"}); then
         echo "after_sweep_run: animation done at $(date)"
     else
         echo "after_sweep_run: WARNING the animation failed (see above); the run itself completed. By hand:"
-        echo "    cd ${ROOT} && ./tools/run_vishoals.sh ${tag}"
+        echo "    cd ${ROOT} && ./tools/run_vishoals.sh ${tag} ${cluster}"
     fi
     exit 0
 fi
 
-mkdir -p "${ROOT}/out/sweep"
-vlog="${ROOT}/out/sweep/vis_${label}.log"
+mkdir -p "${ROOT}/out/sweep${cluster:+/${cluster}}"
+vlog="${ROOT}/out/sweep${cluster:+/${cluster}}/vis_${label}.log"
 cmd=(qsub -A "${VIS_ACCOUNT:-UOSC0040}" -q "${VIS_QUEUE:-develop}"
      -N "vis_${label:0:11}" -l "walltime=${VIS_WALLTIME:-02:00:00}" -l select=1:ncpus=4:mem=40gb
-     -j oe -o "$vlog" -v "RUN_TAG=${tag},PROJECT_DIR=${ROOT}" "${ROOT}/tools/vis_job.pbs.template")
+     -j oe -o "$vlog" -v "RUN_TAG=${tag},RUN_CLUSTER=${cluster},PROJECT_DIR=${ROOT}" "${ROOT}/tools/vis_job.pbs.template")
 if command -v qsub >/dev/null 2>&1 && jid=$("${cmd[@]}" 2>&1); then
     echo "after_sweep_run: queued the animation of ${tag} as ${jid} (log ${vlog})"
 else
     echo "after_sweep_run: could not queue the animation (${jid:-no qsub}). Run by hand:"
-    echo "    cd ${ROOT} && ./tools/run_vishoals.sh ${tag}"
+    echo "    cd ${ROOT} && ./tools/run_vishoals.sh ${tag} ${cluster}"
 fi
 exit 0
