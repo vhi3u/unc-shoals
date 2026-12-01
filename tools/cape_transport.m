@@ -57,6 +57,13 @@ function T = cape_transport(runs, varargin)
 %   'z_split'  depth splitting upper and lower layers, m (default: Zsh)
 %   'name'     figure name (default: the run labels joined)
 %
+% JET RUNS (gs_v > 0): where the Gulf Stream-like jet actually sits, from
+% the time-mean v at four sections (upstream y_up, the cape tip, the end of
+% the lee flank, mid-lee): peak, core x, the inshore half-peak edge, the
+% core's shift from where it was set and the edge's distance from the shelf
+% break, against the imposed v∞(x); plus v(x, z) with isotherms upstream and
+% mid-lee (animations/cape_transport_jet_<name>.png). Q_tgt includes the jet.
+%
 % Returns a table, one row per run. Prints it and the pair differences;
 % writes animations/cape_transport_<name>.png and one map figure per pair,
 % animations/cape_transport_map_<label>.png.
@@ -133,6 +140,30 @@ if paired
                 (a.Qz - b.Qz) / 1e3, (a.Q_upper - b.Q_upper) / 1e3, a.EKE - b.EKE, a.FT - b.FT);
     end
     fprintf('dQ/Q_tgt: the shoal''s extra net export as a share of the target shelf transport.\n\n');
+end
+
+% ── the jet's position ───────────────────────────────────────────────────
+J = R(cellfun(@(r) r.gs(1) > 0, R));
+J = J(:);
+if ~isempty(J)
+    snm = {'upstream', 'cape tip', 'lee flank', 'mid lee'};
+    fprintf(['Gulf Stream jet position: depth-mean time-mean v, last %g days. Core: x of the peak offshore\n' ...
+             'of the shelf break; edge: inshore half-peak point. Imposed: v∞(x) as set.\n\n'], o.last);
+    fprintf('%-30s %-10s %8s %8s %10s %8s %8s %10s\n', 'run', 'section', 'y (km)', 'peak', 'core (km)', 'edge', ...
+            'shift', 'edge-break');
+    fprintf('%s\n', repmat('-', 1, 100));
+    for k = 1:numel(J)
+        r = J{k};
+        fprintf('%-30s %-10s %8s %8.3f %10.1f %8.1f %8s %10.1f\n', r.label, 'imposed', '-', r.pk0, r.xc0 / 1e3, ...
+                r.xe0 / 1e3, '-', (r.xe0 - r.x_line) / 1e3);
+        for q = 1:numel(r.sec)
+            c = r.sec(q);
+            fprintf('%-30s %-10s %8.0f %8.3f %10.1f %8.1f %+8.1f %10.1f\n', '', snm{q}, c.y / 1e3, c.pk, c.xc / 1e3, ...
+                    c.xe / 1e3, (c.xc - r.xc0) / 1e3, (c.xe - r.x_line) / 1e3);
+        end
+    end
+    fprintf(['peak in m/s. shift: core x minus the imposed core. edge-break: the inshore edge''s distance\n' ...
+             'offshore of the shelf break (km): how close the jet comes to the shelf.\n\n']);
 end
 
 % ── summary figure ───────────────────────────────────────────────────────
@@ -243,6 +274,59 @@ if paired
         map_pair_(R{p,1}, R{p,2}, o, outdir);
     end
 end
+if ~isempty(J)
+    jet_figure_(J, o, fullfile(outdir, ['cape_transport_jet_' o.name '.png']));
+end
+end
+
+function jet_figure_(J, o, png)
+% one row per jet run: depth-mean v(x) at the four sections against the
+% imposed v∞(x); time-mean v(x, z) with isotherms upstream and mid-lee
+n = numel(J);
+pal = double([0x25 0x7d 0xe0; 0xf4 0x72 0x30; 0x00 0xb8 0x94; 0xee 0x7f 0xac]) / 255;
+ink2 = [0.4 0.4 0.4];
+snm = {'upstream', 'cape tip', 'lee flank', 'mid lee'};
+f = figure('Color', 'w', 'Position', [50 50 2100 430 * n + 80], 'Visible', 'off');
+tl = tiledlayout(f, n, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+cv = max(cellfun(@(r) max(abs(cell2mat(arrayfun(@(c) c.V(:), r.sec(:), 'UniformOutput', false))), [], 'omitnan'), J));
+for k = 1:n
+    r = J{k};
+    ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on'); box(ax, 'off');
+    set(ax, 'GridColor', [0.906 0.906 0.906], 'GridAlpha', 1, 'XColor', ink2, 'YColor', ink2);
+    plot(ax, r.xk, r.vinf, '--', 'Color', [0.1 0.1 0.1], 'LineWidth', 2, 'DisplayName', 'imposed v_\infty');
+    for q = 1:numel(r.sec)
+        plot(ax, r.xk, r.sec(q).vdm, '-', 'Color', pal(q, :), 'LineWidth', 2, ...
+             'DisplayName', sprintf('%s, y = %.0f km', snm{q}, r.sec(q).y / 1e3));
+    end
+    xline(ax, r.x_line / 1e3, ':', 'shelf break', 'Color', ink2, 'HandleVisibility', 'off');
+    if r.Le > 0
+        xline(ax, (r.Lx - r.Le) / 1e3, ':', 'east sponge', 'Color', ink2, 'HandleVisibility', 'off');
+    end
+    xlabel(ax, 'x (km, offshore)'); ylabel(ax, 'depth-mean v (m s^{-1})');
+    title(ax, sprintf('%s: jet set at %.0f km (%.2f m/s, w = %.0f km)', r.label, r.gs(2) / 1e3, r.gs(1), r.gs(3) / 1e3), ...
+          'Interpreter', 'none');
+    legend(ax, 'Location', 'northwest');
+    for q = [1 4]
+        c = r.sec(q);
+        ax = nexttile(tl);
+        pcolor(ax, r.xk, r.zk, c.V'); shading(ax, 'flat');
+        colormap(ax, diverging_()); clim(ax, [-1 1] * cv);
+        hold(ax, 'on');
+        if any(isfinite(c.T(:)))
+            contour(ax, r.xk, r.zk, c.T', 8, 'k', 'LineWidth', 0.6);
+        end
+        xline(ax, r.x_line / 1e3, ':', 'Color', ink2);
+        xline(ax, r.gs(2) / 1e3, '--', 'Color', [0.2 0.2 0.2]);
+        set(ax, 'Color', [0.75 0.75 0.75], 'Layer', 'top', 'TickDir', 'out');
+        xlabel(ax, 'x (km)'); ylabel(ax, 'z (m)');
+        title(ax, sprintf('time-mean v, %s (y = %.0f km); isotherms, dashed: set core', snm{q}, c.y / 1e3));
+        cb = colorbar(ax); cb.Label.String = 'v (m s^{-1})';
+    end
+end
+title(tl, sprintf('Where the Gulf Stream jet sits, last %g days', o.last), 'FontWeight', 'bold');
+exportgraphics(f, png, 'Resolution', 130);
+fprintf('Wrote %s\n', png);
+close(f);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
@@ -434,8 +518,32 @@ uurow = reshape(double(ncread(favg, nm({'uu'}), [1 jup 1 1], [nx 1 nz numel(ta)]
 wetr = any(uurow(:,:,use) > 0, 3);
 sh = x(:) < r.x_line;
 r.Q_shelf = sum(sum(mean(vrow(sh,:,use), 3) .* wetr(sh,:) .* dz)) * dx;
-vinf = v_inf_(x(:), r.v0, gatt_(fm, 'jet_xs', 47e3));
+r.gs = [gatt_(fm, 'gs_v', 0), gatt_(fm, 'gs_x', 65e3), gatt_(fm, 'gs_w', 8e3)];
+vinf = v_inf_(x(:), r.v0, gatt_(fm, 'jet_xs', 47e3), r.gs);
 r.Q_tgt = sum(sum(vinf(sh) .* wetr(sh,:) .* dz)) * dx;
+
+% ── the jet's position: time-mean v across the domain at four sections ───
+% upstream (y_up), the cape tip, the end of the cape's lee flank, and the
+% middle of the lee; against the imposed v∞(x). Only for jet runs.
+r.vinf = vinf; r.xk = x(:) / 1e3; r.zk = z(:);
+r.Lx = gatt_(fm, 'Lx', max(x) + dx / 2); r.Le = gatt_(fm, 'east_sponge_width', 0);
+r.sec = struct('y', {}, 'vdm', {}, 'V', {}, 'T', {}, 'wet', {}, 'pk', {}, 'xc', {}, 'xe', {});
+if r.gs(1) > 0
+    [r.pk0, r.xc0, r.xe0] = jet_core_(x(:), vinf, r.x_line);
+    ysec = [o.y_up * 1e3, r.y0, r.y0 + b, (r.y0 + b + r.Ly - s) / 2];
+    tn = nm({'T'});
+    for k = 1:numel(ysec)
+        [~, j] = min(abs(y - ysec(k)));
+        rd = @(v) mean(reshape(double(ncread(favg, v, [1 j 1 use(1)], [nx 1 nz m])), nx, nz, []), 3);
+        V = rd(vn); TT = rd(tn); UU = rd(nm({'uu'}));
+        wk = UU > 0;
+        Hk = sum(wk .* dz, 2);
+        vdm = sum(V .* wk .* dz, 2) ./ max(Hk, eps); vdm(Hk == 0) = NaN;
+        [pk, xc, xe] = jet_core_(x(:), vdm, r.x_line);
+        V(~wk) = NaN; TT(~wk) = NaN;
+        r.sec(k) = struct('y', y(j), 'vdm', vdm, 'V', V, 'T', TT, 'wet', wk, 'pk', pk, 'xc', xc, 'xe', xe);
+    end
+end
 
 % ── maps of depth-integrated transport, mean over the window ─────────────
 r.Umap = zeros(nx, ny); r.Vmap = zeros(nx, ny); anyw = false(nx, ny);
@@ -450,14 +558,29 @@ r.wet2d = anyw;
 r.xk = x(:) / 1e3; r.ykm = y(:) / 1e3;
 end
 
-function v = v_inf_(x, v0, xs)
+function v = v_inf_(x, v0, xs, gs)
 % The model's inflow profile v∞(x) (flow_over_shoals_sweep.jl, sigmoid_v_bc),
 % as in inflow_diagnostics.m: coastal sigmoid at 3 km, offshore sigmoid at
-% xs = jet_xs, k pinned to 150 km.
+% xs = jet_xs, k pinned to 150 km; plus the Gulf Stream-like jet
+% gs = [gs_v gs_x gs_w], v_gs = gs_v sech^2((x - gs_x) / gs_w) (0 if absent).
 k1 = 80 / 150e3; k2 = 40 / 150e3;
 s1 = 1 ./ (1 + exp(-k1 * (x - 3e3)));
 s2 = 1 ./ (1 + exp(k2 * (x - xs)));
 v = v0 * min(max((s1 - 1) + s2, 0), 1);
+if nargin > 3 && gs(1) ~= 0
+    v = v + gs(1) ./ cosh((x - gs(2)) / gs(3)).^2;
+end
+end
+
+function [pk, xc, xe] = jet_core_(x, v, x_line)
+% the jet offshore of the shelf break: peak, core x, and the inshore edge at
+% half the peak (walking inshore from the core while v >= pk/2)
+off = find(x > x_line);
+[pk, i] = max(v(off)); i = off(i);
+xc = x(i);
+j = i;
+while j > 1 && v(j - 1) >= pk / 2, j = j - 1; end
+xe = x(j);
 end
 
 function val = gatt_(f, name, default)
