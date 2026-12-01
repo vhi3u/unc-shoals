@@ -38,7 +38,7 @@ function T = shoal_slopes(shoals, varargin)
 % With no argument: Diamond Shoals from the repo's GEBCO tile.
 %
 % Options: 'crest_cut' (10), 'coast_cut' (5), 'side' (15 km),
-%          'shelf_offset' (40 km), 'name' (figure name)
+%          'shelf_offset' (40 km), 'name' (figure name), 'zoom' (map half-width, 60 km)
 % Prints a table, returns it, and writes plots/shoal_slopes_<name>.png.
 
 ip = inputParser;
@@ -47,6 +47,7 @@ addParameter(ip, 'coast_cut', 5);
 addParameter(ip, 'side', 15);
 addParameter(ip, 'shelf_offset', 40);
 addParameter(ip, 'name', '');
+addParameter(ip, 'zoom', 60);
 parse(ip, varargin{:});
 o = ip.Results;
 here = fileparts(mfilename('fullpath'));
@@ -103,7 +104,8 @@ for k = 1:numel(R)
     plot(ax, r.ax_x, r.ax_y, 'w-', 'LineWidth', 2);
     plot(ax, r.sh_x, r.sh_y, 'w--', 'LineWidth', 1.5);
     set(ax, 'Color', [0.75 0.75 0.75], 'Layer', 'top', 'TickDir', 'out');
-    axis(ax, 'equal', 'tight');
+    axis(ax, 'equal');
+    xlim(ax, [-1 1] * o.zoom); ylim(ax, [-1 1] * o.zoom);
     xlabel(ax, 'x (km east of the cape)'); ylabel(ax, 'y (km north)');
     title(ax, sprintf('%s: log_{10}|\\nabla h|; isobaths 5, 10, 20, 30, 50 m; axis (solid), shelf transect (dashed)', r.name));
     cb = colorbar(ax); cb.Label.String = 'log_{10} |\nabla h|';
@@ -116,6 +118,7 @@ for k = 1:numel(R)
     xline(ax, r.reach, ':', 'reach', 'Color', ink2, 'HandleVisibility', 'off');
     yline(ax, r.crest, ':', 'crest', 'Color', ink2, 'HandleVisibility', 'off');
     yline(ax, r.shelf, ':', 'shelf', 'Color', ink2, 'HandleVisibility', 'off');
+    ylim(ax, [0, max(60, 2.5 * r.shelf)]); xlim(ax, [0, o.zoom]);
     xlabel(ax, 'distance from the coast (km)'); ylabel(ax, 'depth (m)');
     title(ax, 'depth along the shoal axis and across the shelf');
     legend(ax, 'Location', 'southeast');
