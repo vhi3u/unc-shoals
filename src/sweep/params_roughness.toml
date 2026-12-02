@@ -20,6 +20,11 @@
 #   7-8  RG_z2       z0 = 2.5e-2 m  strong wave enhancement (winter storms)
 #   9    RG_z4_shoal_dz05   run 3 at dz = 0.5 m   } the wake's vertical-
 #   10   RG_z3_shoal_dz05   run 5 at dz = 0.5 m   } resolution error
+#   11-12 RG_z2_ofs_shoal/_cape  runs 7-8 with offshore_free_slip: drag on the
+#         shelf only (full above |Zsh| + 5 m, none below |Zsh| + 15 m, the 50 m
+#         floor free slip). The rest of the sweep drags the artificial 50 m
+#         floor too, with the same z0, so z0 there changes shelf and offshore
+#         friction together; these separate them.
 # Full-cell C_d at dz = 1 m (z1 = 0.5 m): 2.8e-3, 5.7e-3, 1.8e-2.
 #
 # BOTTOM AND DRAG (from the channel tests, src/test_bottom_cells.jl):
@@ -31,9 +36,8 @@
 # storm member would need ~7 s steps, so the dz twins are z4 and z3.
 #
 # Read, as pairs:
-#   tools/run_cape_dye_export.sh RG_free_shoal:RG_free_cape RG_z4_shoal:RG_z4_cape \
-#       RG_z3_shoal:RG_z3_cape RG_z2_shoal:RG_z2_cape
-#   tools/run_cape_transport.sh  (the same pairs)
+#   tools/run_roughness_analysis.sh  (all pairs, the dz check, and the
+#       offshore-free-slip pair against RG_z2)
 #
 # Submit on the develop queue, one pair per job (it refuses larger arrays):
 #   qsub src/sweep/submit_roughness_1_derecho.pbs.template    runs 1-2
@@ -41,7 +45,8 @@
 #   qsub src/sweep/submit_roughness_3_derecho.pbs.template    runs 5-6
 #   qsub src/sweep/submit_roughness_4_derecho.pbs.template    runs 7-8
 #   qsub src/sweep/submit_roughness_5_derecho.pbs.template    runs 9-10
-# or all ten on the main queue: qsub src/sweep/submit_roughness_derecho.pbs.template
+#   qsub src/sweep/submit_roughness_6_derecho.pbs.template    runs 11-12
+# or all twelve on the main queue: qsub src/sweep/submit_roughness_derecho.pbs.template
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
@@ -403,3 +408,77 @@ partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
 z0 = 0.0025
+
+[[runs]]
+run_label = "RG_z2_ofs_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.025
+offshore_free_slip = true
+
+[[runs]]
+run_label = "RG_z2_ofs_cape"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.025
+offshore_free_slip = true

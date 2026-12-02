@@ -5,6 +5,8 @@
 #   1  roughness pairs   each z0's shoal run against its cape-only twin:
 #                        cape_transport (offshore transport) and
 #                        cape_dye_export (where shelf water goes)
+#   3  offshore drag     RG_z2 against RG_z2_ofs (drag on the shelf only):
+#                        how much of z2's response is drag on the 50 m floor
 #   2  resolution check  the z4 and z3 shoal runs at dz = 1 and 0.5 m, as
 #                        single runs (the dz05 runs have no cape twins):
 #                        does the z4 - z3 contrast survive dz = 0.5 m?
@@ -30,3 +32,8 @@ echo "############ 2  RESOLUTION (dz = 1 vs 0.5 m): transport ############"
 OPTS="'last', 25, 'name', 'roughness_dz'" ./run_cape_transport.sh $RES
 echo "############ 2  RESOLUTION (dz = 1 vs 0.5 m): dye export ############"
 OPTS="'last', 25, 'name', 'roughness_dz'" ./run_cape_dye_export.sh $RES
+OFS="RG_z2_shoal:RG_z2_cape RG_z2_ofs_shoal:RG_z2_ofs_cape"
+echo "############ 3  OFFSHORE DRAG (z2 vs z2, shelf-only drag): transport ############"
+OPTS="'last', 25, 'name', 'roughness_ofs'" ./run_cape_transport.sh $OFS
+echo "############ 3  OFFSHORE DRAG (z2 vs z2, shelf-only drag): dye export ############"
+OPTS="'last', 25, 'name', 'roughness_ofs'" ./run_cape_dye_export.sh $OFS
