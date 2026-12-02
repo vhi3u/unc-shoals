@@ -63,6 +63,10 @@ for k = 1:numel(R)
         end
     end
 end
+% stability variants (_dt, _mf, _cfl, _nolim tokens): reported on their own,
+% kept out of the staircase / drag-law / scaling comparisons
+isv = cellfun(@(r) r.variant, R);
+Rv = R(isv); R = R(~isv);
 key = cellfun(@(r) sprintf('%d%s%08.3f%d%06.2f', r.s ~= 1, r.kind, 10 - r.dz, r.fixed, r.s), R, 'UniformOutput', false);
 [~, ord] = sort(key); R = R(ord);
 
@@ -116,7 +120,21 @@ for k = 1:numel(sc)
     r = sc{k};
     fprintf('   %-5g | %7.3f %9.2e %9.2e %9.3f\n', r.s, r.V / r.V0, r.form, r.eke, r.N2f);
 end
-fprintf('   Self-similar: the rows match.\n\n');
+fprintf('   Self-similar: the rows match.\n');
+if ~isempty(Rv)
+    fprintf('\nSTABILITY VARIANTS (same physics, different Δt control): should match their base case\n');
+    fprintf('   %-18s %-6s %6s %6s | %7s %9s %9s %8s\n', 'case', 'base', 'max dt', 'min fr', 'V/V0', 'form', 'skin', 'w_noise');
+    for k = 1:numel(Rv)
+        r = Rv{k};
+        b = R(cellfun(@(q) strcmp(q.kind, r.kind) && abs(q.dz - r.dz) < 1e-9 && q.fixed == r.fixed && q.s == r.s, R));
+        fprintf('   %-18s %-6s %6.0f %6.2f | %7.4f %9.2e %9.2e %8.3f\n', r.name, 'var', r.maxdt, r.mf, r.V / r.V0, r.form, r.skin, r.w_noise);
+        if ~isempty(b)
+            q = b{1};
+            fprintf('   %-18s %-6s %6.0f %6.2f | %7.4f %9.2e %9.2e %8.3f\n', q.name, 'base', q.maxdt, q.mf, q.V / q.V0, q.form, q.skin, q.w_noise);
+        end
+    end
+end
+fprintf('\n');
 
 % ── figure 1: the answers ────────────────────────────────────────────────
 outdir = fullfile(here, '..', 'plots');
@@ -221,10 +239,14 @@ end
 
 function r = one_(d)
 [~, nm_, ex_] = fileparts(d); r.name = [nm_ ex_];
+tok = strsplit(r.name, '_'); extra = tok(3:end);
+extra(strcmp(extra, 'fix')) = []; extra(~cellfun(@isempty, regexp(extra, '^s[\d.]+$', 'once'))) = [];
+r.variant = ~isempty(extra); r.tags = strjoin(extra, '_');
 ft = fullfile(d, 'ts.nc'); ff = fullfile(d, 'fields.nc'); fb = fullfile(d, 'bottom.nc'); fs = fullfile(d, 'top.nc');
 a = @(n) double(ncreadatt(ft, '/', n));
 r.kind = ncreadatt(ft, '/', 'kind'); r.fixed = a('fixed') ~= 0; r.s = a('scale');
 r.dz = a('dz') / r.s; r.V0 = a('V0'); f0 = a('f0'); N2 = a('N2'); Fv = a('Fv');
+r.mf = a('min_frac'); r.maxdt = NaN; try, r.maxdt = a('max_dt'); catch, end
 r.ys = a('y_s') / 1e3; ys = a('y_s'); sig = a('sigma'); xs = a('x_s'); Ls = a('L_s');
 try, r.t = double(ncread(ft, 'time')); catch, r.t = double(ncread(ft, 't')); end; r.Vt = double(ncread(ft, 'V')); Ut = double(ncread(ft, 'U'));
 last = r.t >= r.t(end) - 3 * 86400;
