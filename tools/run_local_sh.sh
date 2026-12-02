@@ -1,8 +1,9 @@
 #!/bin/bash
 # run_local_sh.sh -- does wind kill the wake by moving the local slope Burger number?
 #
-# Local S_h = N H / (f L) upstream, at the shoal flanks and in the lee, against
-# the wake's EKE (lee / upstream), per run. See tools/local_sh.m.
+# Local S_h = N H / (f L) in the inflow, at the shoal flanks and in the lee, against
+# the wake (lee EKE net of the inflow's, per V_in^2), per run; the inflow side
+# follows the current (wind can stall or reverse it). See tools/local_sh.m.
 #
 # Usage:
 #   ./run_local_sh.sh                                  the weak-wind cluster + its unforced reference

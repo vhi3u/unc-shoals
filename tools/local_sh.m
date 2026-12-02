@@ -16,17 +16,25 @@ function T = local_sh(items, varargin)
 %             else the linear EOS 1.67e-4 / 7.8e-4)
 %   boxes     (km) x in [2, shoal_length]; alongshore, with y0 = shoal_y0
 %             and sigma the shoal's half-width:
-%               upstream   [25, y0 - 3 sigma - 5]       the water arriving
+%               south      [25, y0 - 3 sigma - 5]
 %               shoal      [y0 - 3 sigma, y0 + 3 sigma], flank columns only
 %                          (deeper than 'flank_frac' of the shelf depth): the
-%                          water the shoal acts on, not its mixed crest (the
-%                          Gaussian flanks lie between 1 and 3 sigma)
-%               lee        [y0 + 3 sigma + 5, +40 km]   the wake
+%                          water the shoal acts on, not its mixed crest
+%               north      [y0 + 3 sigma + 5, +40 km]
+%             The flow decides which outer box is the inflow and which the
+%             lee: the sign of the depth-mean v averaged over both. A wind
+%             against the current can stall it (|V_in| < 'v_stall', flagged)
+%             or reverse it, which moves the wake to the other side.
+%   V_in      median depth-mean v in the inflow box (signed, + northward),
+%             and v at its surface and bottom wet cells (wind shear)
 %   S_h       sqrt(N2) H / (f L), H = |Zsh| - |Zs| (relief), L = shoal_length/2
-%   Ro, Fr    V / (f L), V / (N H), with V the depth-mean v in the upstream box
+%   Ro, Fr    |V_in| / (f L), |V_in| / (N_in H)
 %   EKE       depth-mean 0.5(<u'u'> + <v'v'>) within each window, mean over
-%             the box and the windows; lee / upstream is the wake's own share
-%             (wind adds variance everywhere; the ratio isolates the shoal)
+%             the box and the windows
+%   wake      (EKE_lee - EKE_in) / V_in^2: the shoal's eddy energy, net of
+%             what the wind adds everywhere, per unit inflow energy. (A
+%             lee / inflow ratio divides by the nearly quiet inflow and is
+%             noise.)
 %
 % items: cluster names (every run in it) and/or 'cluster/label' for single
 % runs, under the sweep_output root. Default: the weak-wind cluster and its
@@ -38,6 +46,7 @@ function T = local_sh(items, varargin)
 %   'windows'     last records of time_avg_3d averaged (default 3)
 %   'flank_frac'  shoal-box columns deeper than this fraction of |Zsh| (0.75)
 %   'lee_len'     lee box length, km (40)
+%   'v_stall'     |V_in| below this (m/s) is a stalled current (0.005)
 %   'name'        figure name
 % Prints a table, returns it, writes plots/local_sh_<name>.png.
 
@@ -49,6 +58,7 @@ addParameter(ip, 'root', root0);
 addParameter(ip, 'windows', 3);
 addParameter(ip, 'flank_frac', 0.75);
 addParameter(ip, 'lee_len', 40);
+addParameter(ip, 'v_stall', 0.005);
 addParameter(ip, 'name', '');
 parse(ip, varargin{:});
 o = ip.Results;
@@ -91,28 +101,34 @@ R = R(ord);
 
 % ── table ────────────────────────────────────────────────────────────────
 col = @(f) cellfun(f, R);
-T = table(col(@(r) r.tau), col(@(r) r.N2(1)), col(@(r) r.N2(2)), col(@(r) r.N2(3)), ...
-          col(@(r) r.Sh(1)), col(@(r) r.Sh(2)), col(@(r) r.Sh(3)), col(@(r) r.V), col(@(r) r.Ro), col(@(r) r.Fr), ...
-          col(@(r) r.eke(1)), col(@(r) r.eke(3)), col(@(r) r.eke(3) / r.eke(1)), ...
+T = table(col(@(r) r.tau), col(@(r) r.dir), col(@(r) r.V), col(@(r) r.Vs), col(@(r) r.Vb), ...
+          col(@(r) r.N2(1)), col(@(r) r.N2(2)), col(@(r) r.N2(3)), ...
+          col(@(r) r.Sh(1)), col(@(r) r.Sh(2)), col(@(r) r.Sh(3)), col(@(r) r.Ro), col(@(r) r.Fr), ...
+          col(@(r) r.eke(1)), col(@(r) r.eke(3)), col(@(r) r.wake), col(@(r) r.stall), ...
           'RowNames', matlab.lang.makeUniqueStrings(cellfun(@(r) r.label, R, 'UniformOutput', false)), ...
-          'VariableNames', {'tau', 'N2_up', 'N2_shoal', 'N2_lee', 'Sh_up', 'Sh_shoal', 'Sh_lee', 'V_up', ...
-                            'Ro', 'Fr', 'EKE_up', 'EKE_lee', 'EKE_ratio'});
+          'VariableNames', {'tau', 'dir', 'V_in', 'V_surf', 'V_bot', 'N2_in', 'N2_shoal', 'N2_lee', ...
+                            'Sh_in', 'Sh_shoal', 'Sh_lee', 'Ro', 'Fr', 'EKE_in', 'EKE_lee', 'wake', 'stalled'});
 r1 = R{1};
 fprintf(['\nLocal slope Burger number S_h = N H / (f L), H = %.1f m (relief), L = %.1f km (half the shoal length),\n' ...
-         'f = %.3g; N2 the median column stratification in each box over the last %d windows.\n\n'], ...
+         'f = %.3g; N2 the median column stratification in each box over the last %d windows.\n' ...
+         'in / lee: the outer boxes, by the direction of the depth-mean flow (dir: + northward, - southward).\n\n'], ...
         r1.H, r1.L / 1e3, r1.f, o.windows);
-fprintf('%-18s %7s | %9s %9s %9s | %6s %6s %6s | %6s %5s %5s | %9s %9s %6s\n', 'run', 'tau', 'N2 up', 'N2 shoal', ...
-        'N2 lee', 'Sh up', 'shoal', 'lee', 'V up', 'Ro', 'Fr', 'EKE up', 'EKE lee', 'lee/up');
-fprintf('%s\n', repmat('-', 1, 126));
+fprintf('%-14s %7s %4s | %7s %7s %7s | %9s %9s %9s | %6s %6s %6s | %5s %5s | %9s %9s %7s\n', 'run', 'tau', 'dir', ...
+        'V in', 'surf', 'bot', 'N2 in', 'N2 shoal', 'N2 lee', 'Sh in', 'shoal', 'lee', 'Ro', 'Fr', 'EKE in', ...
+        'EKE lee', 'wake');
+fprintf('%s\n', repmat('-', 1, 140));
 for k = 1:numel(R)
     r = R{k};
-    fprintf('%-18s %7.3f | %9.2e %9.2e %9.2e | %6.3f %6.3f %6.3f | %6.3f %5.2f %5.2f | %9.2e %9.2e %6.2f\n', ...
-            r.label, r.tau, r.N2, r.Sh, r.V, r.Ro, r.Fr, r.eke(1), r.eke(3), r.eke(3) / r.eke(1));
+    fl = ''; if r.stall, fl = '  stalled: no inflow'; end
+    fprintf('%-14s %7.3f %4s | %7.3f %7.3f %7.3f | %9.2e %9.2e %9.2e | %6.3f %6.3f %6.3f | %5.2f %5.2f | %9.2e %9.2e %7.3f%s\n', ...
+            r.label, r.tau, ternary_(r.dir > 0, '+', '-'), r.V, r.Vs, r.Vb, r.N2, r.Sh, r.Ro, r.Fr, ...
+            r.eke(1), r.eke(3), r.wake, fl);
 end
 fprintf('EKE from: %s\n', strjoin(unique(cellfun(@(r) r.eke_src, R, 'UniformOutput', false)), '; '));
-fprintf(['\nChor & Wenegrat: S_h small (bathymetry following, no separation) to ~1 (vertically coupled eddies)\n' ...
-         'to >~2.5 (decoupled). If the wake (EKE lee/up) collapses where S_h shoal falls below ~0.2-0.3,\n' ...
-         'whatever the sign of tau, wind kills the wake by moving the shelf across that boundary.\n' ...
+fprintf(['\nwake = (EKE_lee - EKE_in) / V_in^2. Chor & Wenegrat: S_h small (bathymetry following, no\n' ...
+         'separation) to ~1 (vertically coupled eddies) to >~2.5 (decoupled). If S_h decides it, the wake\n' ...
+         'collapses where S_h shoal falls below ~0.2-0.3 whatever the sign of tau; if the inflow decides it,\n' ...
+         'the wake follows V_in (stall, reversal) and S_h barely moves.\n' ...
          'tau > 0: upwelling-favourable (with the flow); < 0: downwelling-favourable.\n\n']);
 
 % ── figure ───────────────────────────────────────────────────────────────
@@ -122,10 +138,12 @@ if ~isfolder(outdir), mkdir(outdir); end
 pal = double([0x25 0x7d 0xe0; 0xf4 0x72 0x30; 0x00 0xb8 0x94]) / 255;
 ink2 = [0.4 0.4 0.4];
 tau = col(@(r) r.tau);
-f = figure('Color', 'w', 'Position', [50 50 1800 520], 'Visible', 'off');
-tl = tiledlayout(f, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+st = logical(col(@(r) r.stall));
+f = figure('Color', 'w', 'Position', [50 50 1500 1000], 'Visible', 'off');
+tl = tiledlayout(f, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
 ax = nexttile(tl); prep_(ax);
-nm = {'upstream', 'shoal flanks', 'lee'};
+nm = {'inflow', 'shoal flanks', 'lee'};
 for b = 1:3
     plot(ax, tau, col(@(r) r.Sh(b)), 'o-', 'Color', pal(b, :), 'LineWidth', 2, 'MarkerFaceColor', pal(b, :), ...
          'DisplayName', nm{b});
@@ -134,31 +152,47 @@ yregion(ax, 0, 0.25, 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0.5, 'HandleVis
 xline(ax, 0, ':', 'Color', ink2, 'HandleVisibility', 'off');
 shmax = max(cellfun(@(r) max(r.Sh), R)); ylim(ax, [0, max(0.6, 1.15 * shmax)]);
 xlabel(ax, '\tau (N m^{-2}); < 0 downwelling, > 0 upwelling'); ylabel(ax, 'S_h = N H / (f L)');
-title(ax, 'local slope Burger number (shaded: bathymetry-following, < ~0.25)');
+title(ax, '(a) local slope Burger number (shaded: bathymetry following, < ~0.25)');
 legend(ax, 'Location', 'best');
+
 ax = nexttile(tl); prep_(ax);
-plot(ax, tau, col(@(r) r.eke(1)), 'o-', 'Color', pal(1, :), 'LineWidth', 2, 'MarkerFaceColor', pal(1, :), 'DisplayName', 'upstream');
+% signed, + northward, measured in each run's inflow box
+plot(ax, tau, col(@(r) r.V), 'o-', 'Color', 'k', 'LineWidth', 2, 'MarkerFaceColor', 'k', 'DisplayName', 'depth mean');
+plot(ax, tau, col(@(r) r.Vs), 's--', 'Color', pal(1, :), 'LineWidth', 1.5, 'DisplayName', 'surface cell');
+plot(ax, tau, col(@(r) r.Vb), '^--', 'Color', pal(2, :), 'LineWidth', 1.5, 'DisplayName', 'bottom cell');
+yregion(ax, -o.v_stall, o.v_stall, 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0.5, 'HandleVisibility', 'off');
+xline(ax, 0, ':', 'Color', ink2, 'HandleVisibility', 'off');
+xlabel(ax, '\tau (N m^{-2})'); ylabel(ax, 'v in the inflow box (m s^{-1}, + northward)');
+title(ax, '(b) the current reaching the shoal (shaded: stalled)');
+legend(ax, 'Location', 'best');
+
+ax = nexttile(tl); prep_(ax);
+plot(ax, tau, col(@(r) r.eke(1)), 'o-', 'Color', pal(1, :), 'LineWidth', 2, 'MarkerFaceColor', pal(1, :), 'DisplayName', 'inflow');
 plot(ax, tau, col(@(r) r.eke(3)), 'o-', 'Color', pal(3, :), 'LineWidth', 2, 'MarkerFaceColor', pal(3, :), 'DisplayName', 'lee');
 set(ax, 'YScale', 'log');
 xline(ax, 0, ':', 'Color', ink2, 'HandleVisibility', 'off');
 xlabel(ax, '\tau (N m^{-2})'); ylabel(ax, 'EKE, depth mean (m^2 s^{-2})');
-title(ax, 'EKE upstream and in the lee');
+title(ax, '(c) EKE in the inflow and in the lee (whichever side that is)');
 legend(ax, 'Location', 'best');
+
 ax = nexttile(tl); prep_(ax);
-x = col(@(r) r.Sh(2)); yv = col(@(r) r.eke(3) / r.eke(1));
-scatter(ax, x, yv, 60, tau, 'filled', 'MarkerEdgeColor', 'k');
-colormap(ax, diverging_()); cl = max(abs(tau)); if cl == 0, cl = 1; end; clim(ax, [-1 1] * cl);
-cb = colorbar(ax); cb.Label.String = '\tau (N m^{-2})';
+x = col(@(r) r.Sh(2)); yv = col(@(r) r.wake);
+cl = max(abs(tau)); if cl == 0, cl = 1; end
+scatter(ax, x(~st), yv(~st), 70, tau(~st), 'filled', 'MarkerEdgeColor', 'k');
 for k = 1:numel(R)
+    if st(k), continue; end
     text(ax, x(k), yv(k), ['  ' R{k}.label], 'FontSize', 8, 'Color', ink2, 'Interpreter', 'none');
 end
+colormap(ax, diverging_()); clim(ax, [-1 1] * cl);
+cb = colorbar(ax); cb.Label.String = '\tau (N m^{-2})';
 xregion(ax, 0, 0.25, 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0.5);
-yline(ax, 1, ':', 'Color', ink2);
-set(ax, 'YScale', 'log');
+yline(ax, 0, ':', 'Color', ink2);
 xlim(ax, [0, max(0.6, 1.15 * max(x))]);
-xlabel(ax, 'S_h at the shoal flanks'); ylabel(ax, 'EKE lee / upstream');
-title(ax, 'does the wake follow the local S_h?');
-title(tl, sprintf('Local S_h and the wake (last %d windows)', o.windows), 'FontWeight', 'bold');
+xlabel(ax, 'S_h at the shoal flanks'); ylabel(ax, '(EKE_{lee} - EKE_{in}) / V_{in}^2');
+ttl = '(d) does the wake follow the local S_h?';
+if any(st), ttl = sprintf('%s (stalled, not shown: %s)', ttl, strjoin(cellfun(@(r) r.label, R(st), 'UniformOutput', false), ', ')); end
+title(ax, ttl, 'Interpreter', 'none');
+title(tl, sprintf('Local S_h, the inflow and the wake (last %d windows)', o.windows), 'FontWeight', 'bold');
 png = fullfile(outdir, ['local_sh_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);
 fprintf('Wrote %s\n', png);
@@ -213,26 +247,26 @@ if ~have3d
         r.eke_src = 'surface slices, time variance';
     end
 end
-r.N2 = nan(1, 3); r.eke = nan(1, 3); r.Sh = nan(1, 3);
+N2 = nan(1, 3); eke = nan(1, 3); vdm = nan(1, 3); vsf = nan(1, 3); vbt = nan(1, 3);
 for b = 1:3
     by = yk >= boxes{b}(1) & yk <= boxes{b}(2);
     if ~any(by) || ~any(bx), continue; end
     i0 = find(bx, 1); ni = nnz(bx); j0 = find(by, 1); nj = nnz(by);
-    n2 = []; ek = []; vv_ = [];
+    n2 = []; ek = []; vm = []; vs = []; vb = [];
     for t = use
         rd = @(v) double(ncread(fa, v, [i0 j0 1 t], [ni nj nz 1]));
-        T = rd('T'); S = rd('S');
-        wet = T ~= 0 & isfinite(T);
-        B = g * (alpha * T - beta * S);
+        Tt = rd('T'); S = rd('S');
+        wet = Tt ~= 0 & isfinite(Tt);
+        B = g * (alpha * Tt - beta * S);
         [n2c, Hc] = column_n2_(B, wet, z);
         if b == 2                                           % flanks: off the crest
             n2c(Hc < o.flank_frac * abs(Zsh)) = NaN;
+            if all(isnan(n2c(:)))
+                warning('local_sh: %s has no flank columns deeper than %.0f m in the shoal box', r.label, ...
+                        o.flank_frac * abs(Zsh));
+            end
         end
         n2(end + 1) = median(n2c(:), 'omitnan');            %#ok<AGROW>
-        if b == 2 && all(isnan(n2c(:)))
-            warning('local_sh: %s has no flank columns deeper than %.0f m in the shoal box', r.label, ...
-                    o.flank_frac * abs(Zsh));
-        end
         U = rd(un); V = rd(vn);
         if have3d
             UU = rd('uu'); VV = rd('vv');
@@ -240,41 +274,58 @@ for b = 1:3
             e(~wet) = NaN;
             ek(end + 1) = mean(mean(e, 3, 'omitnan'), 'all', 'omitnan');   %#ok<AGROW>
         end
+        [vt, vbb] = topbot_(V, wet, z);
         V(~wet) = NaN;
-        vv_(end + 1) = median(mean(V, 3, 'omitnan'), 'all', 'omitnan');  %#ok<AGROW>
+        vm(end + 1) = median(mean(V, 3, 'omitnan'), 'all', 'omitnan');   %#ok<AGROW>
+        vs(end + 1) = median(vt(:), 'omitnan'); vb(end + 1) = median(vbb(:), 'omitnan');  %#ok<AGROW>
     end
     if ~have3d && ~strcmp(r.eke_src, 'none')
         us = squeeze(double(ncread(ft, pick_(ft, {'u_c', 'u'}), [i0 j0 1 kt(1)], [ni nj 1 numel(kt)])));
-        vs = squeeze(double(ncread(ft, pick_(ft, {'v_c', 'v'}), [i0 j0 1 kt(1)], [ni nj 1 numel(kt)])));
-        e = 0.5 * (var(us, 0, 3) + var(vs, 0, 3));
-        e(all(us == 0, 3) & all(vs == 0, 3)) = NaN;          % land
+        vsl = squeeze(double(ncread(ft, pick_(ft, {'v_c', 'v'}), [i0 j0 1 kt(1)], [ni nj 1 numel(kt)])));
+        e = 0.5 * (var(us, 0, 3) + var(vsl, 0, 3));
+        e(all(us == 0, 3) & all(vsl == 0, 3)) = NaN;        % land
         ek = mean(e, 'all', 'omitnan');
     end
-    r.N2(b) = mean(n2, 'omitnan'); r.eke(b) = mean(ek, 'omitnan');
-    if b == 1, r.V = mean(vv_, 'omitnan'); end
-    r.Sh(b) = sqrt(max(r.N2(b), 0)) * r.H / (r.f * r.L);
+    N2(b) = mean(n2, 'omitnan'); eke(b) = mean(ek, 'omitnan');
+    vdm(b) = mean(vm, 'omitnan'); vsf(b) = mean(vs, 'omitnan'); vbt(b) = mean(vb, 'omitnan');
 end
-r.Ro = r.V / (r.f * r.L);
-r.Fr = r.V / (sqrt(max(r.N2(1), eps)) * r.H);
+% which way does the current go? the depth-mean v over both outer boxes
+r.dir = sign(mean(vdm([1 3]), 'omitnan')); if r.dir == 0 || isnan(r.dir), r.dir = 1; end
+if r.dir > 0, ord = [1 2 3]; else, ord = [3 2 1]; end       % [inflow shoal lee]
+r.N2 = N2(ord); r.eke = eke(ord);
+r.V = vdm(ord(1)); r.Vs = vsf(ord(1)); r.Vb = vbt(ord(1));
+r.Sh = sqrt(max(r.N2, 0)) * r.H / (r.f * r.L);
+r.stall = abs(r.V) < o.v_stall;
+r.Ro = abs(r.V) / (r.f * r.L);
+r.Fr = abs(r.V) / (sqrt(max(r.N2(1), eps)) * r.H);
+r.wake = (r.eke(3) - r.eke(1)) / r.V^2;
 end
 
-function [n2, Hc] = column_n2_(B, wet, z)
-% per column: (b at the top wet cell - b at the bottom wet cell) / their z gap
-[nx, ny, nz] = size(B);
+function [xt, xb, Hc] = topbot_(X, wet, z)
+% per column: X at the top and the bottom wet cell, and their z gap
+[nx, ny, nz] = size(X);
 kk = reshape(1:nz, 1, 1, []);
-[~, up] = max(z); upward = up == nz;                       % z ascending?
-if ~upward, B = flip(B, 3); wet = flip(wet, 3); z = flip(z); end
+if z(end) < z(1), X = flip(X, 3); wet = flip(wet, 3); z = flip(z); end   % ascending
 ktop = max(wet .* kk, [], 3);
 kbot = min(wet .* kk + ~wet * (nz + 1), [], 3);
 ok = ktop > kbot;
 [I, J] = ndgrid(1:nx, 1:ny);
-n2 = nan(nx, ny); Hc = zeros(nx, ny);
-it = sub2ind(size(B), I(ok), J(ok), ktop(ok)); ib = sub2ind(size(B), I(ok), J(ok), kbot(ok));
-dzc = z(ktop(ok)) - z(kbot(ok));
-n2(ok) = (B(it) - B(ib)) ./ dzc;
-Hc(ok) = dzc;
+xt = nan(nx, ny); xb = nan(nx, ny); Hc = zeros(nx, ny);
+it = sub2ind(size(X), I(ok), J(ok), ktop(ok)); ib = sub2ind(size(X), I(ok), J(ok), kbot(ok));
+xt(ok) = X(it); xb(ok) = X(ib);
+Hc(ok) = z(ktop(ok)) - z(kbot(ok));
 end
 
+function [n2, Hc] = column_n2_(B, wet, z)
+% per column: (b at the top wet cell - b at the bottom wet cell) / their z gap
+[bt, bb, Hc] = topbot_(B, wet, z);
+n2 = (bt - bb) ./ Hc;
+n2(Hc == 0) = NaN;
+end
+
+function s = ternary_(c, a, b)
+if c, s = a; else, s = b; end
+end
 function prep_(ax)
 hold(ax, 'on'); grid(ax, 'on'); box(ax, 'off');
 set(ax, 'GridColor', [0.906 0.906 0.906], 'GridAlpha', 1, 'XColor', [0.4 0.4 0.4], 'YColor', [0.4 0.4 0.4]);
