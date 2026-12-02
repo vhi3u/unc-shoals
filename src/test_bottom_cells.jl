@@ -43,6 +43,7 @@
 #   _dt<t> cap the time step at t seconds (else 10 min x Δx / 500 m)
 #   _mf<f> PartialCellBottom minimum fractional cell height f (else MIN_FRAC)
 #   _cfl<c> the time step wizard's CFL (else 0.5)
+#   _nolim no drag limit on Δt (else on: see run_case)
 # Default: the 9 staircase cases (gfb, pcb, flat at Δz = 1, 0.5, 0.25), the 6
 # drag-law cases (pcb and flat _fix at the same Δz), 2 scaling cases
 # (pcb_1.0 at s = 0.5 and 2) and 4 stability cases.
@@ -58,6 +59,13 @@
 #   pcb_0.5_mf0.5                thinnest cell 0.25 m instead of 0.1 m: runs if drag
 #   pcb_0.5_cfl0.1               the AB2 + wizard advice (Oceananigans discussion
 #                                #4162); also shrinks Δt, so not decisive alone
+# RESULT: all four ran 15 days, V/V0 1.037 in each 0.5 m one; _mf0.5 ran at
+# 174-270 s, the Δt pcb_0.5_fix blew up at. So it is the drag on the thin
+# cells, and every case now has the drag limit on Δt (run_case). Cases that
+# finished before it (all but the pcb_0.5/0.25 failures) ran without it. With
+# u_max the domain maximum the limit is conservative (pcb_1.0 ran stably at
+# 300 s, where it would allow ~90 s); since V/V0 did not change between the
+# Δt fixes above, the earlier cases need no rerun.
 #
 # Per run, under OUT/<case>/:
 #   ts.nc       hourly domain means V, U, KE and the run's parameters
@@ -103,6 +111,8 @@ cases = split(get(ENV, "CASES", default_cases), ",")
 # geometry at s = 1 (m)
 const G = (Lx=20e3, Ly=40e3, Lz=25.0, H=24.0, crest=5.0, σ=4.6e3, x_s=10e3, L_s=6e3, y_s=12e3, z0=2.5e-4)
 
+const DRAG_DT_FRAC = 0.3   # Δt <= DRAG_DT_FRAC x h_min / (C_d,max u_max); see run_case
+
 @inline cd_log(Δz, z0) = (κ_vk / log(Δz / 2 / z0))^2
 
 # quadratic drag on bottom facets, C_d either fixed or from the log law at
@@ -129,7 +139,8 @@ function parse_case(name)
                    isempty(t) ? nothing : parse(Float64, t[1][length(prefix)+1:end]))
     dt_cap = opt("dt"); mf = opt("mf"); cfl = opt("cfl")
     kind in ("gfb", "pcb", "flat") || error("unknown kind $(kind) in $(name)")
-    return (; kind, Δz, fixed, s,
+    limit = !("nolim" in tok)
+    return (; kind, Δz, fixed, s, limit,
               dt_cap, min_frac=something(mf, min_frac), cfl=something(cfl, 0.5))
 end
 
@@ -185,9 +196,27 @@ function run_case(name)
     @info @sprintf("%s: max Δt %.0f s, wizard CFL %.2f, minimum fractional cell height %.2f", name, max_Δt, c.cfl, c.min_frac)
     simulation = Simulation(model; Δt=min(1minute, max_Δt), stop_time=days_run * days)
     wizard = TimeStepWizard(cfl=c.cfl, max_change=1.1, min_change=0.2, max_Δt=max_Δt)
-    simulation.callbacks[:wizard] = Callback(wizard, IterationInterval(5))
 
+    # Drag limit. The bottom drag is explicit and acts on the bottom cell alone,
+    # damping at C_d |u| / h_cell; with h_cell a thin partial cell, the
+    # advective Δt the wizard picks can exceed it (pcb_0.5, pcb_0.25 blew up;
+    # _mf0.5 and _dt60 did not, 2026-12-01). So Δt <= DRAG_DT_FRAC h_min /
+    # (C_d,max u_max), with h_min the thinnest fluid cell (the minimum fraction
+    # of Δz on a PCB grid, Δz otherwise), C_d,max its C_d, u_max the domain's
+    # largest |u| or |v| (an upper bound on the bottom speed). _nolim turns it off.
     u, v, w = model.velocities
+    h_min = c.kind == "pcb" ? c.min_frac * g.Δz : g.Δz
+    Cd_max = c.fixed ? Cd_fix : cd_log(h_min, z0)
+    drag_limit(sim) = DRAG_DT_FRAC * h_min / (Cd_max * max(maximum(abs, u), maximum(abs, v), 1e-3))
+    function step_size!(sim)
+        wizard(sim)
+        c.limit && (sim.Δt = min(sim.Δt, drag_limit(sim)))
+        return nothing
+    end
+    simulation.callbacks[:wizard] = Callback(step_size!, IterationInterval(5))
+    @info @sprintf("%s: drag limit %s, h_min %.3f m, C_d,max %.2e (Δt <= %.1f s at |u| = %.3f m/s)", name,
+                   c.limit ? "on" : "off", h_min, Cd_max, DRAG_DT_FRAC * h_min / (Cd_max * V₀), V₀)
+
     b = model.tracers.b
     Vm = Field(Average(v)); Um = Field(Average(u)); KEm = Field(Average(0.5 * (u^2 + v^2)))
     ts = (t=Float64[], V=Float64[], U=Float64[], KE=Float64[])
