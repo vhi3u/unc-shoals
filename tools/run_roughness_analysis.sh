@@ -1,0 +1,32 @@
+#!/bin/bash
+# run_roughness_analysis.sh -- the whole roughness sweep (params_roughness.toml)
+#
+# Reads sweep_output/roughness/ (labels are found at any depth) and runs:
+#   1  roughness pairs   each z0's shoal run against its cape-only twin:
+#                        cape_transport (offshore transport) and
+#                        cape_dye_export (where shelf water goes)
+#   2  resolution check  the z4 and z3 shoal runs at dz = 1 and 0.5 m, as
+#                        single runs (the dz05 runs have no cape twins):
+#                        does the z4 - z3 contrast survive dz = 0.5 m?
+# Averages over the last 25 days of 50 (the north gate flushes in ~22).
+#
+# Usage (from anywhere, on Derecho or Casper):
+#   ./tools/run_roughness_analysis.sh
+# Output: the printed tables, and plots/cape_transport_roughness*.png,
+# plots/cape_dye_export_roughness*.png (_dz: the resolution check). Save the tables with
+#   ./tools/run_roughness_analysis.sh 2>&1 | tee out/roughness_analysis.log
+
+set -u
+cd "$(dirname "$0")"
+
+PAIRS="RG_free_shoal:RG_free_cape RG_z4_shoal:RG_z4_cape RG_z3_shoal:RG_z3_cape RG_z2_shoal:RG_z2_cape"
+RES="RG_z4_shoal RG_z4_shoal_dz05 RG_z3_shoal RG_z3_shoal_dz05"
+
+echo "############ 1  ROUGHNESS PAIRS: transport ############"
+OPTS="'last', 25, 'name', 'roughness'" ./run_cape_transport.sh $PAIRS
+echo "############ 1  ROUGHNESS PAIRS: dye export ############"
+OPTS="'last', 25, 'name', 'roughness'" ./run_cape_dye_export.sh $PAIRS
+echo "############ 2  RESOLUTION (dz = 1 vs 0.5 m): transport ############"
+OPTS="'last', 25, 'name', 'roughness_dz'" ./run_cape_transport.sh $RES
+echo "############ 2  RESOLUTION (dz = 1 vs 0.5 m): dye export ############"
+OPTS="'last', 25, 'name', 'roughness_dz'" ./run_cape_dye_export.sh $RES
