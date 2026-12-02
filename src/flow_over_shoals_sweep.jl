@@ -20,12 +20,8 @@ using Oceananigans.Models.BulkDragBoundaryConditions: speed²ᶠᶜᶜ, speed²�
 using Oceananigans.Operators: Δzᶠᶜᶜ, Δzᶜᶠᶜ
 using Oceananigans.ImmersedBoundaries: PartialCellBottom
 using Statistics: mean
-# Not Oceanostics: its releases for Oceananigans 0.118 need Julia 1.12, which
-# NCAR's module (1.11) lacked when these were written. The project now runs
-# 1.12 from juliaup (tools/load_julia.sh) and has Oceanostics (the LES uses
-# it, src/les_diagnostics.jl), but the sweep keeps its own three diagnostics
-# (Rossby number, kinetic energy, Ertel PV, at cell centres) and progress
-# printer so that new output stays comparable with every earlier run.
+using Oceanostics: RossbyNumber, KineticEnergy, ErtelPotentialVorticity
+using Oceanostics.ProgressMessengers: TimedMessenger
 using SeawaterPolynomials.TEOS10
 import SeawaterPolynomials
 using Printf: @sprintf
@@ -281,9 +277,6 @@ end
 # ═══════════════════════════════════════════════════════════════════════════
 include(joinpath(@__DIR__, "dshoal_vn_param.jl"))
 include(joinpath(@__DIR__, "dshoal_diamond.jl"))
-# Oceanostics' progress messengers, copied into the repo (see the file header)
-include(joinpath(@__DIR__, "ProgressMessengers.jl"))
-using .ProgressMessengers: TimedMessenger
 
 # ═══════════════════════════════════════════════════════════════════════════
 # simulation knobs
@@ -1187,7 +1180,7 @@ end
 
 # Progress line: Oceanostics' TimedMessenger (iteration, % done, model time, Δt,
 # wall time, wall time per step, max |u|,|v|,|w|, advective and diffusive CFL,
-# max viscosity), from the vendored src/ProgressMessengers.jl.
+# max viscosity).
 progress = TimedMessenger()
 simulation.callbacks[:progress] = Callback(progress, TimeInterval(callback_interval))
 
@@ -1250,17 +1243,12 @@ simulation.callbacks[:health] = Callback(report_health, IterationInterval(10))
 u, v, w = model.velocities
 T = model.tracers.T
 S = model.tracers.S
-# Same definitions as Oceanostics' RossbyNumber, KineticEnergy and
-# ErtelPotentialVorticity on an f-plane (Coriolis only in the vertical
-# component), all interpolated to cell centres:
-#   Ro = ζ / f,  ζ = ∂x v - ∂y u
-#   KE = (u² + v² + w²) / 2
-#   PV = (∂y w - ∂z v) ∂x b + (∂z u - ∂x w) ∂y b + (f + ζ) ∂z b
+# Oceanostics diagnostics, at cell centres:
+#   Ro = ζ / f,  KE = (u² + v²) / 2,  PV = (f + ∇×u) ⋅ ∇b
 b_op = Oceananigans.Models.buoyancy_operation(model)
-Ro = @at (Center, Center, Center) (∂x(v) - ∂y(u)) / f₀
-KE = @at (Center, Center, Center) (u^2 + v^2 + w^2) / 2
-PV = @at (Center, Center, Center) ((∂y(w) - ∂z(v)) * ∂x(b_op) + (∂z(u) - ∂x(w)) * ∂y(b_op) +
-                                   (f₀ + ∂x(v) - ∂y(u)) * ∂z(b_op))
+Ro = @at (Center, Center, Center) RossbyNumber(model)
+KE = KineticEnergy(model)
+PV = @at (Center, Center, Center) ErtelPotentialVorticity(model, u, v, w, b_op, model.coriolis)
 
 # Centered velocities for consistency
 u_c = @at (Center, Center, Center) u
