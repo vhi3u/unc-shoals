@@ -11,7 +11,9 @@
 # the shoal's added export should change across physically plausible z0.
 #
 # THE RUNS: the Diamond geometry without the Gulf Stream jet (as DSL_v0075,
-# but Ly = 160 km as the DSG/DSGW runs), each z0 with its cape-only twin:
+# but Ly = 160 km as the DSG/DSGW runs; 50 days, not 70: the lee flushes in
+# ~12 days and the north gate in ~22, so the last 25-30 days are settled),
+# each z0 with its cape-only twin:
 #   1-2  RG_free     no bottom drag at all (the lower limit; Chor-like floor)
 #   3-4  RG_z4       z0 = 2.5e-4 m  smooth sand (every earlier run's value)
 #   5-6  RG_z3       z0 = 2.5e-3 m  rippled sand, moderate wave enhancement
@@ -25,7 +27,7 @@
 # near-bed w; same drag and mixing as the staircase), and the log law per
 # bottom cell (effective drag constant to 1% from dz = 1 to 0.25 m). With
 # partial cells the explicit drag needs a Δt limit, which grows costly with
-# roughness: z0 = 2.5e-2 runs at ~30 s steps (12 h walltime). A dz = 0.5 m
+# roughness: z0 = 2.5e-2 runs at ~30 s steps. A dz = 0.5 m
 # storm member would need ~7 s steps, so the dz twins are z4 and z3.
 #
 # Read, as pairs:
@@ -33,7 +35,13 @@
 #       RG_z3_shoal:RG_z3_cape RG_z2_shoal:RG_z2_cape
 #   tools/run_cape_transport.sh  (the same pairs)
 #
-# Submit:  qsub src/sweep/submit_roughness_derecho.pbs.template
+# Submit on the develop queue, one pair per job (it refuses larger arrays):
+#   qsub src/sweep/submit_roughness_1_derecho.pbs.template    runs 1-2
+#   qsub src/sweep/submit_roughness_2_derecho.pbs.template    runs 3-4
+#   qsub src/sweep/submit_roughness_3_derecho.pbs.template    runs 5-6
+#   qsub src/sweep/submit_roughness_4_derecho.pbs.template    runs 7-8
+#   qsub src/sweep/submit_roughness_5_derecho.pbs.template    runs 9-10
+# or all ten on the main queue: qsub src/sweep/submit_roughness_derecho.pbs.template
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
@@ -54,7 +62,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -90,7 +98,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -126,7 +134,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -162,7 +170,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -198,7 +206,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -234,7 +242,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -270,7 +278,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -306,7 +314,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -342,7 +350,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -378,7 +386,7 @@ Ly = 160000.0
 shoal_y0 = 60000.0
 open_y = true
 outflow_sponge = true
-sim_days = 70.0
+sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.0
 strat_scale_T = 8.59
