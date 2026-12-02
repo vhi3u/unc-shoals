@@ -2,14 +2,17 @@
 #PBS -A UOSC0040
 #PBS -N bcells
 #PBS -j oe
-#PBS -o out/sweep/bottom_cells/
+#PBS -o out/sweep/
 #PBS -q develop
 #PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
 
 # Channel tests of the bottom representation and drag law
 # (src/test_bottom_cells.jl): 17 short runs in one job, one Julia session.
-# Output: sweep_output/bottom_cells/<case>/. Read with
+# Output: sweep_output/bottom_cells/<case>/. Log: out/sweep/bottom_cells/bcells.log
+# (PBS's own .o file goes to out/sweep/, which always exists: PBS cannot start
+# a job whose -o folder is missing, and this script only makes its folder once
+# it runs.) Read with
 #   ./tools/run_bottom_cells_compare.sh
 #
 # Submit: qsub src/sweep/submit_bottom_cells_derecho.pbs.template
