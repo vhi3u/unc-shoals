@@ -67,6 +67,8 @@ end
 % kept out of the staircase / drag-law / scaling comparisons
 isv = cellfun(@(r) r.variant, R);
 Rv = R(isv); R = R(~isv);
+isff = cellfun(@(r) any(strcmp(strsplit(r.tags, '_'), 'ff')), Rv);
+Rf = Rv(isff); Rv = Rv(~isff);
 key = cellfun(@(r) sprintf('%d%s%08.3f%d%06.2f', r.s ~= 1, r.kind, 10 - r.dz, r.fixed, r.s), R, 'UniformOutput', false);
 [~, ord] = sort(key); R = R(ord);
 
@@ -130,6 +132,20 @@ for k = 1:numel(sc)
     fprintf('   %-5g | %7.3f %9.2e %9.2e %9.3f\n', r.s, r.V / r.V0, r.form, r.eke, r.N2f);
 end
 fprintf('   Self-similar: the rows match.\n');
+if ~isempty(Rf)
+    fprintf(['\nVERTICAL RESOLUTION (_ff: forcing fixed; partial cells, log law per cell, as the roughness sweep)\n' ...
+             '   EKE lee - flat: the shoal''s wake above the flat twin''s inertial oscillations\n']);
+    fprintf('   %-6s | %9s %9s | %11s | %8s %8s\n', 'dz', 'form', 'C_d eff', 'EKE - flat', 'w_noise', 'N2 flk');
+    sh = Rf(cellfun(@(r) ~strcmp(r.kind, 'flat'), Rf)); fl2 = Rf(cellfun(@(r) strcmp(r.kind, 'flat'), Rf));
+    [~, o2] = sort(cellfun(@(r) r.dz, sh), 'descend'); sh = sh(o2);
+    for k = 1:numel(sh)
+        r = sh{k};
+        q = fl2(cellfun(@(x) abs(x.dz - r.dz) < 1e-9, fl2));
+        e0 = NaN; if ~isempty(q), e0 = q{1}.eke; end
+        fprintf('   %-6.3f | %9.2e %9.2e | %11.2e | %8.3f %8.3f\n', r.dz, r.form, r.ceff, r.eke - e0, r.w_noise, r.N2f);
+    end
+    fprintf('   Converged: the rows stop changing as dz halves.\n');
+end
 if ~isempty(Rv)
     fprintf('\nSTABILITY VARIANTS (same physics, different Δt control): should match their base case\n');
     fprintf('   %-18s %-6s %6s %6s | %7s %9s %9s %8s\n', 'case', 'base', 'max dt', 'min fr', 'V/V0', 'form', 'skin', 'w_noise');

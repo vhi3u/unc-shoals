@@ -44,6 +44,9 @@
 #   _mf<f> PartialCellBottom minimum fractional cell height f (else MIN_FRAC)
 #   _cfl<c> the time step wizard's CFL (else 0.5)
 #   _nolim no drag limit on Δt (else on: see run_case)
+#   _ff    forcing fixed at the Δz = 1 m C_d whatever the drag law, so runs at
+#          different Δz are pushed equally (log-law runs without it are pushed
+#          in proportion to their nominal C_d, which confounds a Δz comparison)
 # Default: the 9 staircase cases (gfb, pcb, flat at Δz = 1, 0.5, 0.25), the 6
 # drag-law cases (pcb and flat _fix at the same Δz), 2 scaling cases
 # (pcb_1.0 at s = 0.5 and 2) and 4 stability cases.
@@ -66,6 +69,12 @@
 # u_max the domain maximum the limit is conservative (pcb_1.0 ran stably at
 # 300 s, where it would allow ~90 s); since V/V0 did not change between the
 # Δt fixes above, the earlier cases need no rerun.
+#
+# VERTICAL RESOLUTION CASES (2026-12-02). With the log law per cell and
+# PartialCellBottom (minimum fraction 0.5), as the roughness sweep uses, and
+# the forcing fixed (_ff), at Δz = 1, 0.5, 0.25, 0.125 m with flat twins: does
+# the shoal's form drag and wake converge? The earlier log-law runs rose 23%
+# (form) and ~75% (lee EKE) from 1 to 0.25 m but were pushed harder at finer Δz.
 #
 # Per run, under OUT/<case>/:
 #   ts.nc       hourly domain means V, U, KE and the run's parameters
@@ -105,7 +114,9 @@ out_root = get(ENV, "OUT", joinpath(@__DIR__, "..", "sweep_output", "bottom_cell
 default_cases = "gfb_1.0,pcb_1.0,flat_1.0,gfb_0.5,pcb_0.5,flat_0.5,gfb_0.25,pcb_0.25,flat_0.25," *
                 "pcb_1.0_fix,flat_1.0_fix,pcb_0.5_fix,flat_0.5_fix,pcb_0.25_fix,flat_0.25_fix," *
                 "pcb_1.0_s0.5,pcb_1.0_s2," *
-                "pcb_0.5_dt60,pcb_0.25_dt30,pcb_0.5_mf0.5,pcb_0.5_cfl0.1"
+                "pcb_0.5_dt60,pcb_0.25_dt30,pcb_0.5_mf0.5,pcb_0.5_cfl0.1," *
+                "pcb_1.0_mf0.5_ff,pcb_0.5_mf0.5_ff,pcb_0.25_mf0.5_ff,pcb_0.125_mf0.5_ff," *
+                "flat_1.0_ff,flat_0.5_ff,flat_0.25_ff,flat_0.125_ff"
 cases = split(get(ENV, "CASES", default_cases), ",")
 
 # geometry at s = 1 (m)
@@ -140,7 +151,8 @@ function parse_case(name)
     dt_cap = opt("dt"); mf = opt("mf"); cfl = opt("cfl")
     kind in ("gfb", "pcb", "flat") || error("unknown kind $(kind) in $(name)")
     limit = !("nolim" in tok)
-    return (; kind, Δz, fixed, s, limit,
+    ff = "ff" in tok
+    return (; kind, Δz, fixed, s, limit, ff,
               dt_cap, min_frac=something(mf, min_frac), cfl=something(cfl, 0.5))
 end
 
@@ -165,7 +177,7 @@ function run_case(name)
     z0 = G.z0 * c.s
     Cd_nom = cd_log(g.Δz, z0)                   # the flat shelf's C_d with full cells
     Cd_fix = cd_log(1.0 * c.s, z0)              # the Δz = 1 m value (at this scale)
-    Cd_F = c.fixed ? Cd_fix : Cd_nom            # what the forcing assumes
+    Cd_F = (c.fixed || c.ff) ? Cd_fix : Cd_nom  # what the forcing assumes (_ff: the Δz = 1 m value at every Δz)
     p = (; fixed=c.fixed, Cd=Cd_fix, z0)
     ubc = FieldBoundaryConditions(immersed=ImmersedBoundaryCondition(bottom=FluxBoundaryCondition(drag_u; discrete_form=true, parameters=p)))
     vbc = FieldBoundaryConditions(immersed=ImmersedBoundaryCondition(bottom=FluxBoundaryCondition(drag_v; discrete_form=true, parameters=p)))
@@ -259,7 +271,7 @@ function run_case(name)
             defVar(ds, k === :t ? "time" : String(k), d, ("time",))
         end
         a = ds.attrib
-        a["case"] = name; a["kind"] = c.kind; a["fixed"] = Int(c.fixed); a["scale"] = c.s
+        a["case"] = name; a["kind"] = c.kind; a["fixed"] = Int(c.fixed); a["ff"] = Int(c.ff); a["scale"] = c.s
         a["dz"] = g.Δz; a["dx"] = g.Δh; a["Cd_nominal"] = Cd_nom; a["Cd_forcing"] = Cd_F; a["z0"] = z0
         a["V0"] = V₀; a["f0"] = f₀; a["N2"] = N²; a["Fv"] = Cd_F * V₀^2 / g.H; a["Fu"] = -f₀ * V₀
         a["Lx"] = g.Lx; a["Ly"] = g.Ly; a["Lz"] = g.Lz; a["H_shelf"] = g.H; a["crest"] = g.crest

@@ -17,6 +17,8 @@ using Oceananigans.TurbulenceClosures
 using Oceananigans.OutputWriters
 using Oceananigans.Forcings
 using Oceananigans.Models.BulkDragBoundaryConditions: speed²ᶠᶜᶜ, speed²ᶜᶠᶜ
+using Oceananigans.Operators: Δzᶠᶜᶜ, Δzᶜᶠᶜ
+using Oceananigans.ImmersedBoundaries: PartialCellBottom
 using Statistics: mean
 # Not Oceanostics: its releases for Oceananigans 0.118 need Julia 1.12, which
 # NCAR's module (1.11) lacked when these were written. The project now runs
@@ -104,6 +106,23 @@ const INFLOW_NOISE = parse(Float64, get(ENV, "SWEEP_INFLOW_NOISE", "0.0"))
 # the deep region (false = drag everywhere, every run before 2026-11-26). See
 # the drag block.
 const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "true"
+# Bottom representation and drag law, from the channel tests of
+# src/test_bottom_cells.jl (2026-12-02). Defaults reproduce every earlier run.
+#   PARTIAL_CELLS  PartialCellBottom instead of GridFittedBottom: the same drag
+#                  and mixing, but no staircase noise in the near-bed w
+#   MIN_FRAC       its minimum fractional cell height (0.5 matched 0.2 within
+#                  1% and keeps the thinnest cell's drag stable at the usual Δt)
+#   DRAG_PER_CELL  C_d from the log law at half the height of each bottom
+#                  cell (a partial cell is thinner, so its C_d is larger):
+#                  the effective drag <|τ|>/<|ū|²> then holds to 1% from
+#                  Δz = 1 to 0.25 m, where a fixed C_d drifts 20-24%
+#   Z0             roughness length (m), 2.5e-4 smooth sand (every earlier run)
+#   FREE_SLIP      no bottom drag at all (the roughness sweep's lower limit)
+const PARTIAL_CELLS = get(ENV, "SWEEP_PARTIAL_CELLS", "false") == "true"
+const MIN_FRAC = parse(Float64, get(ENV, "SWEEP_MIN_FRAC", "0.5"))
+const DRAG_PER_CELL = get(ENV, "SWEEP_DRAG_PER_CELL", "false") == "true"
+const SWEEP_Z0 = parse(Float64, get(ENV, "SWEEP_Z0", "2.5e-4"))
+const FREE_SLIP = get(ENV, "SWEEP_FREE_SLIP", "false") == "true"
 # Open y only: also relax u and v (not just T and S) in the north outflow strip,
 # across its full width (false = tracer-only strip, every run before
 # 2026-11-28). See the outflow-strip block by the sponges.
@@ -324,7 +343,8 @@ if shoal_bath && BATHY == "diamond"
         rise_width=sweep_rise_width, h_deep=sweep_h_deep,
         cape_length=DS_CAPE_LENGTH, shoal_y0=sweep_shoal_y0)
     @info "Bathymetry: diamond (cape_length $(DS_CAPE_LENGTH / 1e3) km, break at x = $(JET_XS / 1e3) km)"
-    GFB = GridFittedBottom(slope_bottom)
+    GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
+                          GridFittedBottom(slope_bottom)
     ib_grid = ImmersedBoundaryGrid(grid, GFB)
 elseif shoal_bath
     slope_bottom = dshoal_param_bottom(params.Ly;
@@ -340,7 +360,8 @@ elseif shoal_bath
         h_deep=sweep_h_deep,
         crest_length=(sweep_crest_length > 0 ? sweep_crest_length : nothing),
         shoal_y0=sweep_shoal_y0)
-    GFB = GridFittedBottom(slope_bottom)
+    GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
+                          GridFittedBottom(slope_bottom)
     ib_grid = ImmersedBoundaryGrid(grid, GFB)
 else
     ib_grid = grid
@@ -484,7 +505,7 @@ end
 params = (; params...)
 
 #+++ Drag 
-z₀ = 2.5e-4 # roughness length
+z₀ = SWEEP_Z0 # roughness length (2.5e-4 m: smooth sand, every run before 2026-12-02)
 z₁ = Oceananigans.Grids.minimum_zspacing(grid, Center(), Center(), Center()) / 2
 @info "Using z₁ =" z₁
 
@@ -528,6 +549,30 @@ if OFFSHORE_FREE_SLIP
 else
     immersed_drag_u = immersed_drag_v = immersed_drag
 end
+
+# Per-cell log law (DRAG_PER_CELL): the same quadratic law, with C_d from the
+# log law at half the height of the bottom cell this facet belongs to, so a
+# thin partial cell gets its larger C_d (tested in src/test_bottom_cells.jl).
+# Keeps the offshore taper when OFFSHORE_FREE_SLIP is on.
+@inline cd_cell(Δz, z0) = (κᵛᵏ / log(Δz / 2 / z0))^2
+@inline cell_drag_u(i, j, k, grid, clock, fields, p) =
+    @inbounds -cd_cell(Δzᶠᶜᶜ(i, j, k, grid), p.z0) * ifelse(p.taper, drag_weight(k, grid), 1.0) *
+              sqrt(speed²ᶠᶜᶜ(i, j, k, grid, fields, 0, 0, 0)) * fields.u[i, j, k]
+@inline cell_drag_v(i, j, k, grid, clock, fields, p) =
+    @inbounds -cd_cell(Δzᶜᶠᶜ(i, j, k, grid), p.z0) * ifelse(p.taper, drag_weight(k, grid), 1.0) *
+              sqrt(speed²ᶜᶠᶜ(i, j, k, grid, fields, 0, 0, 0)) * fields.v[i, j, k]
+if DRAG_PER_CELL && !FREE_SLIP
+    pcell = (; z0=z₀, taper=OFFSHORE_FREE_SLIP)
+    immersed_drag_u = ImmersedBoundaryCondition(bottom=FluxBoundaryCondition(cell_drag_u, discrete_form=true, parameters=pcell))
+    immersed_drag_v = ImmersedBoundaryCondition(bottom=FluxBoundaryCondition(cell_drag_v, discrete_form=true, parameters=pcell))
+    @info "Bottom drag: log law per bottom cell, z0 = $(z₀) m (full-cell C_d $(c_dz))"
+end
+if FREE_SLIP
+    immersed_drag_u = immersed_drag_v = ImmersedBoundaryCondition(bottom=FluxBoundaryCondition(0.0))
+    domain_bottom_drag = FluxBoundaryCondition(0.0)
+    @info "Bottom drag: none (free slip everywhere)"
+end
+@info "Bottom: $(PARTIAL_CELLS ? "PartialCellBottom, minimum fraction $(MIN_FRAC)" : "GridFittedBottom")"
 #---
 if LES
     @inline tsbc(x, z, t) = T_south_pwl(z, T_south_v1)
@@ -1116,6 +1161,29 @@ conjure_time_step_wizard!(simulation, IterationInterval(5),
     cfl=0.7, max_Δt=max_Δt, min_change=0.2)
 @info @sprintf("Time step: initial 60 s, max %.0f s  (Δh = %.0f m -> CFL = %.2f at |u| = 0.3 m/s)",
     max_Δt, Δh, 0.3 * max_Δt / Δh)
+
+# Drag limit on Δt (partial cells with drag). The bottom drag is explicit and
+# acts on the bottom cell alone, damping it at C_d |u| / h_cell; on a thin
+# partial cell that can outrun the advective Δt the wizard picks (the channel
+# tests blew up this way, src/test_bottom_cells.jl). Cap Δt at
+# 0.5 h_min / (C_d,max u_max) after each wizard step, h_min the thinnest
+# fluid cell (MIN_FRAC Δz), u_max the domain's largest |u| or |v| (an upper
+# bound on the bottom speed; AB2 is stable for damping rate x Δt < 1). The
+# channel tests used 0.3; 0.5 keeps the rough members affordable (z0 = 2.5e-2
+# at Δz = 1 m: ~28 s at |u| = 0.3 m/s).
+if PARTIAL_CELLS && !FREE_SLIP
+    h_min_cell = MIN_FRAC * Oceananigans.Grids.minimum_zspacing(grid, Center(), Center(), Center())
+    Cd_max_cell = DRAG_PER_CELL ? (κᵛᵏ / log(h_min_cell / 2 / z₀))^2 : c_dz
+    function drag_dt_limit!(sim)
+        u, v = sim.model.velocities.u, sim.model.velocities.v
+        umax = max(maximum(abs, u), maximum(abs, v), 1e-3)
+        sim.Δt = min(sim.Δt, 0.5 * h_min_cell / (Cd_max_cell * umax))
+        return nothing
+    end
+    simulation.callbacks[:drag_dt_limit] = Callback(drag_dt_limit!, IterationInterval(5))
+    @info @sprintf("Drag limit on Δt: h_min %.3f m, C_d,max %.2e (Δt <= %.0f s at |u| = 0.3 m/s)",
+                   h_min_cell, Cd_max_cell, 0.5 * h_min_cell / (Cd_max_cell * 0.3))
+end
 
 # Progress line: Oceanostics' TimedMessenger (iteration, % done, model time, Δt,
 # wall time, wall time per step, max |u|,|v|,|w|, advective and diffusive CFL,
