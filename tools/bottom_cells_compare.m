@@ -74,10 +74,10 @@ key = cellfun(@(r) sprintf('%d%s%08.3f%d%06.2f', r.s ~= 1, r.kind, 10 - r.dz, r.
 col = @(f) cellfun(f, R);
 T = table(col(@(r) r.dz), col(@(r) r.fixed), col(@(r) r.s), col(@(r) r.V / r.V0), col(@(r) r.dV), ...
           col(@(r) r.R), col(@(r) r.skin), col(@(r) r.form), col(@(r) r.w_rms), col(@(r) r.w_noise), ...
-          col(@(r) r.N2f), col(@(r) r.eke), col(@(r) r.drift), ...
+          col(@(r) r.N2f), col(@(r) r.eke), col(@(r) r.drift), col(@(r) r.ceff), ...
           'RowNames', cellfun(@(r) r.name, R, 'UniformOutput', false), ...
           'VariableNames', {'dz', 'fixed', 'scale', 'V_V0', 'dV_V0', 'R', 'skin', 'form', 'w_rms', 'w_noise', ...
-                            'N2_flank', 'EKE_lee', 'drift'});
+                            'N2_flank', 'EKE_lee', 'drift', 'Cd_eff'});
 fprintf('\nChannel tests (src/test_bottom_cells.jl), last 3 days. R, skin, form per unit area over V0^2.\n\n');
 fprintf('%-14s %6s %4s %4s | %6s %7s | %8s %8s %8s | %6s %7s | %7s %8s | %7s\n', 'case', 'dz', 'drag', 's', ...
         'V/V0', 'dV/V0', 'R', 'skin', 'form', 'w_rms', 'w_noise', 'N2 flk', 'EKE lee', 'drift');
@@ -96,7 +96,7 @@ pick = @(kind, fx, s) R(cellfun(@(r) strcmp(r.kind, kind) && r.fixed == fx && r.
 fprintf('\n1  STAIRCASE (log-law drag): the shoal''s form drag and flank w against dz\n');
 fprintf('   %-6s | %9s %9s | %8s %8s | %8s %8s\n', 'dz', 'form gfb', 'form pcb', 'noise gf', 'noise pc', 'N2 gfb', 'N2 pcb');
 gf = pick('gfb', false, 1); pc = pick('pcb', false, 1);
-dzs = unique([cellfun(@(r) r.dz, gf); cellfun(@(r) r.dz, pc)], 'stable'); dzs = sort(dzs, 'descend');
+dzs = sort(unique(cellfun(@(r) r.dz, R(cellfun(@(r) r.s == 1, R)))), 'descend');
 for q = dzs'
     a = gf(cellfun(@(r) abs(r.dz - q) < 1e-9, gf)); b = pc(cellfun(@(r) abs(r.dz - q) < 1e-9, pc));
     fprintf('   %-6.3f | %9.2e %9.2e | %8.3f %8.3f | %8.3f %8.3f\n', q, val_(a, 'form'), val_(b, 'form'), ...
@@ -111,7 +111,16 @@ for q = dzs'
     fprintf('   %-6.3f | %9.2e %9.2e | %9.2e %9.2e\n', q, val_(m(fl), 'skin'), val_(m(ff), 'skin'), ...
             val_(m(pc), 'skin'), val_(m(pf), 'skin'));
 end
-fprintf('   Log law right: "flat log" stays put while its C_d rises with 1/dz (the near-bed u falls to match).\n');
+fprintf(['   Caution: log-law runs are forced in proportion to their nominal C_d, so stresses across dz are\n' ...
+         '   not like for like; compare the effective drag coefficient below instead.\n']);
+fprintf('   Effective C_d = <|tau_b|> / <|depth-mean u|^2> (independent of the forcing): constant across dz = converged\n');
+fprintf('   %-6s | %9s %9s | %9s %9s | %9s\n', 'dz', 'flat log', 'flat fix', 'pcb log', 'pcb fix', 'gfb log');
+gl = pick('gfb', false, 1);
+for q = dzs'
+    m = @(c) c(cellfun(@(r) abs(r.dz - q) < 1e-9, c));
+    fprintf('   %-6.3f | %9.2e %9.2e | %9.2e %9.2e | %9.2e\n', q, val_(m(fl), 'ceff'), val_(m(ff), 'ceff'), ...
+            val_(m(pc), 'ceff'), val_(m(pf), 'ceff'), val_(m(gl), 'ceff'));
+end
 fprintf('\n3  SCALING (pcb, dz = 1 at s = 1; lengths and V0 times s, same cells)\n');
 fprintf('   %-5s | %7s %9s %9s %9s\n', 's', 'V/V0', 'form', 'EKE lee', 'N2 flank');
 sc = R(cellfun(@(r) strcmp(r.kind, 'pcb') && ~r.fixed && abs(r.dz - 1) < 1e-9, R));
@@ -166,13 +175,13 @@ xlabel(ax, '\Deltaz (m)'); ylabel(ax, 'form drag / V_0^2');
 title(ax, '(b) the shoal''s form drag (should converge)'); legend(ax, 'Location', 'best');
 
 ax = nexttile(tl); prep_(ax);
-series_(ax, pick('flat', false, 1), 'skin', pal.flat, 'o-', 'flat, log law');
-series_(ax, pick('flat', true, 1), 'skin', pal.flat, 's--', 'flat, fixed C_d');
-series_(ax, pick('pcb', false, 1), 'skin', pal.pcb, 'o-', 'pcb, log law');
-series_(ax, pick('pcb', true, 1), 'skin', pal.pcb, 's--', 'pcb, fixed C_d');
-series_(ax, pick('gfb', false, 1), 'skin', pal.gfb, 'o-', 'gfb, log law');
-xlabel(ax, '\Deltaz (m)'); ylabel(ax, 'skin stress / V_0^2');
-title(ax, '(c) bottom (skin) stress: does the drag law converge?'); legend(ax, 'Location', 'best');
+series_(ax, pick('flat', false, 1), 'ceff', pal.flat, 'o-', 'flat, log law');
+series_(ax, pick('flat', true, 1), 'ceff', pal.flat, 's--', 'flat, fixed C_d');
+series_(ax, pick('pcb', false, 1), 'ceff', pal.pcb, 'o-', 'pcb, log law');
+series_(ax, pick('pcb', true, 1), 'ceff', pal.pcb, 's--', 'pcb, fixed C_d');
+series_(ax, pick('gfb', false, 1), 'ceff', pal.gfb, 'o-', 'gfb, log law');
+xlabel(ax, '\Deltaz (m)'); ylabel(ax, '<|\tau_b|> / <|depth-mean u|^2>');
+title(ax, '(c) effective drag coefficient: does the drag law converge?'); legend(ax, 'Location', 'best');
 
 ax = nexttile(tl); prep_(ax);
 series_(ax, pick('gfb', false, 1), 'w_noise', pal.gfb, 'o-', 'gfb');
@@ -193,7 +202,7 @@ if ~isempty(sc)
     M = [cellfun(@(r) r.V / r.V0, sc), cellfun(@(r) r.form, sc) / max(eps, sc{1}.form), ...
          cellfun(@(r) r.eke, sc) / max(eps, sc{1}.eke), cellfun(@(r) r.N2f, sc)];
     bar(ax, M');                                          % groups: the metrics; bars: s
-    set(ax, 'XTickLabel', {'V/V_0', 'form (rel.)', 'EKE lee (rel.)', 'N^2 flank'});
+    set(ax, 'XTick', 1:4, 'XTickLabel', {'V/V_0', 'form (rel.)', 'EKE lee (rel.)', 'N^2 flank'});
     legend(ax, compose('s = %g', s), 'Location', 'best');
     ylabel(ax, 'value (rel.: over the smallest s)');
 end
@@ -271,7 +280,10 @@ if ~any(flank(:)), slope = NaN; end
 nt = numel(ncread(ff, 'time'));
 [I, J] = ndgrid(1:nx, 1:ny);
 iw = find(wet);
-skin = zeros(nt, 1); wr = []; wn = []; n2 = [];
+skin = zeros(nt, 1); ceff = zeros(nt, 1); wr = []; wn = []; n2 = [];
+% thickness of each wet cell (the bottom cell's own height hb), for depth means
+dzc = diff(zf(:)); K = reshape(1:nz, 1, 1, []);
+Wt = (K > kb) .* reshape(dzc, 1, 1, []) + (K == kb) .* hb; Wt(~repmat(wet, 1, 1, nz)) = 0;
 for q = 1:nt
     u = double(ncread(ff, 'u', [1 1 1 q], [Inf Inf Inf 1]));
     v = double(ncread(ff, 'v', [1 1 1 q], [Inf Inf Inf 1]));
@@ -281,6 +293,9 @@ for q = 1:nt
     ib = sub2ind([nx ny nz], I(iw), J(iw), kb(iw));
     ub = uc(ib); vb = vc(ib);
     skin(q) = mean(Cd(iw) .* hypot(ub, vb) .* vb);
+    % effective drag coefficient: bottom-stress magnitude over the depth-mean speed squared
+    ubar = sum(Wt .* uc, 3) ./ sum(Wt, 3); vbar = sum(Wt .* vc, 3) ./ sum(Wt, 3);
+    ceff(q) = mean(Cd(iw) .* (ub .^ 2 + vb .^ 2)) / mean(ubar(iw) .^ 2 + vbar(iw) .^ 2);
     wb = nan(nx, ny); wb(iw) = w(sub2ind([nx ny nz + 1], I(iw), J(iw), kb(iw) + 1));
     if any(flank(:))
         wsm = conv2(padarray_(wb), ones(3) / 9, 'valid');
@@ -294,6 +309,7 @@ for q = 1:nt
     if q == nt, r.wmap = wb; end
 end
 r.skin = mean(skin) / r.V0^2;
+r.ceff = mean(ceff);
 r.R = Hbar * (Fv - f0 * U - dVdt) / r.V0^2;
 r.form = r.R - r.skin;
 r.w_rms = mean(wr) / (r.V0 * slope); r.w_noise = mean(wn); r.N2f = mean(n2);
