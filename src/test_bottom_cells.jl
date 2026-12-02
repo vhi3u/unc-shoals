@@ -40,9 +40,24 @@
 #   dz     vertical spacing (m) at s = 1
 #   _fix   C_d fixed at the log law's Δz = 1 m value (else log law per column)
 #   _s<s>  scale every length and the current by s (same cell counts)
+#   _dt<t> cap the time step at t seconds (else 10 min x Δx / 500 m)
+#   _mf<f> PartialCellBottom minimum fractional cell height f (else MIN_FRAC)
+#   _cfl<c> the time step wizard's CFL (else 0.5)
 # Default: the 9 staircase cases (gfb, pcb, flat at Δz = 1, 0.5, 0.25), the 6
-# drag-law cases (pcb and flat _fix at the same Δz) and 2 scaling cases
-# (pcb_1.0 at s = 0.5 and 2).
+# drag-law cases (pcb and flat _fix at the same Δz), 2 scaling cases
+# (pcb_1.0 at s = 0.5 and 2) and 4 stability cases.
+#
+# STABILITY CASES (2026-12-01). pcb_0.5, pcb_0.25 and pcb_0.5_fix blew up;
+# every flat and Δx/Δz = 250 case ran. Suspect: the bottom drag is explicit
+# and divides by the bottom cell's own height, so its damping rate is
+# C_d |u| / h_cell, largest on the thinnest partial cells (MIN_FRAC x Δz:
+# 0.1 m at Δz = 0.5, 0.05 m at 0.25, where the per-cell log law also gives
+# the largest C_d, 5.7e-3 and 7.5e-3). The wizard limits only advection, so
+# Δt grows until rate x Δt nears 1. Tests:
+#   pcb_0.5_dt60, pcb_0.25_dt30  Δt capped below h_cell / (C_d |u|): run if drag
+#   pcb_0.5_mf0.5                thinnest cell 0.25 m instead of 0.1 m: runs if drag
+#   pcb_0.5_cfl0.1               the AB2 + wizard advice (Oceananigans discussion
+#                                #4162); also shrinks Δt, so not decisive alone
 #
 # Per run, under OUT/<case>/:
 #   ts.nc       hourly domain means V, U, KE and the run's parameters
@@ -81,7 +96,8 @@ min_frac = parse(Float64, get(ENV, "MIN_FRAC", "0.2"))
 out_root = get(ENV, "OUT", joinpath(@__DIR__, "..", "sweep_output", "bottom_cells"))
 default_cases = "gfb_1.0,pcb_1.0,flat_1.0,gfb_0.5,pcb_0.5,flat_0.5,gfb_0.25,pcb_0.25,flat_0.25," *
                 "pcb_1.0_fix,flat_1.0_fix,pcb_0.5_fix,flat_0.5_fix,pcb_0.25_fix,flat_0.25_fix," *
-                "pcb_1.0_s0.5,pcb_1.0_s2"
+                "pcb_1.0_s0.5,pcb_1.0_s2," *
+                "pcb_0.5_dt60,pcb_0.25_dt30,pcb_0.5_mf0.5,pcb_0.5_cfl0.1"
 cases = split(get(ENV, "CASES", default_cases), ",")
 
 # geometry at s = 1 (m)
@@ -109,8 +125,12 @@ function parse_case(name)
     fixed = "fix" in tok
     st = filter(t -> startswith(t, "s") && length(t) > 1, tok[3:end])
     s = isempty(st) ? 1.0 : parse(Float64, st[1][2:end])
+    opt(prefix) = (t = filter(t -> startswith(t, prefix) && length(t) > length(prefix), tok[3:end]);
+                   isempty(t) ? nothing : parse(Float64, t[1][length(prefix)+1:end]))
+    dt_cap = opt("dt"); mf = opt("mf"); cfl = opt("cfl")
     kind in ("gfb", "pcb", "flat") || error("unknown kind $(kind) in $(name)")
-    return (; kind, Δz, fixed, s)
+    return (; kind, Δz, fixed, s,
+              dt_cap, min_frac=something(mf, min_frac), cfl=something(cfl, 0.5))
 end
 
 function build_grid(arch, c)
@@ -123,7 +143,7 @@ function build_grid(arch, c)
     H, crest, σ, x_s, L_s, y_s = G.H * s, G.crest * s, G.σ * s, G.x_s * s, G.L_s * s, G.y_s * s
     zb = c.kind == "flat" ? ((x, y) -> -H) :
          ((x, y) -> -H + (H - crest) * exp(-((y - y_s) / σ)^2) * exp(-((x - x_s) / L_s)^4))
-    ib = c.kind == "pcb" ? PartialCellBottom(zb; minimum_fractional_cell_height=min_frac) : GridFittedBottom(zb)
+    ib = c.kind == "pcb" ? PartialCellBottom(zb; minimum_fractional_cell_height=c.min_frac) : GridFittedBottom(zb)
     return ImmersedBoundaryGrid(grid, ib), zb, (; Lx, Ly, Lz, Δh, Δz, Nx, Ny, Nz, H, crest, σ, x_s, L_s, y_s)
 end
 
@@ -161,9 +181,10 @@ function run_case(name)
     @info @sprintf("%s: %d x %d x %d, Δx = %.0f m, Δz = %.3f m, s = %g, drag %s, C_d nominal %.2e, forcing C_d %.2e",
                    name, g.Nx, g.Ny, g.Nz, g.Δh, g.Δz, c.s, c.fixed ? "fixed" : "log law per cell", Cd_nom, Cd_F)
 
-    max_Δt = 10minutes * (g.Δh / 500)
-    simulation = Simulation(model; Δt=1minute, stop_time=days_run * days)
-    wizard = TimeStepWizard(cfl=0.5, max_change=1.1, min_change=0.2, max_Δt=max_Δt)
+    max_Δt = something(c.dt_cap, 10minutes * (g.Δh / 500))
+    @info @sprintf("%s: max Δt %.0f s, wizard CFL %.2f, minimum fractional cell height %.2f", name, max_Δt, c.cfl, c.min_frac)
+    simulation = Simulation(model; Δt=min(1minute, max_Δt), stop_time=days_run * days)
+    wizard = TimeStepWizard(cfl=c.cfl, max_change=1.1, min_change=0.2, max_Δt=max_Δt)
     simulation.callbacks[:wizard] = Callback(wizard, IterationInterval(5))
 
     u, v, w = model.velocities
@@ -196,6 +217,11 @@ function run_case(name)
         nan_report(model, name)
         rethrow(err)
     end
+    # Oceananigans' NaN checker stops the run without throwing: that is a failure too
+    if time(simulation) < simulation.stop_time - 1 || any(isnan, Array(interior(u)))
+        nan_report(model, name)
+        error(@sprintf("%s stopped at t = %.2f d of %.0f (NaN checker)", name, time(simulation) / day, days_run))
+    end
 
     isfile(joinpath(outdir, "ts.nc")) && rm(joinpath(outdir, "ts.nc"))
     NCDataset(joinpath(outdir, "ts.nc"), "c") do ds
@@ -208,7 +234,7 @@ function run_case(name)
         a["dz"] = g.Δz; a["dx"] = g.Δh; a["Cd_nominal"] = Cd_nom; a["Cd_forcing"] = Cd_F; a["z0"] = z0
         a["V0"] = V₀; a["f0"] = f₀; a["N2"] = N²; a["Fv"] = Cd_F * V₀^2 / g.H; a["Fu"] = -f₀ * V₀
         a["Lx"] = g.Lx; a["Ly"] = g.Ly; a["Lz"] = g.Lz; a["H_shelf"] = g.H; a["crest"] = g.crest
-        a["sigma"] = g.σ; a["x_s"] = g.x_s; a["L_s"] = g.L_s; a["y_s"] = g.y_s; a["min_frac"] = min_frac
+        a["sigma"] = g.σ; a["x_s"] = g.x_s; a["L_s"] = g.L_s; a["y_s"] = g.y_s; a["min_frac"] = c.min_frac; a["max_dt"] = max_Δt; a["wizard_cfl"] = c.cfl
         a["wall_seconds"] = simulation.run_wall_time
     end
     write_bottom(joinpath(outdir, "bottom.nc"), c, zb, p)
@@ -278,7 +304,8 @@ for c in cases
     try
         run_case(name)
     catch err
-        @error "$(name) FAILED: $(sprint(showerror, err))"[1:min(end, 600)]
+        msg = sprint(showerror, err, catch_backtrace())
+        @error "$(name) FAILED: " * first(msg, 4000)
         push!(failed, name)
     end
 end
