@@ -190,7 +190,12 @@ function run_case(name)
         filename=joinpath(outdir, "top.nc"), indices=(:, :, g.Nz),
         schedule=TimeInterval(3hours), overwrite_files=true)
 
-    run!(simulation)
+    try
+        run!(simulation)
+    catch err
+        nan_report(model, name)
+        rethrow(err)
+    end
 
     isfile(joinpath(outdir, "ts.nc")) && rm(joinpath(outdir, "ts.nc"))
     NCDataset(joinpath(outdir, "ts.nc"), "c") do ds
@@ -233,6 +238,48 @@ function write_bottom(file, c, zb, p)
     end
 end
 
-for c in cases
-    run_case(strip(c))
+# where the first NaNs are, to tell a bottom-cell problem from a general one
+function nan_report(model, name)
+    ibg = model.grid
+    for (nm, f) in pairs((; u=model.velocities.u, v=model.velocities.v, w=model.velocities.w, b=model.tracers.b))
+        a = Array(interior(f))
+        bad = findall(isnan, a)
+        isempty(bad) && (@info "$(name): $(nm) has no NaN"; continue)
+        I = bad[1]
+        @error @sprintf("%s: %s has %d NaN of %d; first at (i, j, k) = %s, iteration %d, t = %.1f s",
+                        name, nm, length(bad), length(a), string(Tuple(I)), iteration(model), time(model))
+        ks = sort(unique(getindex.(bad, 3)))
+        @error "$(name): $(nm) NaN levels k = $(ks[1:min(end, 12)])$(length(ks) > 12 ? " ..." : "")"
+    end
+    ib = ibg.immersed_boundary
+    if hasproperty(ib, :fractional_bottom_index) && !isnothing(ib.fractional_bottom_index)
+        try
+            s = Array(parent(ib.fractional_bottom_index))     # halo 4 on each side
+            @info @sprintf("%s: fractional bottom index, interior min %.3f max %.3f; with halos min %.3f max %.3f, %d non-finite",
+                           name, minimum(s[5:end-4, 5:end-4, 1]), maximum(s[5:end-4, 5:end-4, 1]),
+                           minimum(s), maximum(s), count(!isfinite, s))
+        catch e
+            @info "$(name): could not read the fractional bottom index: $(e)"
+        end
+    end
+    return nothing
 end
+
+# Runs that finished (ts.nc written) are skipped, so resubmitting the job
+# continues where a failure stopped it; a failed case is logged and the rest
+# still run. Delete a case's folder to rerun it.
+failed = String[]
+for c in cases
+    name = String(strip(c))
+    if isfile(joinpath(out_root, name, "ts.nc"))
+        @info "$(name): already done, skipped"
+        continue
+    end
+    try
+        run_case(name)
+    catch err
+        @error "$(name) FAILED: $(sprint(showerror, err))"[1:min(end, 600)]
+        push!(failed, name)
+    end
+end
+isempty(failed) ? (@info "All cases done.") : (@error "Failed: $(join(failed, ", "))")
