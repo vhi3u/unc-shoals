@@ -299,6 +299,7 @@ r.stall = abs(r.V) < o.v_stall;
 r.Ro = abs(r.V) / (r.f * r.L);
 r.Fr = abs(r.V) / (sqrt(max(r.N2(1), eps)) * r.H);
 r.wake = (r.eke(3) - r.eke(1)) / r.V^2;
+if r.stall, r.wake = NaN; end                              % no inflow: no lee to speak of
 end
 
 function [xt, xb, Hc] = topbot_(X, wet, z)
