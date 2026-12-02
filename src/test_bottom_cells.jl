@@ -34,7 +34,7 @@
 # Model as in the sweep: hydrostatic, CATKE, WENO(5), split-explicit free
 # surface, quadratic drag on bottom facets only.
 #
-# CASES (CASES env var, separated by , or +), named <kind>_<dz>[_fix][_s<scale>]:
+# CASES (CASES env var, comma separated; local runs only), named <kind>_<dz>[_fix][_s<scale>]:
 #   kind   gfb (shoal, GridFittedBottom), pcb (shoal, PartialCellBottom),
 #          flat (no shoal: the skin drag alone, at that Δz and drag law)
 #   dz     vertical spacing (m) at s = 1
@@ -82,7 +82,7 @@ out_root = get(ENV, "OUT", joinpath(@__DIR__, "..", "sweep_output", "bottom_cell
 default_cases = "gfb_1.0,pcb_1.0,flat_1.0,gfb_0.5,pcb_0.5,flat_0.5,gfb_0.25,pcb_0.25,flat_0.25," *
                 "pcb_1.0_fix,flat_1.0_fix,pcb_0.5_fix,flat_0.5_fix,pcb_0.25_fix,flat_0.25_fix," *
                 "pcb_1.0_s0.5,pcb_1.0_s2"
-cases = split(get(ENV, "CASES", default_cases), r"[,+]")   # + for qsub -v, which splits on commas
+cases = split(get(ENV, "CASES", default_cases), ",")
 
 # geometry at s = 1 (m)
 const G = (Lx=20e3, Ly=40e3, Lz=25.0, H=24.0, crest=5.0, σ=4.6e3, x_s=10e3, L_s=6e3, y_s=12e3, z0=2.5e-4)

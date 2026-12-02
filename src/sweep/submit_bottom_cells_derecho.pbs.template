@@ -11,7 +11,8 @@
 # (src/test_bottom_cells.jl): 17 short runs in one job, one Julia session.
 # Output: sweep_output/bottom_cells/<case>/. Read with
 #   ./tools/run_bottom_cells_compare.sh
-# A subset (+ between cases: qsub -v splits on commas): qsub -v CASES=gfb_1.0+pcb_1.0+flat_1.0 src/sweep/submit_bottom_cells_derecho.pbs.template
+#
+# Submit: qsub src/sweep/submit_bottom_cells_derecho.pbs.template
 
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
@@ -27,5 +28,4 @@ log="out/sweep/bottom_cells/bcells.log"
 } >> "$log" 2>&1
 
 export OUT=/glade/derecho/scratch/nguyen/unc-shoals/sweep_output/bottom_cells
-[ -n "${CASES:-}" ] && export CASES
 peak_memusage julia --project=. src/test_bottom_cells.jl 2>&1 | tee -a "$log"
