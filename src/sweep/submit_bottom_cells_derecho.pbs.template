@@ -6,6 +6,8 @@
 #PBS -q develop
 #PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
 
 # Channel tests of the bottom representation and drag law
 # (src/test_bottom_cells.jl): 17 short runs in one job, one Julia session.

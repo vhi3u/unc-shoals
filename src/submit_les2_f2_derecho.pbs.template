@@ -39,6 +39,7 @@
 #PBS -l walltime=04:00:00
 #PBS -q main
 #PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 #PBS -J 2-3
 

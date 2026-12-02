@@ -62,7 +62,7 @@ cat <<EOF > "$OUTPUT_FILE"
 #PBS -l walltime=${WALLTIME}
 #PBS -q casper
 #PBS -l select=1:ncpus=4:ngpus=1:gpu_type=${GPU_TYPE}:mem=${MEM}
-#PBS -M vhieu@unc.edu
+#PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
 # Clear the environment from any previously loaded modules

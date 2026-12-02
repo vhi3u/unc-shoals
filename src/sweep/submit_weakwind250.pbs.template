@@ -34,6 +34,7 @@
 #PBS -l walltime=06:00:00
 #PBS -q casper
 #PBS -l select=1:ncpus=4:ngpus=1:gpu_type=v100:mem=64gb
+#PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 #PBS -J 1-6
 
