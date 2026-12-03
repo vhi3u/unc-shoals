@@ -5,17 +5,20 @@
 #   1  roughness pairs   each z0's shoal run against its cape-only twin:
 #                        cape_transport (offshore transport) and
 #                        cape_dye_export (where shelf water goes)
-#   3  offshore drag     RG_z2 against RG_z2_ofs (drag on the shelf only):
-#                        how much of z2's response is drag on the 50 m floor
 #   2  resolution check  the z4 and z3 shoal runs at dz = 1 and 0.5 m, as
 #                        single runs (the dz05 runs have no cape twins):
 #                        does the z4 - z3 contrast survive dz = 0.5 m?
+#   3  offshore drag     RG_z2 against RG_z2_ofs (drag on the shelf only):
+#                        how much of z2's response is drag on the 50 m floor
+#   4  offshore waves    the isotherm wiggles offshore (midy section): resolved
+#                        internal waves or 2 dx noise? tools/offshore_waves.m
 # Averages over the last 25 days of 50 (the north gate flushes in ~22).
 #
 # Usage (from anywhere, on Derecho or Casper):
 #   ./tools/run_roughness_analysis.sh
 # Output: the printed tables, and plots/cape_transport_roughness*.png,
-# plots/cape_dye_export_roughness*.png (_dz: the resolution check). Save the tables with
+# plots/cape_dye_export_roughness*.png (_dz: the resolution check; _ofs: offshore drag),
+# plots/offshore_waves_roughness.png. Save the tables with
 #   ./tools/run_roughness_analysis.sh 2>&1 | tee out/roughness_analysis.log
 
 set -u
@@ -37,3 +40,5 @@ echo "############ 3  OFFSHORE DRAG (z2 vs z2, shelf-only drag): transport #####
 OPTS="'last', 25, 'name', 'roughness_ofs'" ./run_cape_transport.sh $OFS
 echo "############ 3  OFFSHORE DRAG (z2 vs z2, shelf-only drag): dye export ############"
 OPTS="'last', 25, 'name', 'roughness_ofs'" ./run_cape_dye_export.sh $OFS
+echo "############ 4  OFFSHORE WAVES: waves or grid noise? ############"
+OPTS="'last', 25, 'name', 'roughness'" ./run_offshore_waves.sh RG_free_shoal RG_z4_shoal RG_z3_shoal RG_z2_shoal RG_z2_ofs_shoal RG_z4_shoal_dz05
