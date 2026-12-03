@@ -22,7 +22,8 @@ function T = offshore_waves(runs, varargin)
 %   eta_rms  rms displacement (m)
 %   grid     share of the variance at wavelengths below 4 dx: grid scale
 %            (white noise gives 50%: half the resolved wavenumbers)
-%   lam_pk   wavelength of the spectral peak (km), longer than 4 dx only
+%   lam_pk   wavelength of the spectral peak (km) between 4 dx and a third of
+%            the window (the longest bins hold the thermocline's large-scale tilt)
 % The same for w (w_rms, grid_w): grid-scale noise shows in w first.
 % A spectrum that rises toward 2 dx is noise; one that peaks at a few km and
 % falls off before 4 dx is resolved waves.
@@ -85,7 +86,7 @@ for k = 1:numel(R)
             100 * r.grid, r.lam_pk, r.w_rms, 100 * r.grid_w, r.nlev, r.nt);
 end
 fprintf(['\neta: isotherm displacement (m), -T''/(dT/dz), T'' the anomaly from a straight-line fit along x.\n' ...
-         'grid: share of the variance at wavelengths below 4 dx (white noise: 50%%). lam_pk: spectral peak (km) above 4 dx.\n' ...
+         'grid: share of the variance at wavelengths below 4 dx (white noise: 50%%). lam_pk: spectral peak (km) between 4 dx and a third of the window.\n' ...
          'A spectrum rising toward 2 dx is grid noise; a peak at a few km falling off before 4 dx is resolved waves.\n\n']);
 
 % ── figure ───────────────────────────────────────────────────────────────
@@ -221,7 +222,8 @@ r.w_rms = sqrt(mean(ws .^ 2));
 g = r.lam < 4 * r.dx;
 r.grid = sum(r.S_eta(g)) / sum(r.S_eta);
 r.grid_w = sum(r.S_w(g)) / sum(r.S_w);
-[~, p] = max(r.S_eta .* ~g); r.lam_pk = r.lam(p) / 1e3;
+band = ~g & r.lam <= r.lam(1) / 3;           % 4 dx .. a third of the window:
+[~, p] = max(r.S_eta .* band); r.lam_pk = r.lam(p) / 1e3;   % the longest bins are the window-scale tilt
 if r.grid > 0.95, r.lam_pk = NaN; end      % nothing resolved to peak
 
 % the last snapshot at the level nearest mid-thermocline, for (c) and (d)
