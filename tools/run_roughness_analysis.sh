@@ -12,13 +12,15 @@
 #                        how much of z2's response is drag on the 50 m floor
 #   4  offshore waves    the isotherm wiggles offshore (midy section): resolved
 #                        internal waves or 2 dx noise? tools/offshore_waves.m
+#   5  biharmonic test   RG_z4 against RG_z4_nu4 (horizontal nu4 = 4.5e4 m^4/s):
+#                        is the offshore noise gone, and is the transport unchanged?
 # Averages over the last 25 days of 50 (the north gate flushes in ~22).
 #
 # Usage (from anywhere, on Derecho or Casper):
 #   ./tools/run_roughness_analysis.sh
 # Output: the printed tables, and plots/cape_transport_roughness*.png,
 # plots/cape_dye_export_roughness*.png (_dz: the resolution check; _ofs: offshore drag),
-# plots/offshore_waves_roughness.png. Save the tables with
+# plots/offshore_waves_roughness.png (_nu4: the biharmonic test). Save the tables with
 #   ./tools/run_roughness_analysis.sh 2>&1 | tee out/roughness_analysis.log
 
 set -u
@@ -42,3 +44,10 @@ echo "############ 3  OFFSHORE DRAG (z2 vs z2, shelf-only drag): dye export ####
 OPTS="'last', 25, 'name', 'roughness_ofs'" ./run_cape_dye_export.sh $OFS
 echo "############ 4  OFFSHORE WAVES: waves or grid noise? ############"
 OPTS="'last', 25, 'name', 'roughness'" ./run_offshore_waves.sh RG_free_shoal RG_z4_shoal RG_z3_shoal RG_z2_shoal RG_z2_ofs_shoal RG_z4_shoal_dz05
+NU4="RG_z4_shoal:RG_z4_cape RG_z4_nu4_shoal:RG_z4_nu4_cape"
+echo "############ 5  BIHARMONIC TEST (z4 vs z4 + nu4): transport ############"
+OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_cape_transport.sh $NU4
+echo "############ 5  BIHARMONIC TEST (z4 vs z4 + nu4): dye export ############"
+OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_cape_dye_export.sh $NU4
+echo "############ 5  BIHARMONIC TEST: offshore noise ############"
+OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_offshore_waves.sh RG_z4_shoal RG_z4_nu4_shoal

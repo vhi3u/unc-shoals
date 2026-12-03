@@ -102,6 +102,9 @@ const INFLOW_NOISE = parse(Float64, get(ENV, "SWEEP_INFLOW_NOISE", "0.0"))
 # the deep region (false = drag everywhere, every run before 2026-11-26). See
 # the drag block.
 const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "true"
+# Horizontal biharmonic viscosity = diffusivity, m^4/s (0 = none, every run
+# before 2026-12-03). See the closure block.
+const NU4 = parse(Float64, get(ENV, "SWEEP_NU4", "0.0"))
 # Bottom representation and drag law, from the channel tests of
 # src/test_bottom_cells.jl (2026-12-02). Defaults reproduce every earlier run.
 #   PARTIAL_CELLS  PartialCellBottom instead of GridFittedBottom: the same drag
@@ -1015,11 +1018,12 @@ else
     error("closure_choice must be :catke, :ribased or :constant; got $(closure_choice)")
 end
 
-# Vertical only, matching flow_over_shoals_hydrostatic.jl. At dx = 500 m with
-# Rd ~ 1.4 km the scale separation is 2.7x, so no biharmonic nu4 damps 2dx
-# without also damping the eddies; the harmonic nu = 1e-3 that used to be here
-# was negligible in any case (e-folding at 2dx of ~30 years).
-closure = vertical_closure
+# Vertical only unless NU4 > 0. Without it nothing but WENO damps the 2dx
+# offshore noise in w (tools/offshore_waves.m: internal, peaked in the
+# thermocline). Biharmonic damping rate nu4 k^4: nu4 = dx^4 / (1 day) e-folds
+# 2dx in ~15 min and a 9 km eddy (2 pi Rd) in ~3 years at dx = 250 m.
+closure = NU4 > 0 ? (vertical_closure, HorizontalScalarBiharmonicDiffusivity(ν=NU4, κ=NU4)) :
+                    vertical_closure
 @info "Closure ($(closure_choice)):" closure
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1368,6 +1372,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["open_y"] = Int(open_y)
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
+    ds.attrib["nu4"] = NU4
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
     ds.attrib["gs_v"] = GS_V
