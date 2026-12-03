@@ -28,6 +28,18 @@ function T = offshore_waves(runs, varargin)
 % A spectrum that rises toward 2 dx is noise; one that peaks at a few km and
 % falls off before 4 dx is resolved waves.
 %
+% WHICH NOISE: the vertical structure of the grid-scale w (wavelengths below
+% 4 dx, the whole column from the floor to the surface):
+%   w_g(z)   its rms profile. A barotropic (free-surface) mode has w growing
+%            linearly from the floor to its maximum at the surface; an
+%            internal mode has w ~ 0 at the surface and peaks inside.
+%   surf     w_g in the top cell over its maximum: ~1 barotropic, ~0 internal
+%   z_pk     depth of the maximum (m)
+%   corr(z)  correlation along x of w_g(z) with w_g at z_pk. One sign through
+%            the column: barotropic or mode 1; sign changes: higher modes.
+%   lin      correlation of the w_g profile with the straight line from the
+%            floor to the surface (1: exactly barotropic in shape)
+%
 % runs: a cell of runs (labels, folders, cluster/label or full paths).
 %   offshore_waves({'RG_z4_shoal', 'RG_z2_shoal', 'RG_z2_ofs_shoal'})
 %
@@ -43,7 +55,8 @@ function T = offshore_waves(runs, varargin)
 % Returns a table, one row per run. Prints it; writes
 % plots/offshore_waves_<name>.png: (a) the mean eta spectrum, (b) the same
 % for w, (c) eta(x) at mid-thermocline in the last snapshot, (d) a 5 km zoom
-% of (c) with every grid point marked.
+% of (c) with every grid point marked, (e) the grid-scale w profile, (f) its
+% correlation with the level of its maximum.
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -71,23 +84,27 @@ end
 lab = cellfun(@(r) r.label, R, 'UniformOutput', false);
 col = @(f) cellfun(f, R);
 T = table(col(@(r) r.dx), col(@(r) r.eta_rms), col(@(r) r.grid), col(@(r) r.lam_pk), ...
-          col(@(r) r.w_rms), col(@(r) r.grid_w), col(@(r) r.nlev), col(@(r) r.nt), ...
+          col(@(r) r.w_rms), col(@(r) r.grid_w), col(@(r) r.wg_surf), col(@(r) r.wg_zpk), col(@(r) r.wg_lin), ...
+          col(@(r) r.nlev), col(@(r) r.nt), ...
           'RowNames', lab, 'VariableNames', {'dx_m', 'eta_rms_m', 'grid_share', 'lam_peak_km', ...
-          'w_rms', 'grid_share_w', 'levels', 'snapshots'});
+          'w_rms', 'grid_share_w', 'wg_surface_ratio', 'wg_peak_z', 'wg_linear_fit', 'levels', 'snapshots'});
 
 r1 = R{1};
 fprintf('\nOffshore isotherm wiggles: midy section (y = %.0f km), x = %.0f-%.0f km, z = %g to %g m, last %g days\n', ...
         r1.ysec / 1e3, r1.xw(1) / 1e3, r1.xw(2) / 1e3, o.z_lo, o.z_hi, o.last);
-fprintf('%-28s %6s | %8s %8s %8s | %9s %8s | %6s %5s\n', 'run', 'dx', 'eta_rms', 'grid', 'lam_pk', 'w_rms', 'grid_w', 'levels', 'snaps');
-fprintf('%s\n', repmat('-', 1, 98));
+fprintf('%-28s %6s | %8s %8s %8s | %9s %8s | %6s %7s %5s | %6s %5s\n', 'run', 'dx', 'eta_rms', 'grid', 'lam_pk', ...
+        'w_rms', 'grid_w', 'surf', 'z_pk', 'lin', 'levels', 'snaps');
+fprintf('%s\n', repmat('-', 1, 123));
 for k = 1:numel(R)
     r = R{k};
-    fprintf('%-28s %6.0f | %8.3f %7.1f%% %8.2f | %9.2e %7.1f%% | %6d %5d\n', r.label, r.dx, r.eta_rms, ...
-            100 * r.grid, r.lam_pk, r.w_rms, 100 * r.grid_w, r.nlev, r.nt);
+    fprintf('%-28s %6.0f | %8.3f %7.1f%% %8.2f | %9.2e %7.1f%% | %6.2f %7.1f %5.2f | %6d %5d\n', r.label, r.dx, r.eta_rms, ...
+            100 * r.grid, r.lam_pk, r.w_rms, 100 * r.grid_w, r.wg_surf, r.wg_zpk, r.wg_lin, r.nlev, r.nt);
 end
 fprintf(['\neta: isotherm displacement (m), -T''/(dT/dz), T'' the anomaly from a straight-line fit along x.\n' ...
          'grid: share of the variance at wavelengths below 4 dx (white noise: 50%%). lam_pk: spectral peak (km) between 4 dx and a third of the window.\n' ...
-         'A spectrum rising toward 2 dx is grid noise; a peak at a few km falling off before 4 dx is resolved waves.\n\n']);
+         'A spectrum rising toward 2 dx is grid noise; a peak at a few km falling off before 4 dx is resolved waves.\n' ...
+         'Grid-scale w (below 4 dx), whole column: surf = top cell / maximum (~1 barotropic, ~0 internal);\n' ...
+         'z_pk = depth of its maximum (m); lin = correlation of its profile with a straight line from floor to surface.\n\n']);
 
 % ── figure ───────────────────────────────────────────────────────────────
 outdir = fullfile(here, '..', 'plots');
@@ -96,15 +113,27 @@ if isempty(o.name), o.name = strjoin(lab, '_'); end
 pal = [0.15 0.49 0.88; 0.89 0.29 0.20; 0.20 0.63 0.17; 0.58 0.40 0.74; ...
        0.95 0.60 0.10; 0.40 0.40 0.40; 0.10 0.70 0.75; 0.85 0.35 0.65];
 ink = [0.4 0.4 0.4];
-f = figure('Color', 'w', 'Position', [50 50 1500 900], 'Visible', 'off');
-tl = tiledlayout(f, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+f = figure('Color', 'w', 'Position', [50 50 2100 900], 'Visible', 'off');
+tl = tiledlayout(f, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, sprintf('Offshore isotherm wiggles: waves or grid noise? (x = %.0f-%.0f km, last %g days)', ...
       r1.xw(1) / 1e3, r1.xw(2) / 1e3, o.last), 'FontWeight', 'bold');
 
-spec_panel_(nexttile(tl), R, pal, ink, 'S_eta', '(a) isotherm displacement spectrum', 'S_\eta (m^2 per cycle/km)');
-spec_panel_(nexttile(tl), R, pal, ink, 'S_w', '(b) w spectrum', 'S_w ((m/s)^2 per cycle/km)');
+spec_panel_(nexttile(tl, 1), R, pal, ink, 'S_eta', '(a) isotherm displacement spectrum', 'S_\eta (m^2 per cycle/km)');
+spec_panel_(nexttile(tl, 2), R, pal, ink, 'S_w', '(b) w spectrum', 'S_w ((m/s)^2 per cycle/km)');
 
-ax = nexttile(tl); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
+ax = nexttile(tl, 3); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
+for k = 1:numel(R)
+    r = R{k};
+    plot(ax, r.wg / max(r.wg), r.zall, '-', 'Color', pal(1 + mod(k - 1, 8), :), 'LineWidth', 1.5, ...
+         'DisplayName', sprintf('%s (max %.1e m/s)', r.label, max(r.wg)));
+end
+H = -min(R{1}.zall) + 0.5 * abs(R{1}.zall(2) - R{1}.zall(1));
+plot(ax, [0 1], [-H 0], ':', 'Color', ink, 'LineWidth', 1.2, 'DisplayName', 'barotropic shape');
+xlim(ax, [0 1.05]); xlabel(ax, 'grid-scale w rms / its maximum'); ylabel(ax, 'z (m)');
+title(ax, '(e) grid-scale w (< 4\Deltax) through the column');
+legend(ax, 'Location', 'southeast', 'Interpreter', 'none');
+
+ax = nexttile(tl, 4); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
 for k = 1:numel(R)
     r = R{k};
     plot(ax, r.xs / 1e3, r.eta_last, '-', 'Color', pal(1 + mod(k - 1, 8), :), 'LineWidth', 1, 'DisplayName', r.label);
@@ -113,7 +142,7 @@ xlabel(ax, 'x (km)'); ylabel(ax, '\eta (m)');
 title(ax, sprintf('(c) \\eta(x) at z = %.1f m, last snapshot', r1.z_mid));
 legend(ax, 'Location', 'best', 'Interpreter', 'none');
 
-ax = nexttile(tl); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
+ax = nexttile(tl, 5); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
 xc = mean(r1.xw); zoom = xc + [-2.5e3 2.5e3];
 for k = 1:numel(R)
     r = R{k};
@@ -123,6 +152,16 @@ for k = 1:numel(R)
 end
 xlabel(ax, 'x (km)'); ylabel(ax, '\eta (m)');
 title(ax, '(d) 5 km of (c), every grid point marked: a zigzag is 2\Deltax noise');
+
+ax = nexttile(tl, 6); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
+for k = 1:numel(R)
+    r = R{k};
+    plot(ax, r.wg_corr, r.zall, '-', 'Color', pal(1 + mod(k - 1, 8), :), 'LineWidth', 1.5, 'DisplayName', r.label);
+end
+plot(ax, [0 0], ylim(ax), '-', 'Color', ink, 'HandleVisibility', 'off');
+xlim(ax, [-1.05 1.05]); xlabel(ax, 'correlation with the level of the maximum'); ylabel(ax, 'z (m)');
+title(ax, '(f) grid-scale w: one sign through the column, or modes?');
+legend(ax, 'Location', 'southwest', 'Interpreter', 'none');
 
 png = fullfile(outdir, ['offshore_waves_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);
@@ -225,6 +264,31 @@ r.grid_w = sum(r.S_w(g)) / sum(r.S_w);
 band = ~g & r.lam <= r.lam(1) / 3;           % 4 dx .. a third of the window:
 [~, p] = max(r.S_eta .* band); r.lam_pk = r.lam(p) / 1e3;   % the longest bins are the window-scale tilt
 if r.grid > 0.95, r.lam_pk = NaN; end      % nothing resolved to peak
+
+% grid-scale w through the whole column: rms profile and vertical coherence
+zall = double(rd_(fsec, {'z_aac', 'zC', 'zc'}));
+nza = numel(zall);
+Wa = reshape(double(ncread(fsec, pick_(fsec, {'w_c', 'w'}), [ix(1) 1 1 it(1)], [nx 1 nza numel(it)])), nx, nza, []);
+kk = (0:nx - 1)'; kk = min(kk, nx - kk) / (nx * r.dx);      % |wavenumber| of each FFT bin
+hp = kk > 1 / (4 * r.dx);                                   % wavelengths below 4 dx
+Wg = zeros(size(Wa));
+for n = 1:size(Wa, 3)
+    F = fft(detrend(Wa(:, :, n)));
+    F(~hp, :) = 0;
+    Wg(:, :, n) = real(ifft(F));
+end
+Wg(~isfinite(Wg)) = 0;
+r.zall = zall(:);
+r.wg = sqrt(squeeze(mean(mean(Wg .^ 2, 1), 3)))';
+[~, jp] = max(r.wg);
+r.wg_zpk = zall(jp);
+r.wg_surf = r.wg(end) / r.wg(jp);
+ref = Wg(:, jp, :);
+num = squeeze(mean(mean(Wg .* ref, 1), 3))';
+r.wg_corr = num ./ (r.wg * r.wg(jp));
+H = -min(zall) + 0.5 * abs(zall(2) - zall(1));
+lin = (zall(:) + H) / H;
+c = corrcoef(r.wg, lin); r.wg_lin = c(1, 2);
 
 % the last snapshot at the level nearest mid-thermocline, for (c) and (d)
 [~, jm] = min(abs(zc - (o.z_lo + o.z_hi) / 2));
