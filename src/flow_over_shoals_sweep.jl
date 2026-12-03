@@ -1191,6 +1191,8 @@ simulation.callbacks[:progress] = Callback(progress, TimeInterval(callback_inter
 # calculate_substeps, deep inside the free-surface substepping. That only says
 # Δt had already become NaN — not which field failed, where, or when. This
 # reports the offending field and the cross-shore column it first appears in.
+# Checked every 10 iterations; the info line below prints once per model hour.
+const health_last_print = Ref(-Inf)
 function report_health(sim)
     m = sim.model
     flds = (u=m.velocities.u, v=m.velocities.v, w=m.velocities.w,
@@ -1216,6 +1218,8 @@ function report_health(sim)
             ", Ls = ", sweep_shoal_length,
             ", Zsh = ", sweep_Zsh))
     end
+    time(sim) - health_last_print[] < 3600 && return nothing
+    health_last_print[] = time(sim)
     # Where w lives, and how the advective CFL budget splits. Δz = 1 m against
     # Δx = 250 m means |w|/Δz can dominate the CFL while |w| itself still looks
     # negligible next to |u| -- which is exactly how R250_Zs15 died, and the
