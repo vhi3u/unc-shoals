@@ -23,7 +23,7 @@ function T = capeprofile_vs_gebco(varargin)
 here = fileparts(mfilename('fullpath'));
 ip = inputParser;
 addParameter(ip, 'Zs', [0 -5 -10 -15]);
-addParameter(ip, 'Ls', [5 10 17]);
+addParameter(ip, 'Ls', [10 15 17 20]);
 addParameter(ip, 'Zsh', [-20 -25 -30]);           % drawn for reference only
 addParameter(ip, 'sigma', 4.4);
 addParameter(ip, 'file', fullfile(here, '..', 'GEBCO_27_Nov_2026_00de4bdb7f16', 'gebco_2026_n36.0095_s35.007_w-76.0_e-75.0.nc'));

@@ -11,8 +11,8 @@ function capeprofile_sweep_3d(varargin)
 %
 % The knobs (values):
 %   'Zs'     shoal depth: the crest just off the cape point, m ([0 -5 -10 -15])
-%   'Ls'     shoal (crest) length from the cape point, km ([5 10 17]; real 17,
-%            the longest that ends on the shelf before the break)
+%   'Ls'     shoal (crest) length from the cape point, km ([10 15 17 20]; Diamond
+%            17; 20 puts the tip at the break)
 %   'Zsh'    shelf depth, m (not swept unless in 'knobs'; [-20 -25 -30])
 %   'sigma'  along-shore Gaussian width, km (4.4, not swept unless in 'knobs')
 %   'knobs'  which rows to draw ({'Zs', 'Ls'}: the shelf and cape stay at the
@@ -26,12 +26,12 @@ function capeprofile_sweep_3d(varargin)
 %   'vexag' (150); 'view' ([-35 30])
 %
 %   capeprofile_sweep_3d
-%   capeprofile_sweep_3d('Ls', [5 8 11 14 17])
+%   capeprofile_sweep_3d('Ls', [10 12.5 15 17.5 20])
 %   capeprofile_sweep_3d('knobs', {'Zs', 'Ls', 'Zsh'})   the shelf depth too
 
 ip = inputParser;
 addParameter(ip, 'Zs', [0 -5 -10 -15]);
-addParameter(ip, 'Ls', [5 10 17]);
+addParameter(ip, 'Ls', [10 15 17 20]);
 addParameter(ip, 'Zsh', [-20 -25 -30]);
 addParameter(ip, 'sigma', 4.4);
 addParameter(ip, 'knobs', {'Zs', 'Ls'});
