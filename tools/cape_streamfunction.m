@@ -208,40 +208,51 @@ end
 
 % ═════════════════════════════════════════════════════════════════════════
 function xz_figure_(grp, o, png)
+% Sized as the x-z row of vishoals: 1350 x 700 px on a 3 x 6 grid, so each
+% panel is ~225 x 233 px, with its fonts and an inside colorbar
 paired = numel(grp) == 2;
-nrow = numel(grp) + paired;
-f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 640 * nrow 620]);
-tl = tiledlayout(f, 1, nrow, 'TileSpacing', 'compact', 'Padding', 'compact');
+ncol = numel(grp) + paired;
+W = 225 * ncol + 90; Hf = 330;
+f = figure('Visible', 'off', 'Color', 'w', 'Position', [80 50 W Hf]);
+tl = tiledlayout(f, 1, ncol, 'TileSpacing', 'compact', 'Padding', 'compact');
 pm = max(cellfun(@(r) max(abs(r.Psb(:)), [], 'omitnan'), grp));
 rho = cell2mat(cellfun(@(r) r.rhob(:), grp(:), 'UniformOutput', false));
 sl = [min(rho, [], 'omitnan'), max(rho, [], 'omitnan')];
 if ~(diff(sl) > 0), sl = sl + [-1 1] * 1e-3; end
-cd_ = dense_();
+names = {'shoal', 'cape only'};
+ax = gobjects(ncol, 1); cb = gobjects(ncol, 1); st = zeros(ncol, 1);
 for k = 1:numel(grp)
     r = grp{k};
     href = []; if k == 2, href = grp{1}.hb0; end
-    ax = nexttile(tl);
-    xz_panel_(ax, r, r.Psb, r.rhob, pm, sl, cd_, r.label, r.hb0, href, 14);
-    cb = colorbar(ax); cb.Label.String = sprintf('density (kg m^{-3})%s', r.rho_note);
+    ax(k) = nexttile(tl);
+    st(k) = xz_panel_(ax(k), r, r.Psb, r.rhob, pm, sl, dense_(), names{min(k, 2)}, r.hb0, href, 14, k == 1);
+    cb(k) = colorbar(ax(k)); cb(k).Title.String = 'kg m^{-3}';
 end
 if paired
     a = grp{1}; b = grp{2};
     D = a.Psb - b.Psb;
     dm = max(abs(D(:)), [], 'omitnan');
-    ax = nexttile(tl);
-    xz_panel_(ax, a, D, [], dm, [], diverging_(), sprintf('shoal part: %s - cape only', a.label), a.hb0, b.hb0, 10);
-    cb = colorbar(ax); cb.Label.String = '\Delta\Psi (m^2 s^{-1})';
+    ax(ncol) = nexttile(tl);
+    st(ncol) = xz_panel_(ax(ncol), a, D, [], dm, [], diverging_(), 'shoal - cape', a.hb0, b.hb0, 10, false);
+    cb(ncol) = colorbar(ax(ncol)); cb(ncol).Title.String = 'm^2 s^{-1}';
 end
-if o.band > 0, wtxt = sprintf('averaged over y_0 \\pm %g\\sigma', o.band); else, wtxt = 'the section y = y_0'; end
-title(tl, {sprintf('Overturning on the shoal axis (%s), last %g days: \\Psi = -\\int_{-H}^{z} u'' dz'', u'' = u minus its depth mean', wtxt, o.last), ...
-           'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break. Gray: the bottom on the axis'}, ...
-      'FontWeight', 'bold', 'FontSize', 11);
-exportgraphics(f, png, 'Resolution', 150);
+if o.band > 0, wtxt = sprintf('y_0 \\pm %g\\sigma', o.band); else, wtxt = 'y = y_0'; end
+labs = strjoin(cellfun(@(r) strrep(r.label, '_', '\_'), grp, 'UniformOutput', false), ' vs ');
+title(tl, {labs, sprintf('overturning \\Psi (u minus its depth mean), shoal axis %s, last %g d', wtxt, o.last), ...
+           sprintf('contours every %.2g m^2 s^{-1} (difference %.2g); solid: offshore above', st(1), st(end))}, ...
+      'FontSize', 10, 'FontWeight', 'normal');
+drawnow;
+for k = 1:ncol
+    axP = ax(k).Position;
+    cb(k).Position = [axP(1) + 0.02 * 1350 / W, axP(2) + 0.04, 0.015 * 1350 / W, axP(4) * 0.35];
+    cb(k).YAxisLocation = 'right'; cb(k).FontSize = 11; cb(k).Title.FontSize = 11;
+end
+exportgraphics(f, png, 'Resolution', 200);
 close(f);
 fprintf('Wrote %s\n', png);
 end
 
-function xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0, href, nlev)
+function step = xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0, href, nlev, first)
 x = r.xk; z = r.zk; zf = r.zf;
 ix = x <= r.x_end / 1e3;
 xs = x(ix);
@@ -256,27 +267,27 @@ else
     clim(ax, sl);
 end
 colormap(ax, cm);
-set(ax, 'YDir', 'normal', 'Color', [0.78 0.78 0.76], 'Layer', 'top');
-hold(ax, 'on');
-lv = nice_levels_(pm, nlev);
+set(ax, 'YDir', 'normal', 'Color', [0.9 0.9 0.9], 'Layer', 'top', 'LineWidth', 0.8);
+box(ax, 'on'); hold(ax, 'on');
+lv = nice_levels_(pm, nlev); step = lv(2) - lv(1);
 if any(abs(P(:)) > 0)
     contour(ax, xs, zf, P, lv(lv > 0), 'k-', 'LineWidth', 0.7);
     contour(ax, xs, zf, P, lv(lv < 0), 'k--', 'LineWidth', 0.7);
 end
 if ~isempty(hb0)
     hz = hb0(ix); hz = min(hz(:), 0);
-    patch(ax, [xs; flipud(xs)], [hz; zb * ones(numel(xs), 1)], [0.78 0.78 0.76], ...
-          'EdgeColor', 'none');
-    plot(ax, xs, hz, 'k-', 'LineWidth', 0.9);
+    patch(ax, [xs; flipud(xs)], [hz; zb * ones(numel(xs), 1)], [0.9 0.9 0.9], 'EdgeColor', 'none');
+    plot(ax, xs, hz, 'k-', 'LineWidth', 0.8);
 end
 if ~isempty(href)
-    plot(ax, xs, min(href(ix), 0), ':', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.6);
+    plot(ax, xs, min(href(ix), 0), ':', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.4);
 end
 xline(ax, r.x_line / 1e3, '--', 'Color', [0.15 0.15 0.15]);
-xlim(ax, [0 max(xs)]); ylim(ax, [zb 0]);
-pbaspect(ax, [1 1 1]);
-xlabel(ax, 'x (km)'); ylabel(ax, 'z (m)');
-title(ax, {strrep(ttl, '_', '\_'), sprintf('|\\Psi| \\leq %.3g m^2 s^{-1}, contour step %.2g', pm, lv(2) - lv(1))}, 'FontSize', 10);
+xlim(ax, [min(xs) max(xs)]); ylim(ax, [zb 0]);
+set(ax, 'FontSize', 14);
+xlabel(ax, 'x (km)', 'FontSize', 16, 'FontWeight', 'bold');
+if first, ylabel(ax, 'z (m)', 'FontSize', 16, 'FontWeight', 'bold'); else, yticklabels(ax, []); end
+title(ax, ttl, 'FontSize', 18, 'FontWeight', 'bold');
 end
 
 function cm = dense_()
