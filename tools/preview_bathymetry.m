@@ -124,6 +124,7 @@ for k = 1:numel(o.cases)
         if target == 1
             cb = colorbar(ax); cb.Limits = [zlo 0]; cb.Label.String = 'bottom (m)';
             figf = fullfile(o.outdir, sprintf('preview_bathymetry_%s.fig', c));
+            set(fk, 'CreateFcn', 'set(gcbo, ''Visible'', ''on'')');   % drawn hidden here; shown when opened
             savefig(fk, figf, 'compact'); close(fk);
             fprintf('Wrote %s\n', figf);
         end
