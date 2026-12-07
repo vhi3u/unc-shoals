@@ -14,6 +14,7 @@
 #                        internal waves or 2 dx noise? tools/offshore_waves.m
 #   5  biharmonic test   RG_z4 against RG_z4_nu4 (horizontal nu4 = 4.5e4 m^4/s):
 #                        is the offshore noise gone, and is the transport unchanged?
+#                        Plus RG_z4_nu4weak (nu4 = 1e4): is a weaker nu4 enough?
 # Averages over the last 25 days of 50 (the north gate flushes in ~22).
 #
 # Usage (from anywhere, on Derecho or Casper):
@@ -50,4 +51,6 @@ OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_cape_transport.sh $NU4
 echo "############ 5  BIHARMONIC TEST (z4 vs z4 + nu4): dye export ############"
 OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_cape_dye_export.sh $NU4
 echo "############ 5  BIHARMONIC TEST: offshore noise ############"
-OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_offshore_waves.sh RG_z4_shoal RG_z4_nu4_shoal
+OPTS="'last', 25, 'name', 'roughness_nu4'" ./run_offshore_waves.sh RG_z4_shoal RG_z4_nu4weak_shoal RG_z4_nu4_shoal
+echo "############ 5  BIHARMONIC TEST: shoal runs at nu4 = 0, 1e4, 4.5e4 ############"
+OPTS="'last', 25, 'name', 'roughness_nu4_single'" ./run_cape_transport.sh RG_z4_shoal RG_z4_nu4weak_shoal RG_z4_nu4_shoal

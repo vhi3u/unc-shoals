@@ -28,6 +28,8 @@
 #   13-14 RG_z4_nu4_shoal/_cape  runs 3-4 with horizontal biharmonic nu4 = kappa4
 #         = 4.5e4 m^4/s (dx^4 / 1 day): does it remove the 2dx offshore noise
 #         (tools/offshore_waves.m) without changing the transport?
+#   15    RG_z4_nu4weak_shoal  run 13 with nu4 = 1e4 m^4/s (dx^4 / 4.5 days): is
+#         a weaker nu4 enough? (no cape twin: transport is settled)
 # Full-cell C_d at dz = 1 m (z1 = 0.5 m): 2.8e-3, 5.7e-3, 1.8e-2.
 #
 # BOTTOM AND DRAG (from the channel tests, src/test_bottom_cells.jl):
@@ -50,7 +52,8 @@
 #   qsub src/sweep/submit_roughness_5_derecho.pbs.template    runs 9-10
 #   qsub src/sweep/submit_roughness_6_derecho.pbs.template    runs 11-12
 #   qsub src/sweep/submit_roughness_7_derecho.pbs.template    runs 13-14
-# or all fourteen on the main queue: qsub src/sweep/submit_roughness_derecho.pbs.template
+#   qsub src/sweep/submit_roughness_8_derecho.pbs.template    run 15 (not an array)
+# or all fifteen on the main queue: qsub src/sweep/submit_roughness_derecho.pbs.template
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
@@ -560,3 +563,40 @@ min_frac = 0.5
 drag_per_cell = true
 z0 = 0.00025
 nu4 = 45000.0
+
+[[runs]]
+run_label = "RG_z4_nu4weak_shoal"
+bathy = "diamond"
+cape_length = 25000.0
+Zs = -5.0
+tip_depth = -13.0
+crest_length = 17000.0
+taper_length = 3000.0
+sigma = 4600.0
+Zsh = -24.0
+shoreface_width = 10000.0
+break_distance = 22000.0
+rise_width = 2000.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+outflow_sponge_v = false
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 10000.0
