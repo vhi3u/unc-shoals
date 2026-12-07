@@ -52,6 +52,12 @@ function T = cape_streamfunction(runs, varargin)
 %             the east strip)
 %   'name'    figure name (default: the run labels joined)
 %
+% BATHYMETRY, from bottom_height in the run's top_*.nc: red isobaths (-5, -10,
+% -15, -20 m) of the shoal on the psi maps (where the shoal run is more than
+% 0.5 m shallower than its cape-only twin; all of them for single runs), and
+% the shoal run's bottom along the shoal axis, y = shoal_y0, as a red line on
+% every overturning panel, so the shoal's full extent shows in each zone.
+%
 % Writes plots/cape_streamfunction_map_<name>.png (psi maps) and one
 % plots/cape_streamfunction_xz_<label>.png per run or pair (Psi by zone).
 
@@ -131,27 +137,28 @@ cm = diverging_();
 pm = max(cellfun(@(r) max(abs(r.psi(r.show_xy)), [], 'omitnan'), R(:)));
 for p = 1:np
     if paired, grp = {R{p, 1}, R{p, 2}}; else, grp = R(p); end
+    hs = shoal_isobaths_(grp);
     for k = 1:numel(grp)
         r = grp{k};
         ax = nexttile(tl);
-        psi_panel_(ax, r, r.psi, pm, cm, r.label);
+        psi_panel_(ax, r, r.psi, pm, cm, r.label, hs);
     end
     if paired
         a = R{p, 1}; b = R{p, 2};
         d = a.psi - b.psi;
         dm = max(abs(d(a.show_xy & b.show_xy)), [], 'omitnan');
         ax = nexttile(tl);
-        psi_panel_(ax, a, d, dm, cm, sprintf('shoal part: %s - cape only', a.label));
+        psi_panel_(ax, a, d, dm, cm, sprintf('shoal part: %s - cape only', a.label), hs);
     end
 end
 title(tl, sprintf(['Depth-integrated (recirculation) streamfunction \\psi = \\int_0^x V dx'', mSv, last %g days. ' ...
-                   'Dashed: the shelf-break line; dotted: zone edges'], o.last), 'FontWeight', 'bold');
+                   'Dashed: the shelf-break line; dotted: zone edges; red: the shoal''s isobaths (m)'], o.last), 'FontWeight', 'bold');
 exportgraphics(f, png, 'Resolution', 150);
 close(f);
 fprintf('Wrote %s\n', png);
 end
 
-function psi_panel_(ax, r, P, pm, cm, ttl)
+function psi_panel_(ax, r, P, pm, cm, ttl, hs)
 x = r.xk; y = r.ykm;
 P = P'; P(~r.wet2d') = NaN;
 ix = x <= r.x_end / 1e3; iy = y >= r.zones(1) / 1e3 & y <= r.zones(5) / 1e3;
@@ -167,6 +174,13 @@ if any(abs(P(:)) > 0)
 end
 xline(ax, r.x_line / 1e3, '--', 'Color', [0.15 0.15 0.15], 'LineWidth', 1);
 for zb = r.zones(2:4), yline(ax, zb / 1e3, ':', 'Color', [0.3 0.3 0.3]); end
+if ~isempty(hs)
+    hh = hs(ix, iy)';
+    if any(isfinite(hh(:)))
+        [cc, hc] = contour(ax, x(ix), y(iy), hh, -[5 10 15 20], '-', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.1);
+        clabel(cc, hc, 'Color', [0.85 0.1 0.1], 'FontSize', 7, 'LabelSpacing', 400);
+    end
+end
 colormap(ax, cm); clim(ax, [-pm pm]);
 cb = colorbar(ax); cb.Label.String = 'mSv';
 axis(ax, 'image');
@@ -190,7 +204,7 @@ for k = 1:numel(grp)
     for z = 1:4
         ax = nexttile(tl);
         xz_panel_(ax, r, squeeze(r.Psi(:, :, z)), squeeze(r.sig(:, :, z)), pm, sl, [], ...
-                  sprintf('%s, %s', r.label, zn{z}));
+                  sprintf('%s, %s', r.label, zn{z}), grp{1}.hb0);
         if z == 4, cb = colorbar(ax); cb.Label.String = '\sigma anomaly (kg m^{-3})'; end
     end
 end
@@ -200,19 +214,19 @@ if paired
     dm = max(abs(D(:)), [], 'omitnan');
     for z = 1:4
         ax = nexttile(tl);
-        xz_panel_(ax, a, squeeze(D(:, :, z)), [], dm, [], cm, sprintf('shoal part (difference), %s', zn{z}));
+        xz_panel_(ax, a, squeeze(D(:, :, z)), [], dm, [], cm, sprintf('shoal part (difference), %s', zn{z}), a.hb0);
         if z == 4, cb = colorbar(ax); cb.Label.String = '\Delta\Psi (mSv)'; end
     end
 end
 title(tl, sprintf(['Overturning \\Psi = -\\int_{zone}\\int_{-H}^{z} u'' dz'' dy (u'' = u minus its depth mean), mSv, last %g days. ' ...
-                   'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break'], o.last), ...
+                   'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break; red: the bottom along the shoal axis'], o.last), ...
       'FontWeight', 'bold', 'FontSize', 10);
 exportgraphics(f, png, 'Resolution', 150);
 close(f);
 fprintf('Wrote %s\n', png);
 end
 
-function xz_panel_(ax, r, P, S, pm, sl, cm, ttl)
+function xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0)
 x = r.xk; z = r.zk;
 ix = x <= r.x_end / 1e3;
 P = P(ix, :)' / 1e3; pm = max(pm / 1e3, eps);
@@ -232,8 +246,22 @@ if any(abs(P(:)) > 0)
     contour(ax, x(ix), z, P, lv(lv < 0), 'k--', 'LineWidth', 0.8);
 end
 xline(ax, r.x_line / 1e3, '--', 'Color', [0.15 0.15 0.15]);
+if ~isempty(hb0)
+    hz = hb0(ix); hz(hz >= 0) = 0;                        % land drawn at z = 0
+    plot(ax, x(ix), hz, '-', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.6);
+end
+ylim(ax, [min(z) - 0.5 * abs(z(2) - z(1)), 0]);
 xlabel(ax, 'x (km)'); ylabel(ax, 'z (m)');
 title(ax, sprintf('%s  (|\\Psi| \\leq %.2f mSv)', strrep(ttl, '_', '\_'), pm), 'FontSize', 9);
+end
+
+function hs = shoal_isobaths_(grp)
+% the shoal run's bottom, NaN away from the shoal (not > 0.5 m above its twin)
+hs = grp{1}.hb;
+if isempty(hs), return; end
+if numel(grp) == 2 && ~isempty(grp{2}.hb) && isequal(size(grp{2}.hb), size(hs))
+    hs(~(hs - grp{2}.hb > 0.5)) = NaN;
+end
 end
 
 function lv = nice_levels_(pm, n)
@@ -336,6 +364,23 @@ for k = 1:4
     r.met(k, abs(r.met(k, :)) < 0.5) = 0;                % below 0.5 m^3/s: print 0, not -0.00
 end
 r.xk = x / 1e3; r.ykm = y / 1e3; r.zk = z;
+
+% bathymetry: bottom_height (nx, ny) from top_*.nc; the profile along y0
+r.hb = []; r.hb0 = [];
+ftop = dir(fullfile(d, 'top_*.nc'));
+if ~isempty(ftop)
+    try
+        hb = double(ncread(fullfile(d, ftop(1).name), 'bottom_height'));
+        hb = hb(:, :, 1, 1);
+        if isequal(size(hb), [nx ny])
+            r.hb = hb;
+            [~, j0] = min(abs(y - r.y0));
+            r.hb0 = hb(:, j0);
+        end
+    catch
+    end
+end
+if isempty(r.hb), warning('cape_streamfunction: no bottom_height in %s/top_*.nc; no bathymetry drawn', d); end
 end
 
 % ── helpers (as in cape_transport.m) ─────────────────────────────────────
