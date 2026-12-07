@@ -1,5 +1,5 @@
-function T = cape_streamfunction(runs, varargin)
-% T = cape_streamfunction(runs, ...)
+function [T, R] = cape_streamfunction(runs, varargin)
+% [T, R] = cape_streamfunction(runs, ...)   R: the per-run structs (fields psi, Psb, hb, ...)
 %
 % Recirculation and overturning streamfunctions of the time-mean flow in the
 % cape runs, for each cape+shoal run and its cape-only twin, and their
@@ -26,7 +26,11 @@ function T = cape_streamfunction(runs, varargin)
 % Psi > 0 (solid): offshore above, onshore below; Psi < 0 (dashed): onshore
 % above, offshore below. Colour: density (TEOS-10, gsw_rho, if the GSW toolbox
 % is on the path; otherwise a linear fit at 25 C, 36 g/kg). Gray: the bottom
-% along the axis, the shoal included. With band > 0 the average includes water
+% along the axis, the shoal included. Cells are weighted by their wet thickness
+% (partial cells: from bottom_height and min_frac, read from the metadata or
+% the run's src/sweep/*.toml entry); Psi sits on the cell faces with Psi = 0
+% at the bottom of each column, interpolated to dz/4 for the contours.
+% With band > 0 the average includes water
 % deeper than the axis, so contours can end at the gray.
 %
 % Printed, per run and zone (mSv):
@@ -206,8 +210,8 @@ end
 function xz_figure_(grp, o, png)
 paired = numel(grp) == 2;
 nrow = numel(grp) + paired;
-f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 1500 400 * nrow]);
-tl = tiledlayout(f, nrow, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 640 * nrow 620]);
+tl = tiledlayout(f, 1, nrow, 'TileSpacing', 'compact', 'Padding', 'compact');
 pm = max(cellfun(@(r) max(abs(r.Psb(:)), [], 'omitnan'), grp));
 rho = cell2mat(cellfun(@(r) r.rhob(:), grp(:), 'UniformOutput', false));
 sl = [min(rho, [], 'omitnan'), max(rho, [], 'omitnan')];
@@ -229,8 +233,7 @@ if paired
     cb = colorbar(ax); cb.Label.String = '\Delta\Psi (m^2 s^{-1})';
 end
 if o.band > 0, wtxt = sprintf('averaged over y_0 \\pm %g\\sigma', o.band); else, wtxt = 'the section y = y_0'; end
-title(tl, {sprintf(['Overturning on the shoal axis (%s): \\Psi = -\\int_{-H}^{z} u'' dz'', u'' = u minus its depth mean, ' ...
-                    'm^2 s^{-1}, last %g days'], wtxt, o.last), ...
+title(tl, {sprintf('Overturning on the shoal axis (%s), last %g days: \\Psi = -\\int_{-H}^{z} u'' dz'', u'' = u minus its depth mean', wtxt, o.last), ...
            'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break. Gray: the bottom on the axis'}, ...
       'FontWeight', 'bold', 'FontSize', 11);
 exportgraphics(f, png, 'Resolution', 150);
@@ -239,13 +242,13 @@ fprintf('Wrote %s\n', png);
 end
 
 function xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0, href, nlev)
-x = r.xk; z = r.zk;
+x = r.xk; z = r.zk; zf = r.zf;
 ix = x <= r.x_end / 1e3;
 xs = x(ix);
 zb = min(z) - 0.5 * abs(z(2) - z(1));
 P = P(ix, :)'; pm = max(pm, eps);
 if isempty(S)
-    imagesc(ax, xs, z, P, 'AlphaData', ~isnan(P));
+    imagesc(ax, xs, zf, P, 'AlphaData', ~isnan(P));
     clim(ax, [-pm pm]);
 else
     S = S(ix, :)';
@@ -257,8 +260,8 @@ set(ax, 'YDir', 'normal', 'Color', [0.78 0.78 0.76], 'Layer', 'top');
 hold(ax, 'on');
 lv = nice_levels_(pm, nlev);
 if any(abs(P(:)) > 0)
-    contour(ax, xs, z, P, lv(lv > 0), 'k-', 'LineWidth', 0.7);
-    contour(ax, xs, z, P, lv(lv < 0), 'k--', 'LineWidth', 0.7);
+    contour(ax, xs, zf, P, lv(lv > 0), 'k-', 'LineWidth', 0.7);
+    contour(ax, xs, zf, P, lv(lv < 0), 'k--', 'LineWidth', 0.7);
 end
 if ~isempty(hb0)
     hz = hb0(ix); hz = min(hz(:), 0);
@@ -271,8 +274,9 @@ if ~isempty(href)
 end
 xline(ax, r.x_line / 1e3, '--', 'Color', [0.15 0.15 0.15]);
 xlim(ax, [0 max(xs)]); ylim(ax, [zb 0]);
+pbaspect(ax, [1 1 1]);
 xlabel(ax, 'x (km)'); ylabel(ax, 'z (m)');
-title(ax, sprintf('%s   (|\\Psi| \\leq %.3g m^2 s^{-1}, contour step %.2g)', strrep(ttl, '_', '\_'), pm, lv(2) - lv(1)), 'FontSize', 10);
+title(ax, {strrep(ttl, '_', '\_'), sprintf('|\\Psi| \\leq %.3g m^2 s^{-1}, contour step %.2g', pm, lv(2) - lv(1))}, 'FontSize', 10);
 end
 
 function cm = dense_()
@@ -354,11 +358,6 @@ for n = use(:)'
     wet = wet | u3 ~= 0 | v3 ~= 0;
 end
 u(~wet) = 0; v(~wet) = 0;
-DZ = reshape(dz, 1, 1, []);
-H = sum(wet .* DZ, 3);                                   % wet depth (nx, ny)
-U = sum(u .* DZ, 3); V = sum(v .* DZ, 3);                % m^2/s
-r.wet2d = H > 0;
-
 % bathymetry: bottom_height (nx, ny) from top_*.nc; the profile along y0
 r.hb = []; r.hb0 = [];
 ftop = dir(fullfile(d, 'top_*.nc'));
@@ -376,6 +375,22 @@ if ~isempty(ftop)
 end
 if isempty(r.hb), warning('cape_streamfunction: no bottom_height in %s/top_*.nc; no bathymetry drawn', d); end
 
+% wet thickness of each cell. With partial cells the bottom cell holds only
+% the part above the bottom, at least min_frac of dz (Oceananigans lowers the
+% bottom to give it that); full cells otherwise.
+[r.partial, ef] = partial_cells_(r.label, fm);
+DZ = reshape(dz, 1, 1, []);
+if r.partial && ~isempty(r.hb)
+    frac = min(max((reshape(z + dz / 2, 1, 1, []) - r.hb) ./ DZ, 0), 1);
+    frac(frac > 0 & frac < ef) = ef;
+    DZe = frac .* DZ .* wet;
+else
+    DZe = DZ .* wet;
+end
+H = sum(DZe, 3);                                         % wet depth (nx, ny)
+U = sum(u .* DZe, 3); V = sum(v .* DZe, 3);              % m^2/s
+r.wet2d = H > 0;
+
 % recirculation
 r.psi = cumsum(V * dx, 1);                               % m^3/s, 0 at x = 0
 r.psi(~r.wet2d) = NaN;
@@ -390,9 +405,9 @@ r.Psi = NaN(nx, nz, 4); r.sig = NaN(nx, nz, 4);
 r.met = zeros(4, 6);
 for k = 1:4
     jk = y >= r.zones(k) & y < r.zones(k + 1);
-    Uy = squeeze(sum(up(:, jk, :) * dy, 2));            % (nx, nz)
+    Uy = squeeze(sum(up(:, jk, :) .* DZe(:, jk, :) * dy, 2));   % (nx, nz), m^3/s per cell
     P = zeros(nx, nz);
-    P(:, kz) = -cumsum(Uy(:, kz) .* dz(kz)', 2);
+    P(:, kz) = -cumsum(Uy(:, kz), 2);
     wz = squeeze(any(wet(:, jk, :), 2));
     P(~wz) = NaN;
     r.Psi(:, :, k) = P;
@@ -418,11 +433,23 @@ if o.band > 0
 else
     [~, j0] = min(abs(y - r.y0)); jb = false(ny, 1); jb(j0) = true;
 end
-Uy = squeeze(mean(up(:, jb, :), 2));                     % (nx, nz), m/s
-P = zeros(nx, nz);
-P(:, kz) = -cumsum(Uy(:, kz) .* dz(kz)', 2);             % m^2/s
-wz = squeeze(any(wet(:, jb, :), 2));
-P(~wz) = NaN;
+Uy = squeeze(mean(up(:, jb, :) .* DZe(:, jb, :), 2));    % (nx, nz), m^2/s per cell
+Dz = squeeze(mean(DZe(:, jb, :), 2));                     % mean wet thickness per cell
+% Psi on the cell faces, 0 at the bottom of the wet column, then onto a fine
+% z grid (dz/4), so contours follow the real bottom rather than the levels
+zs = z(kz); Uy = Uy(:, kz); Dz = Dz(:, kz);
+r.zf = (min(zs) - dz(1) / 2 : dz(1) / 4 : 0)';
+P = NaN(nx, numel(r.zf));
+for i = 1:nx
+    kw = find(Dz(i, :) > 0);
+    if isempty(kw), continue; end
+    zt = zs(kw) + dz(kw(1)) / 2;                         % top faces of the wet cells
+    zbot = zt(1) - Dz(i, kw(1));                         % the bottom of the wet column
+    pf = [0, -cumsum(Uy(i, kw))];                        % Psi at zbot and at each top face
+    zz = [zbot; zt(:)];
+    in = r.zf >= zbot & r.zf <= zt(end);
+    P(i, in) = interp1(zz, pf, r.zf(in));
+end
 r.Psb = P;
 Tz = Tm(:, jb, :); Sz = Sm(:, jb, :); wk = wet(:, jb, :);
 Tz(~wk) = NaN; Sz(~wk) = NaN;
@@ -436,6 +463,30 @@ pl = P(ixl, :); [~, i] = max(abs(pl)); Xb = pl(i); if isempty(Xb) || isnan(Xb), 
 Pin = P(x <= r.x_end, :);
 r.metb = [Xb, max([Pin(:); 0], [], 'omitnan'), min([Pin(:); 0], [], 'omitnan')];
 
+end
+
+function [pc, ef] = partial_cells_(label, fm)
+% partial cells and min_frac: from the metadata (runs after 2026-12-08), else
+% from the run's entry in src/sweep/*.toml; full cells if neither says
+pc = gatt_(fm, 'partial_cells', []); ef = gatt_(fm, 'min_frac', 0.5);
+if ~isempty(pc), pc = pc == 1; return; end
+pc = false;
+here = fileparts(mfilename('fullpath'));
+tf = dir(fullfile(here, '..', 'src', 'sweep', '*.toml'));
+for k = 1:numel(tf)
+    txt = fileread(fullfile(tf(k).folder, tf(k).name));
+    blocks = strsplit(txt, '[[runs]]');
+    for b = 2:numel(blocks)
+        if isempty(regexp(blocks{b}, ['run_label\s*=\s*"' regexptranslate('escape', label) '"'], 'once')), continue; end
+        pc = ~isempty(regexp(blocks{b}, 'partial_cells\s*=\s*true', 'once'));
+        t = regexp(blocks{b}, 'min_frac\s*=\s*([0-9.eE+-]+)', 'tokens', 'once');
+        if ~isempty(t), ef = str2double(t{1}); end
+        if pc, desc = sprintf('partial cells, min_frac %g', ef); else, desc = 'full cells'; end
+        fprintf('  %s: %s (from %s)\n', label, desc, tf(k).name);
+        return;
+    end
+end
+warning('cape_streamfunction: %s not in the metadata or src/sweep/*.toml; assuming full bottom cells', label);
 end
 
 % ── helpers (as in cape_transport.m) ─────────────────────────────────────

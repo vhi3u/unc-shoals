@@ -1373,6 +1373,8 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
     ds.attrib["nu4"] = NU4
+    ds.attrib["partial_cells"] = Int(PARTIAL_CELLS)
+    ds.attrib["min_frac"] = MIN_FRAC
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
     ds.attrib["gs_v"] = GS_V
