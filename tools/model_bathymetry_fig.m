@@ -110,7 +110,7 @@ ax = axes(f);
 hs = surf(ax, XX', YY', ZW', ZW', 'EdgeColor', 'none', 'FaceColor', 'flat', 'Tag', 'bottom');
 hold(ax, 'on');
 surf(ax, XX', YY', ZL', 'EdgeColor', 'none', 'FaceColor', [0.62 0.52 0.38], 'Tag', 'land');
-if exist('cmocean', 'file') == 2, colormap(ax, cmocean('deep', 256)); else, colormap(ax, flipud(parula(256))); end
+if exist('cmocean', 'file') == 2, colormap(ax, flipud(cmocean('deep', 256))); else, colormap(ax, parula(256)); end   % deep water dark
 clim(ax, [min(hm(:)) 0]);
 cb = colorbar(ax); cb.Label.String = 'bottom (m)';
 daspect(ax, [1 1 1000 / o.exag]);
