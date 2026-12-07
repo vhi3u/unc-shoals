@@ -16,6 +16,8 @@
 # any depth. Reads time_avg_3d_*.nc and sweep_metadata_*.nc; needs no rerun.
 # Prints a table and writes plots/cape_streamfunction_*.png.
 # Extra MATLAB options: set OPTS, e.g. OPTS="'last', 20" ./run_cape_streamfunction.sh ...
+# The overturning is the section on the shoal axis; average over y0 +- n sigma
+# with OPTS="'band', 1". cmocean and gsw_matlab_v3_06_16 in tools/ are used if present.
 
 set -u
 if [ "$#" -lt 1 ]; then
@@ -44,6 +46,8 @@ EXTRA="${OPTS:+, ${OPTS}}"
 
 echo "=== cape streamfunction: $* ==="
 matlab -nodisplay -nosplash -r "\
+    if isfolder('cmocean'), addpath(genpath('cmocean')); end; \
+    if isfolder('gsw_matlab_v3_06_16'), addpath(genpath('gsw_matlab_v3_06_16')); end; \
     try, \
         cape_streamfunction(${LIST}${EXTRA}); \
     catch ME, \

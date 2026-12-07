@@ -17,24 +17,26 @@ function T = cape_streamfunction(runs, varargin)
 % coast, e.g. in the cape's lee. At the shelf-break line psi is the
 % alongshore transport inshore of it.
 %
-% OVERTURNING in each zone along y (upstream, cape S, cape N, lee), from u'
-% alone:
-%   Psi(x, z) = - int_zone int_{-H}^{z} u' dz' dy     [m^3/s]
-% Psi = 0 at the bottom and the surface, because u' has no depth mean. So
-% it is the zone's cross-shelf exchange flow, with its net (barotropic)
-% cross-shelf transport removed: that part is in the recirculation map and
-% in cape_transport's zone totals. Psi > 0 (solid): offshore above, onshore
-% below; Psi < 0 (dashed): onshore above, offshore below. Colour: the zone
-% mean density anomaly from a linear fit to TEOS-10 at 25 C, 36 g/kg
-% (alpha 2.94e-4 1/K, beta 7.3e-4 kg/g; for contours only).
+% OVERTURNING along the shoal axis, from u' alone, averaged over y0 +- band*sigma
+% (band = 0, the default: the single section through the shoal's axis):
+%   Psi(x, z) = - < int_{-H}^{z} u' dz' >_y          [m^2/s, per metre of coast]
+% Psi = 0 at the bottom and the surface, because u' has no depth mean, so it
+% is the cross-shelf exchange flow over the shoal with the net (barotropic)
+% cross-shelf transport removed: that part is in the recirculation map.
+% Psi > 0 (solid): offshore above, onshore below; Psi < 0 (dashed): onshore
+% above, offshore below. Colour: density (TEOS-10, gsw_rho, if the GSW toolbox
+% is on the path; otherwise a linear fit at 25 C, 36 g/kg). Gray: the bottom
+% along the axis, the shoal included. With band > 0 the average includes water
+% deeper than the axis, so contours can end at the gray.
 %
 % Printed, per run and zone (mSv):
 %   Q_bt     net cross-shelf transport through the shelf-break line (should
 %            match cape_transport's zone totals)
-%   X_brk    the overturning at the line: Psi(x_line, z) at its largest
-%            magnitude, signed. + : surface water offshore, bottom water
-%            onshore (upwelling-like exchange); - : the reverse
-%   Psi+/-   the largest overturning cells anywhere in the zone, x < x_end
+%   X_brk    the zone's overturning at the line (as Psi above, integrated
+%            over the zone): Psi(x_line, z) at its largest magnitude, signed.
+%            + : surface water offshore, bottom water onshore; - : the reverse
+%   Psi+/-   the zone's largest overturning cells, x < x_end
+% and the same X_brk, Psi+/- for the shoal-axis section (m^2/s).
 %   psi_min  the most negative recirculation on the shelf (x < x_line): the
 %            strength of flow reversed against v0 there (0: none)
 %   psi_brk  the mean of psi along the line in the zone: the alongshore
@@ -51,15 +53,17 @@ function T = cape_streamfunction(runs, varargin)
 %   'x_end'   offshore end of the plots and of Psi+/-, km (default: Lx minus
 %             the east strip)
 %   'name'    figure name (default: the run labels joined)
+%   'band'    half-width of the shoal-axis average, in units of the shoal's
+%             sigma (default 0: the axis section alone)
 %
 % BATHYMETRY, from bottom_height in the run's top_*.nc: red isobaths (-5, -10,
 % -15, -20 m) of the shoal on the psi maps (where the shoal run is more than
 % 0.5 m shallower than its cape-only twin; all of them for single runs), and
-% the shoal run's bottom along the shoal axis, y = shoal_y0, as a red line on
-% every overturning panel, so the shoal's full extent shows in each zone.
+% the bottom along the shoal axis as the gray fill of the overturning panels
+% (on the cape-only panel, the shoal run's bottom dotted red).
 %
 % Writes plots/cape_streamfunction_map_<name>.png (psi maps) and one
-% plots/cape_streamfunction_xz_<label>.png per run or pair (Psi by zone).
+% plots/cape_streamfunction_xz_<label>.png per run or pair (Psi on the shoal axis).
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -70,6 +74,7 @@ addParameter(ip, 'last', 30);
 addParameter(ip, 'strip', 20);
 addParameter(ip, 'x_end', []);
 addParameter(ip, 'name', '');
+addParameter(ip, 'band', 0);
 addParameter(ip, 'outdir', fullfile(here, '..', 'plots'));
 parse(ip, varargin{:});
 o = ip.Results;
@@ -104,6 +109,15 @@ fprintf(['mSv. Q_bt: net cross-shelf transport through the line (u > 0 offshore)
          'signed (+: offshore above, onshore below). Psi+/-: the largest overturning cells in the zone.\n' ...
          'psi_min: the most negative depth-integrated streamfunction on the shelf (flow reversed against v0).\n' ...
          'psi_brk: the alongshore transport inshore of the line.\n']);
+fprintf('\nShoal axis section (y0 +- %g sigma), m^2/s per metre of coast\n%-26s %8s %8s %8s\n', o.band, 'run', 'X_brk', 'Psi+', 'Psi-');
+for k = 1:numel(rr)
+    fprintf('%-26s %8.3f %8.3f %8.3f\n', rr{k}.label, rr{k}.metb);
+end
+if paired
+    for p = 1:size(R, 1)
+        fprintf('%-26s %8.3f %8.3f %8.3f   (shoal - cape only)\n', [R{p, 1}.label ' diff'], R{p, 1}.metb - R{p, 2}.metb);
+    end
+end
 if paired
     fprintf('\nShoal contribution = (cape + shoal) - (cape only)\n');
     fprintf('%s\n%s\n', strrep(hdr, 'run  ', 'pair '), repmat('-', 1, numel(hdr)));
@@ -123,7 +137,7 @@ map_figure_(R, paired, o, fullfile(o.outdir, sprintf('cape_streamfunction_map_%s
 for p = 1:size(R, 1)
     if paired, grp = {R{p, 1}, R{p, 2}}; else, grp = R(p); end
     png = fullfile(o.outdir, sprintf('cape_streamfunction_xz_%s.png', grp{1}.label));
-    xz_figure_(grp, zn, o, png);
+    xz_figure_(grp, o, png);
 end
 end
 
@@ -189,70 +203,86 @@ title(ax, strrep(ttl, '_', '\_'), 'FontSize', 9);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function xz_figure_(grp, zn, o, png)
+function xz_figure_(grp, o, png)
 paired = numel(grp) == 2;
 nrow = numel(grp) + paired;
-f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 1700 330 * nrow]);
-tl = tiledlayout(f, nrow, 4, 'TileSpacing', 'compact', 'Padding', 'compact');
-cm = diverging_();
-pm = max(cellfun(@(r) max(abs(r.Psi(:)), [], 'omitnan'), grp));
-sig = cell2mat(cellfun(@(r) r.sig(:), grp(:), 'UniformOutput', false));
-sl = [min(sig, [], 'omitnan'), max(sig, [], 'omitnan')];
+f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 1500 400 * nrow]);
+tl = tiledlayout(f, nrow, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+pm = max(cellfun(@(r) max(abs(r.Psb(:)), [], 'omitnan'), grp));
+rho = cell2mat(cellfun(@(r) r.rhob(:), grp(:), 'UniformOutput', false));
+sl = [min(rho, [], 'omitnan'), max(rho, [], 'omitnan')];
 if ~(diff(sl) > 0), sl = sl + [-1 1] * 1e-3; end
+cd_ = dense_();
 for k = 1:numel(grp)
     r = grp{k};
-    for z = 1:4
-        ax = nexttile(tl);
-        xz_panel_(ax, r, squeeze(r.Psi(:, :, z)), squeeze(r.sig(:, :, z)), pm, sl, [], ...
-                  sprintf('%s, %s', r.label, zn{z}), grp{1}.hb0);
-        if z == 4, cb = colorbar(ax); cb.Label.String = '\sigma anomaly (kg m^{-3})'; end
-    end
+    href = []; if k == 2, href = grp{1}.hb0; end
+    ax = nexttile(tl);
+    xz_panel_(ax, r, r.Psb, r.rhob, pm, sl, cd_, r.label, r.hb0, href, 14);
+    cb = colorbar(ax); cb.Label.String = sprintf('density (kg m^{-3})%s', r.rho_note);
 end
 if paired
     a = grp{1}; b = grp{2};
-    D = a.Psi - b.Psi;
+    D = a.Psb - b.Psb;
     dm = max(abs(D(:)), [], 'omitnan');
-    for z = 1:4
-        ax = nexttile(tl);
-        xz_panel_(ax, a, squeeze(D(:, :, z)), [], dm, [], cm, sprintf('shoal part (difference), %s', zn{z}), a.hb0);
-        if z == 4, cb = colorbar(ax); cb.Label.String = '\Delta\Psi (mSv)'; end
-    end
+    ax = nexttile(tl);
+    xz_panel_(ax, a, D, [], dm, [], diverging_(), sprintf('shoal part: %s - cape only', a.label), a.hb0, b.hb0, 10);
+    cb = colorbar(ax); cb.Label.String = '\Delta\Psi (m^2 s^{-1})';
 end
-title(tl, sprintf(['Overturning \\Psi = -\\int_{zone}\\int_{-H}^{z} u'' dz'' dy (u'' = u minus its depth mean), mSv, last %g days. ' ...
-                   'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break; red: the bottom along the shoal axis'], o.last), ...
-      'FontWeight', 'bold', 'FontSize', 10);
+if o.band > 0, wtxt = sprintf('averaged over y_0 \\pm %g\\sigma', o.band); else, wtxt = 'the section y = y_0'; end
+title(tl, {sprintf(['Overturning on the shoal axis (%s): \\Psi = -\\int_{-H}^{z} u'' dz'', u'' = u minus its depth mean, ' ...
+                    'm^2 s^{-1}, last %g days'], wtxt, o.last), ...
+           'Solid: offshore above, onshore below; dashed: the reverse. Dashed line: shelf break. Gray: the bottom on the axis'}, ...
+      'FontWeight', 'bold', 'FontSize', 11);
 exportgraphics(f, png, 'Resolution', 150);
 close(f);
 fprintf('Wrote %s\n', png);
 end
 
-function xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0)
+function xz_panel_(ax, r, P, S, pm, sl, cm, ttl, hb0, href, nlev)
 x = r.xk; z = r.zk;
 ix = x <= r.x_end / 1e3;
-P = P(ix, :)' / 1e3; pm = max(pm / 1e3, eps);
+xs = x(ix);
+zb = min(z) - 0.5 * abs(z(2) - z(1));
+P = P(ix, :)'; pm = max(pm, eps);
 if isempty(S)
-    imagesc(ax, x(ix), z, P, 'AlphaData', ~isnan(P));
-    colormap(ax, cm); clim(ax, [-pm pm]);
+    imagesc(ax, xs, z, P, 'AlphaData', ~isnan(P));
+    clim(ax, [-pm pm]);
 else
     S = S(ix, :)';
-    imagesc(ax, x(ix), z, S, 'AlphaData', ~isnan(S));
-    colormap(ax, flipud(parula)); clim(ax, sl);
+    imagesc(ax, xs, z, S, 'AlphaData', ~isnan(S));
+    clim(ax, sl);
 end
-set(ax, 'YDir', 'normal', 'Color', [0.78 0.78 0.76]);
+colormap(ax, cm);
+set(ax, 'YDir', 'normal', 'Color', [0.78 0.78 0.76], 'Layer', 'top');
 hold(ax, 'on');
-lv = nice_levels_(pm, 8);
+lv = nice_levels_(pm, nlev);
 if any(abs(P(:)) > 0)
-    contour(ax, x(ix), z, P, lv(lv > 0), 'k-', 'LineWidth', 0.8);
-    contour(ax, x(ix), z, P, lv(lv < 0), 'k--', 'LineWidth', 0.8);
+    contour(ax, xs, z, P, lv(lv > 0), 'k-', 'LineWidth', 0.7);
+    contour(ax, xs, z, P, lv(lv < 0), 'k--', 'LineWidth', 0.7);
+end
+if ~isempty(hb0)
+    hz = hb0(ix); hz = min(hz(:), 0);
+    patch(ax, [xs; flipud(xs)], [hz; zb * ones(numel(xs), 1)], [0.78 0.78 0.76], ...
+          'EdgeColor', 'none');
+    plot(ax, xs, hz, 'k-', 'LineWidth', 0.9);
+end
+if ~isempty(href)
+    plot(ax, xs, min(href(ix), 0), ':', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.6);
 end
 xline(ax, r.x_line / 1e3, '--', 'Color', [0.15 0.15 0.15]);
-if ~isempty(hb0)
-    hz = hb0(ix); hz(hz >= 0) = 0;                        % land drawn at z = 0
-    plot(ax, x(ix), hz, '-', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.6);
-end
-ylim(ax, [min(z) - 0.5 * abs(z(2) - z(1)), 0]);
+xlim(ax, [0 max(xs)]); ylim(ax, [zb 0]);
 xlabel(ax, 'x (km)'); ylabel(ax, 'z (m)');
-title(ax, sprintf('%s  (|\\Psi| \\leq %.2f mSv)', strrep(ttl, '_', '\_'), pm), 'FontSize', 9);
+title(ax, sprintf('%s   (|\\Psi| \\leq %.3g m^2 s^{-1}, contour step %.2g)', strrep(ttl, '_', '\_'), pm, lv(2) - lv(1)), 'FontSize', 10);
+end
+
+function cm = dense_()
+% cmocean 'dense' if it is on the path; otherwise a close copy of its anchors
+if exist('cmocean', 'file') == 2
+    cm = cmocean('dense'); return;
+end
+a = [0.902 0.945 0.945; 0.690 0.851 0.886; 0.541 0.722 0.902; 0.459 0.565 0.910; ...
+     0.471 0.380 0.835; 0.451 0.231 0.675; 0.373 0.110 0.471; 0.212 0.055 0.212];
+cm = interp1(linspace(0, 1, size(a, 1)), a, linspace(0, 1, 256));
 end
 
 function hs = shoal_isobaths_(grp)
@@ -329,6 +359,23 @@ H = sum(wet .* DZ, 3);                                   % wet depth (nx, ny)
 U = sum(u .* DZ, 3); V = sum(v .* DZ, 3);                % m^2/s
 r.wet2d = H > 0;
 
+% bathymetry: bottom_height (nx, ny) from top_*.nc; the profile along y0
+r.hb = []; r.hb0 = [];
+ftop = dir(fullfile(d, 'top_*.nc'));
+if ~isempty(ftop)
+    try
+        hb = double(ncread(fullfile(d, ftop(1).name), 'bottom_height'));
+        hb = hb(:, :, 1, 1);
+        if isequal(size(hb), [nx ny])
+            r.hb = hb;
+            [~, j0] = min(abs(y - r.y0));
+            r.hb0 = hb(:, j0);
+        end
+    catch
+    end
+end
+if isempty(r.hb), warning('cape_streamfunction: no bottom_height in %s/top_*.nc; no bathymetry drawn', d); end
+
 % recirculation
 r.psi = cumsum(V * dx, 1);                               % m^3/s, 0 at x = 0
 r.psi(~r.wet2d) = NaN;
@@ -365,22 +412,30 @@ for k = 1:4
 end
 r.xk = x / 1e3; r.ykm = y / 1e3; r.zk = z;
 
-% bathymetry: bottom_height (nx, ny) from top_*.nc; the profile along y0
-r.hb = []; r.hb0 = [];
-ftop = dir(fullfile(d, 'top_*.nc'));
-if ~isempty(ftop)
-    try
-        hb = double(ncread(fullfile(d, ftop(1).name), 'bottom_height'));
-        hb = hb(:, :, 1, 1);
-        if isequal(size(hb), [nx ny])
-            r.hb = hb;
-            [~, j0] = min(abs(y - r.y0));
-            r.hb0 = hb(:, j0);
-        end
-    catch
-    end
+% overturning on the shoal axis: y0 +- band*sigma, or the nearest row
+if o.band > 0
+    jb = abs(y - r.y0) <= o.band * sigma;
+else
+    [~, j0] = min(abs(y - r.y0)); jb = false(ny, 1); jb(j0) = true;
 end
-if isempty(r.hb), warning('cape_streamfunction: no bottom_height in %s/top_*.nc; no bathymetry drawn', d); end
+Uy = squeeze(mean(up(:, jb, :), 2));                     % (nx, nz), m/s
+P = zeros(nx, nz);
+P(:, kz) = -cumsum(Uy(:, kz) .* dz(kz)', 2);             % m^2/s
+wz = squeeze(any(wet(:, jb, :), 2));
+P(~wz) = NaN;
+r.Psb = P;
+Tz = Tm(:, jb, :); Sz = Sm(:, jb, :); wk = wet(:, jb, :);
+Tz(~wk) = NaN; Sz(~wk) = NaN;
+Tz = squeeze(mean(Tz, 2, 'omitnan')); Sz = squeeze(mean(Sz, 2, 'omitnan'));
+if exist('gsw_rho', 'file') == 2
+    r.rhob = gsw_rho(Sz, Tz, -repmat(z', nx, 1)); r.rho_note = '';
+else
+    r.rhob = 1024 + 1025 * (-alpha * (Tz - 25) + beta * (Sz - 36)); r.rho_note = ', linear EOS';
+end
+pl = P(ixl, :); [~, i] = max(abs(pl)); Xb = pl(i); if isempty(Xb) || isnan(Xb), Xb = 0; end
+Pin = P(x <= r.x_end, :);
+r.metb = [Xb, max([Pin(:); 0], [], 'omitnan'), min([Pin(:); 0], [], 'omitnan')];
+
 end
 
 % ── helpers (as in cape_transport.m) ─────────────────────────────────────
