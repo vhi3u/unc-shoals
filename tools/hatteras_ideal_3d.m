@@ -15,7 +15,7 @@ function p = hatteras_ideal_3d(varargin)
 %       style of diamond_shoals_3d (150x, isobaths -5 -10 -15 -20 -30)
 %   <outdir>/hatteras_ideal_profiles.png  along the axis, across it, and
 %       normal to each coast: real against idealized
-% The idealized bottom is shown WITH the model's 5 m minimum depth.
+% The idealized bottom meets the land at z = 0 (no minimum depth).
 % Returns the parameters.
 
 here = fileparts(mfilename('fullpath'));
@@ -54,7 +54,7 @@ S = XE * es(1) + YN * es(2); N = XE * en(1) + YN * en(2);
 p = hatteras_ideal();
 for f = fieldnames(o.p)', p.(f{1}) = o.p.(f{1}); end
 if o.fit && isempty(fieldnames(o.p))
-    names = {'z_sh', 'L', 's_b', 'w_b', 'z_0', 'slope', 's_tip', 'taper', 'sigma', 'half_angle'};
+    names = {'z_sh', 'L', 's_b', 'w_b', 'slope', 's_tip', 'taper', 'sigma', 'half_angle'};   % z_c = z_0 = 0: no step at the coast
     Zc = max(Zr, p.z_deep);                              % the real bottom, cut at the model floor
     use = abs(S) <= 35 & abs(N) <= 40 & Zr < 0 & ~isnan(Zr) & S <= 30;
     pf = p; pf.z_min = -inf;
@@ -75,7 +75,7 @@ fprintf('over the real shelf (0 > z > -30 m): rms ideal - real %.2f m, mean %.2f
 f = figure('Color', 'w', 'Position', [40 40 1900 800], 'Name', 'Hatteras: real and idealized');
 tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 draw_(nexttile(tl), XE, YN, Zr, o, 'GEBCO (smoothed 1 km)', S, N, p);
-draw_(nexttile(tl), XE, YN, Zi, o, sprintf('idealized (hatteras\\_ideal.m), 5 m minimum depth'), S, N, p);
+draw_(nexttile(tl), XE, YN, Zi, o, sprintf('idealized (hatteras\\_ideal.m), continuous to z = 0'), S, N, p);
 title(tl, sprintf('Cape Hatteras and Diamond Shoals, real and idealized: vertical exaggeration %dx, deeper than %d m drawn at %d m', ...
                   o.vexag, -o.zfloor, o.zfloor), 'FontWeight', 'bold');
 if ~isfolder(o.outdir), mkdir(o.outdir); end

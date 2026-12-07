@@ -171,3 +171,94 @@ end
 Absolute x of the shelf break, for placing the inflow jet's offshore edge.
 """
 diamond_shelf_break_x(; break_distance=22e3, cape_length=0.0) = cape_length + break_distance
+
+# ═════════════════════════════════════════════════════════════════════════
+# CAPE PROFILE bathymetry (SWEEP_BATHY = "capeprofile", 2026-12-07): the same
+# cape and shoal, built so the land runs into the shelf with no step.
+#
+# Every y-transect is ONE offshore profile in x, starting at that transect's
+# coast x_coast(y) (the cape: cape_length at y0, back to 0 at y0 +- half_base,
+# half_base = cape_length / tan(cape_angle)):
+#   shelf     Zsh (1 - exp(-xi / shoreface_L)), xi = x - x_coast(y): 0 m at the
+#             coast, steepest there (the GEBCO shoreface; no minimum depth)
+#   break     (h_deep - Zsh) (1 + tanh((x - x_break) / rise_width)) / 2, at
+#             x_break = cape_length + break_distance
+#   shoal     lifts the bottom toward the crest line, Gaussian across (sigma):
+#             crest(s) = [Zs + (tip_depth - Zs) s / crest_length] (1 - exp(-s / shoulder_length))
+#             for 0 <= s <= crest_length (s = x - cape_length), so the crest
+#             leaves the point at 0 m and reaches Zs within ~shoulder_length;
+#             cosine taper over taper_length beyond the crest, and over
+#             taper_length inshore of the point; never deepens the bottom.
+#             Zs = tip_depth = h_deep: no shoal (the cape-only twin).
+# Defaults: least-squares fit to GEBCO with the crest and coast at 0 m
+# (tools/hatteras_ideal_3d.m; rms 4.0 m over the real shelf). cape_angle is
+# the coasts' angle to the y axis (34 deg = 56 deg to the shoal axis; the
+# "diamond" bathymetry used 45).
+# ═════════════════════════════════════════════════════════════════════════
+
+@inline function _cp_bottom(x, y, y0, cape_length, half_base, Zs, tip_depth, crest_length, shoulder_length,
+                            taper_length, sigma, Zsh, shoreface_L, x_break, rise_width, h_deep, shoal)
+    xc = ds_coast_x(y, y0, cape_length, half_base)
+    xi = x - xc
+    xi < 0 && return 0.0                                  # land
+
+    zb = Zsh * (1 - exp(-xi / shoreface_L)) + (h_deep - Zsh) * ds_step(x, x_break, rise_width)
+    shoal || return zb
+
+    s = x - cape_length
+    sc = clamp(s, 0.0, crest_length)
+    crest = (Zs + (tip_depth - Zs) * sc / crest_length) * (1 - exp(-max(s, 0.0) / shoulder_length))
+    t = if s > crest_length
+        u = min((s - crest_length) / taper_length, 1.0)
+        0.5 * (1 + cos(π * u))
+    elseif s < 0
+        u = min(-s / taper_length, 1.0)
+        0.5 * (1 + cos(π * u))
+    else
+        1.0
+    end
+    return zb + max(0.0, crest - zb) * t * exp(-((y - y0)^2) / (2 * sigma^2))
+end
+
+"""
+    dshoal_capeprofile_bottom(Ly; kwargs...)
+
+`bottom(x, y)` for the "capeprofile" bathymetry (see the block above). Keywords:
+
+  Zs = 0.0                crest depth just off the cape point (reached over ~shoulder_length)
+  tip_depth = -14.8       crest depth at the end of the crest
+  crest_length = 17e3     length of the crest from the point
+  shoulder_length = 1e3   e-folding length of the crest's drop from 0 m at the point
+  taper_length = 5.6e3    cosine taper beyond the crest (and inshore of the point)
+  sigma = 4.4e3           along-shore Gaussian width
+  Zsh = -26.3             shelf depth far from the coast
+  shoreface_L = 4.7e3     shoreface e-folding distance (along x, from each coast)
+  break_distance = 21.7e3 shelf break centre, from the cape point
+  rise_width = 5.7e3      tanh half-width of the break
+  h_deep = -50.0          below the break (the domain floor)
+  cape_length = 25e3      how far the cape's point stands out from x = 0
+  cape_angle = 34.0       the coasts' angle to the y axis (deg)
+  shoal_y0 = Ly / 2       along-shore centre of the shoal and the cape
+"""
+function dshoal_capeprofile_bottom(Ly;
+    Zs=0.0, tip_depth=-14.8, crest_length=17e3, shoulder_length=1e3, taper_length=5.6e3, sigma=4.4e3,
+    Zsh=-26.3, shoreface_L=4.7e3, break_distance=21.7e3, rise_width=5.7e3, h_deep=-50.0,
+    cape_length=25e3, cape_angle=34.0, shoal_y0=nothing)
+
+    y0 = isnothing(shoal_y0) ? Ly / 2 : Float64(shoal_y0)
+    cape_length = Float64(cape_length)
+    half_base = cape_length > 0 ? cape_length / tand(cape_angle) : 1.0
+    x_break = cape_length + break_distance
+    shoal = !(Zs <= h_deep && tip_depth <= h_deep)
+
+    cape_length > 0 && (y0 - half_base < 0 || y0 + half_base > Ly) &&
+        error("the cape's base ($(round(2 * half_base / 1e3, digits=1)) km wide at y0 = $(y0 / 1e3) km) does not fit in Ly = $(Ly / 1e3) km")
+    shoal && crest_length + taper_length > break_distance + 2 * rise_width &&
+        @warn "the shoal's taper ends past the shelf break"
+
+    bottom(x, y) = _cp_bottom(x, y, y0, cape_length, half_base, Float64(Zs), Float64(tip_depth),
+                              Float64(crest_length), Float64(shoulder_length), Float64(taper_length),
+                              Float64(sigma), Float64(Zsh), Float64(shoreface_L), x_break,
+                              Float64(rise_width), Float64(h_deep), shoal)
+    return bottom
+end
