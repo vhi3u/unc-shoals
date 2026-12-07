@@ -55,7 +55,7 @@ T = cell2table(rows, 'VariableNames', {'case', 'z_s3', 'z_end', 'tip_depth', 'L_
 disp(T);
 
 % ── plots: one row per knob, the axis and the cross-section at s = 8 km ──
-knobs = {'Zs', 'tip_depth', 'sigma', 'Zsh'};   % the cape and the crest length are fixed
+knobs = {'Zs', 'sigma', 'Zsh'};   % the cape, the crest length and the tip depth are fixed
 f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 1500 1500]);
 tl = tiledlayout(f, numel(knobs), 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 [~, i8] = min(abs(x - xc - 8));

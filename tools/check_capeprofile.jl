@@ -18,7 +18,6 @@ y0 = 60e3
 x = collect(dx/2:dx:Lx); y = collect(dx/2:dx:Ly)
 
 knobs = [("Zs", [0.0, -5.0, -10.0]),
-         ("tip_depth", [-10.0, -14.8, -20.0]),
          ("sigma", [2.5e3, 4.4e3, 8e3]),
          ("Zsh", [-20.0, -26.3, -35.0])]
 cases = Any[("base", "defaults", NamedTuple())]
