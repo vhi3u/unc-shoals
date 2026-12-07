@@ -26,7 +26,7 @@ function [T, R] = cape_streamfunction(runs, varargin)
 % Psi > 0 (solid): offshore above, onshore below; Psi < 0 (dashed): onshore
 % above, offshore below. Colour: density (TEOS-10, gsw_rho, if the GSW toolbox
 % is on the path; otherwise a linear fit at 25 C, 36 g/kg). Gray: the bottom
-% along the axis, the shoal included. Cells are weighted by their wet thickness
+% along the axis (the model's immersed cells, the shoal included). Cells are weighted by their wet thickness
 % (partial cells: from bottom_height and min_frac, read from the metadata or
 % the run's src/sweep/*.toml entry); Psi sits on the cell faces with Psi = 0
 % at the bottom of each column, interpolated to dz/4 for the contours.
@@ -259,7 +259,11 @@ xs = x(ix);
 zb = min(z) - 0.5 * abs(z(2) - z(1));
 P = P(ix, :)'; pm = max(pm, eps);
 if isempty(S)
-    imagesc(ax, xs, zf, P, 'AlphaData', ~isnan(P));
+    % the model's cells: a cell is gray only if it holds no water at all
+    wc = double(r.wetb(ix, :)');
+    wf = interp1(z, wc, min(max(zf, min(z)), max(z)), 'nearest') > 0;
+    Pc = P; Pc(~wf) = NaN; Pc(wf & isnan(Pc)) = 0;
+    imagesc(ax, xs, zf, Pc, 'AlphaData', ~isnan(Pc));
     clim(ax, [-pm pm]);
 else
     S = S(ix, :)';
@@ -273,11 +277,6 @@ lv = nice_levels_(pm, nlev); step = lv(2) - lv(1);
 if any(abs(P(:)) > 0)
     contour(ax, xs, zf, P, lv(lv > 0), 'k-', 'LineWidth', 0.7);
     contour(ax, xs, zf, P, lv(lv < 0), 'k--', 'LineWidth', 0.7);
-end
-if ~isempty(hb0)
-    hz = hb0(ix); hz = min(hz(:), 0);
-    patch(ax, [xs; flipud(xs)], [hz; zb * ones(numel(xs), 1)], [0.9 0.9 0.9], 'EdgeColor', 'none');
-    plot(ax, xs, hz, 'k-', 'LineWidth', 0.8);
 end
 if ~isempty(href)
     plot(ax, xs, min(href(ix), 0), ':', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.4);
@@ -462,6 +461,8 @@ for i = 1:nx
     P(i, in) = interp1(zz, pf, r.zf(in));
 end
 r.Psb = P;
+[~, jax] = min(abs(y - r.y0));
+r.wetb = squeeze(wet(:, jax, :));                        % the model's wet cells on the axis (nx, nz)
 Tz = Tm(:, jb, :); Sz = Sm(:, jb, :); wk = wet(:, jb, :);
 Tz(~wk) = NaN; Sz(~wk) = NaN;
 Tz = squeeze(mean(Tz, 2, 'omitnan')); Sz = squeeze(mean(Sz, 2, 'omitnan'));
