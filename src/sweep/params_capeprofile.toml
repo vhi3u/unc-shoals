@@ -39,6 +39,11 @@
 # strip with eta_geo, z0 = 2.5e-4 m with the log law per bottom cell,
 # PartialCellBottom min_frac 0.5, biharmonic nu4 = kappa4 = 4.5e4 m^4/s
 # (removes the grid-scale offshore noise), 250 m x 1 m, 50 days, cape dye.
+# New here: offshore_free_slip. The drag acts on the shelf and shoal only:
+# full shallower than |Zsh| + 5 = 31.3 m, none deeper than 41.3 m, the 50 m
+# floor free slip (a real floor past the break is hundreds of metres down).
+# With nu4 handling the grid-scale noise, drag on the artificial floor is no
+# longer needed to damp it.
 # The jet's offshore edge sits at the break, x = 25 + 21.7 = 46.7 km.
 #
 # NEW HERE, UNTESTED: no minimum depth. The coast is at z = 0, so ~700 water
@@ -95,6 +100,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -135,6 +141,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -175,6 +182,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -215,6 +223,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -255,6 +264,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -295,6 +305,7 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
 
@@ -335,5 +346,6 @@ cape_dye = true
 partial_cells = true
 min_frac = 0.5
 drag_per_cell = true
+offshore_free_slip = true
 z0 = 0.00025
 nu4 = 45000.0
