@@ -23,7 +23,8 @@ function T = capeprofile_vs_gebco(varargin)
 here = fileparts(mfilename('fullpath'));
 ip = inputParser;
 addParameter(ip, 'Zs', [0 -5 -10 -15]);
-addParameter(ip, 'Ls', [10 15 17 20]);
+addParameter(ip, 'Ls', [10 15 20]);
+addParameter(ip, 'Ls0', 15);                       % crest length held in the other rows, km
 addParameter(ip, 'Zsh', [-20 -25 -30]);           % drawn for reference only
 addParameter(ip, 'sigma', 4.4);
 addParameter(ip, 'file', fullfile(here, '..', 'GEBCO_27_Nov_2026_00de4bdb7f16', 'gebco_2026_n36.0095_s35.007_w-76.0_e-75.0.nc'));
@@ -50,7 +51,7 @@ es = [sind(o.axis_az) cosd(o.axis_az)]; en = [sind(o.axis_az - 90) cosd(o.axis_a
 real_sn = @(s, n) reshape(Fr(s(:) * es(2) + n(:) * en(2), s(:) * es(1) + n(:) * en(1)), size(s));
 
 % ── model ────────────────────────────────────────────────────────────────
-p0 = capeprofile_bottom(); p0.sigma = o.sigma;
+p0 = capeprofile_bottom(); p0.sigma = o.sigma; p0.crest_length = o.Ls0;
 gap = p0.break_distance - p0.crest_length;
 mod_sn = @(p, s, n) capeprofile_bottom(p.cape_length + s, p.y0 + n, p);
 

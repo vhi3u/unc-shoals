@@ -3,7 +3,7 @@ function capeprofile_sweep_3d(varargin)
 %
 % The capeprofile bathymetry sweep as interactive subplots: one row per knob,
 % one column per value, each varied with the others held at the GEBCO fit
-% (Zs 0 m, Ls 17 km, sigma 4.4 km, Zsh -26.3 m). All 3-D panels share one
+% (Zs 0 m, sigma 4.4 km, Zsh -26.3 m), the crest length at 'Ls0' (15 km). All 3-D panels share one
 % camera: rotate one and they all turn. Opens two figures:
 %   1  3-D, knobs x values
 %   2  profiles per knob: x-z along the shoal axis and y-z across it 8 km off
@@ -11,8 +11,9 @@ function capeprofile_sweep_3d(varargin)
 %
 % The knobs (values):
 %   'Zs'     shoal depth: the crest just off the cape point, m ([0 -5 -10 -15])
-%   'Ls'     shoal (crest) length from the cape point, km ([10 15 17 20]; Diamond
-%            17; 20 puts the tip at the break)
+%   'Ls'     shoal (crest) length from the cape point, km ([10 15 20]; Diamond's
+%            fit 17; 20 puts the tip at the break)
+%   'Ls0'    the crest length held in the other rows, km (15)
 %   'Zsh'    shelf depth, m (not swept unless in 'knobs'; [-20 -25 -30])
 %   'sigma'  along-shore Gaussian width, km (4.4, not swept unless in 'knobs')
 %   'knobs'  which rows to draw ({'Zs', 'Ls'}: the shelf and cape stay at the
@@ -31,7 +32,8 @@ function capeprofile_sweep_3d(varargin)
 
 ip = inputParser;
 addParameter(ip, 'Zs', [0 -5 -10 -15]);
-addParameter(ip, 'Ls', [10 15 17 20]);
+addParameter(ip, 'Ls', [10 15 20]);
+addParameter(ip, 'Ls0', 15);                       % crest length held in the other rows, km
 addParameter(ip, 'Zsh', [-20 -25 -30]);
 addParameter(ip, 'sigma', 4.4);
 addParameter(ip, 'knobs', {'Zs', 'Ls'});
@@ -48,7 +50,7 @@ knobs = o.knobs;
 field = struct('Zs', 'Zs', 'Ls', 'crest_length', 'Zsh', 'Zsh', 'sigma', 'sigma');
 labels = struct('Zs', 'shoal depth Zs = %g m', 'Ls', 'shoal length Ls = %g km', ...
                 'Zsh', 'shelf depth Zsh = %g m', 'sigma', '\\sigma = %g km');
-p0 = capeprofile_bottom();                       % the GEBCO fit
+p0 = capeprofile_bottom(); p0.crest_length = o.Ls0;   % the GEBCO fit, crest at Ls0
 if ~ismember('sigma', knobs), p0.sigma = o.sigma; end
 gap = p0.break_distance - p0.crest_length;       % crest end to break, 4.7 km in the fit
 setp = @(p, k, v) brk_(setfield(p, field.(k), v), o.break_with_crest, gap); %#ok<SFLD>

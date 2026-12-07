@@ -13,11 +13,12 @@
 # (tools/capeprofile_vs_gebco.m).
 #
 # THE SWEEP. The cape and shelf are held at that fit; only the shoal changes,
-# one knob at a time from the fit (Zs 0 m, crest_length 17 km):
-#   Zs            crest depth at the cape point: 0, -5, -10, -15 m
-#   crest_length  the crest from the point: 10, 15, 17, 20 km. 17 is Diamond
-#                 (its crest ends 4.7 km before the break centre; the real one
-#                 3.5 km before); 20 puts the tip at the break (1.7 km), the
+# one knob at a time from Zs 0 m, crest_length 15 km:
+#   Zs            crest depth at the cape point: 0, -5, -10, -15 m (at 15 km)
+#   crest_length  the crest from the point: 10, 15, 20 km (at Zs 0). Diamond's
+#                 fit is 17 (its crest ends 3.5 km before the real break);
+#                 15 ends 6.7 km before the model's break centre, 10 ends
+#                 11.7 km before it; 20 puts the tip at the break (1.7 km), the
 #                 longest before the crest runs out over the slope. The real
 #                 Carolina cape shoals are ~17-26 km (tools/carolina_shoals.m);
 #                 the sweep keeps Hatteras' narrow shelf, the only one of the
@@ -28,8 +29,8 @@
 # 5.7 km, cape 25 km at 34 deg to the y axis. tools/capeprofile_sweep_3d.m
 # draws them; tools/carolina_shoals.m measures Diamond, Lookout and Frying Pan
 # against them.
-# The shelf is the same in every run, so one cape-only twin (run 8) serves
-# all seven shoals: the shoal's effect is each run minus run 8.
+# The shelf is the same in every run, so one cape-only twin (run 7) serves
+# all six shoals: the shoal's effect is each run minus run 7.
 #
 # FORCING AND NUMERICS: the roughness sweep's production settings
 # (src/sweep/params_roughness.toml and its results note): v0 = 0.075 m/s
@@ -42,31 +43,30 @@
 #
 # NEW HERE, UNTESTED: no minimum depth. The coast is at z = 0, so ~700 water
 # columns are under 1 m deep (0.3%); with min_frac 0.5 the thinnest is 0.5 m,
-# one cell. Run 9 is a 2-day smoke test of the base case: submit it first.
+# one cell. Run 8 is a 2-day smoke test of run 1: submit it first.
 #
-#   1  CP_Zs0_L17     the fit (Diamond)        } Zs at crest_length 17 km
-#   2  CP_Zs5_L17     Zs = -5                  }
-#   3  CP_Zs10_L17    Zs = -10                 }
-#   4  CP_Zs15_L17    Zs = -15 (a flat crest)  }
-#   5  CP_Zs0_L10     crest_length 10 km       } crest_length at Zs 0 (17: run 1)
-#   6  CP_Zs0_L15     crest_length 15 km       }
-#   7  CP_Zs0_L20     crest_length 20 km       }
-#   8  CP_cape        cape only (Zs = tip_depth = -50): the twin for runs 1-7
-#   9  CP_test        run 1 for 2 days (smoke test)
+#   1  CP_Zs0_L15     Zs 0, crest 15 km        } Zs at crest_length 15 km
+#   2  CP_Zs5_L15     Zs = -5                  }
+#   3  CP_Zs10_L15    Zs = -10                 }
+#   4  CP_Zs15_L15    Zs = -15 (a flat crest)  }
+#   5  CP_Zs0_L10     crest_length 10 km       } crest_length at Zs 0 (15: run 1)
+#   6  CP_Zs0_L20     crest_length 20 km       }
+#   7  CP_cape        cape only (Zs = tip_depth = -50): the twin for runs 1-6
+#   8  CP_test        run 1 for 2 days (smoke test)
 #
 # Submit (plain qsub):
-#   qsub src/sweep/submit_capeprofile_test_derecho.pbs.template   run 9, develop queue
-#   qsub src/sweep/submit_capeprofile_derecho.pbs.template        runs 1-8, main queue
+#   qsub src/sweep/submit_capeprofile_test_derecho.pbs.template   run 8, develop queue
+#   qsub src/sweep/submit_capeprofile_derecho.pbs.template        runs 1-7, main queue
 # Read: tools/cape_transport.m, each shoal run against CP_cape.
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
-run_label = "CP_Zs0_L17"
+run_label = "CP_Zs0_L15"
 bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = 0.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -101,12 +101,12 @@ z0 = 0.00025
 nu4 = 45000.0
 
 [[runs]]
-run_label = "CP_Zs5_L17"
+run_label = "CP_Zs5_L15"
 bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = -5.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -141,12 +141,12 @@ z0 = 0.00025
 nu4 = 45000.0
 
 [[runs]]
-run_label = "CP_Zs10_L17"
+run_label = "CP_Zs10_L15"
 bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = -10.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -181,12 +181,12 @@ z0 = 0.00025
 nu4 = 45000.0
 
 [[runs]]
-run_label = "CP_Zs15_L17"
+run_label = "CP_Zs15_L15"
 bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = -15.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -227,46 +227,6 @@ cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
 crest_length = 10000.0
-Zs = 0.0
-shoulder_length = 1000.0
-taper_length = 5600.0
-sigma = 4400.0
-Zsh = -26.3
-shoreface_L = 4700.0
-break_distance = 21700.0
-rise_width = 5700.0
-h_deep = -50.0
-Lx = 95000.0
-Ly = 160000.0
-shoal_y0 = 60000.0
-open_y = true
-outflow_sponge = true
-outflow_sponge_v = false
-east_sponge_width = 15000.0
-east_sponge_days = 0.5
-east_eta_geo = true
-sim_days = 50.0
-v0 = 0.075
-wind_stress = 0.0
-strat_scale_T = 8.59
-strat_scale_S = 1.0
-dx = 250.0
-dz = 1.0
-bounded_tracers = true
-cape_dye = true
-partial_cells = true
-min_frac = 0.5
-drag_per_cell = true
-z0 = 0.00025
-nu4 = 45000.0
-
-[[runs]]
-run_label = "CP_Zs0_L15"
-bathy = "capeprofile"
-cape_length = 25000.0
-cape_angle = 34.0
-tip_depth = -14.8
-crest_length = 15000.0
 Zs = 0.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -346,7 +306,7 @@ bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -50.0
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = -50.0
 shoulder_length = 1000.0
 taper_length = 5600.0
@@ -386,7 +346,7 @@ bathy = "capeprofile"
 cape_length = 25000.0
 cape_angle = 34.0
 tip_depth = -14.8
-crest_length = 17000.0
+crest_length = 15000.0
 Zs = 0.0
 shoulder_length = 1000.0
 taper_length = 5600.0
