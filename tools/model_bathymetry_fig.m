@@ -20,8 +20,8 @@ function [hb, xf, yf] = model_bathymetry_fig(run, varargin)
 %   'exag'    vertical exaggeration, x and y in km and z in m (default 1000:
 %             1 m of depth is drawn as 1 km)
 %
-% Writes <outdir>/model_bathymetry_<label>.fig. Land (bottom >= 0) is a
-% separate brown surface. Open it with openfig(...); for the cell edges on a
+% Writes <outdir>/model_bathymetry_<label>.fig. Land (bottom >= 0) is brown,
+% in the same surface. Open it with openfig(...); for the cell edges on a
 % zoomed view: set(findobj(gcf, 'Tag', 'bottom'), 'EdgeColor', 'k')
 
 here = fileparts(mfilename('fullpath'));
@@ -101,18 +101,20 @@ land = hm >= 0;
 fprintf('  x %g-%g km (%d), y %g-%g km (%d), %d levels, bottom %.2f to %.2f m\n', ...
         xf(1)/1e3, xf(end)/1e3, numel(x), yf(1)/1e3, yf(end)/1e3, numel(y), numel(zf) - 1, min(hm(:)), max(hm(~land)));
 
-% flat tiles: every cell gets its own four corners
-[XX, YY, ZZ] = tiles_(xf / 1e3, yf / 1e3, hm);
-ZL = ZZ; ZL(~tiles_mask_(land)) = NaN;                   % land
-ZW = ZZ; ZW(tiles_mask_(land)) = NaN;                    % water
+% One surface, so the walls between land and water (the 5 m coastal cliff)
+% are drawn too. Land gets the first colormap entry (brown): its colour value
+% sits one bin below the water's range. x and y stay vectors: a .fig with
+% full X/Y matrices takes minutes to open.
+[xs, ys, ZZ] = tiles_(xf / 1e3, yf / 1e3, hm);
+if exist('cmocean', 'file') == 2, cw = flipud(cmocean('deep', 255)); else, cw = parula(255); end   % deep water dark
+zlo = min(hm(:)); bin = (0 - zlo) / size(cw, 1);
+CC = ZZ; CC(tiles_mask_(land)) = zlo - bin / 2;
 f = figure('Color', 'w', 'Position', [100 100 1200 800], 'Name', label);
 ax = axes(f);
-hs = surf(ax, XX', YY', ZW', ZW', 'EdgeColor', 'none', 'FaceColor', 'flat', 'Tag', 'bottom');
-hold(ax, 'on');
-surf(ax, XX', YY', ZL', 'EdgeColor', 'none', 'FaceColor', [0.62 0.52 0.38], 'Tag', 'land');
-if exist('cmocean', 'file') == 2, colormap(ax, flipud(cmocean('deep', 256))); else, colormap(ax, parula(256)); end   % deep water dark
-clim(ax, [min(hm(:)) 0]);
-cb = colorbar(ax); cb.Label.String = 'bottom (m)';
+hs = surf(ax, xs, ys, ZZ', CC', 'EdgeColor', 'none', 'FaceColor', 'flat', 'Tag', 'bottom');
+colormap(ax, [0.62 0.52 0.38; cw]);
+clim(ax, [zlo - bin, 0]);
+cb = colorbar(ax); cb.Label.String = 'bottom (m)'; cb.Limits = [zlo 0];
 daspect(ax, [1 1 1000 / o.exag]);
 xlabel(ax, 'x (km)'); ylabel(ax, 'y (km)'); zlabel(ax, 'z (m)');
 if pc, desc = sprintf('partial cells, min_frac %g', ef); else, desc = 'full cells'; end
@@ -130,12 +132,11 @@ fprintf('Wrote %s\n', out);
 if nargout == 0, clear hb xf yf; end
 end
 
-function [XX, YY, ZZ] = tiles_(xf, yf, h)
-% (2nx, 2ny) node arrays: cell (i, j) spans nodes 2i-1:2i, 2j-1:2j, all at h(i, j)
+function [xs, ys, ZZ] = tiles_(xf, yf, h)
+% node vectors (2nx, 2ny) and heights: cell (i, j) spans nodes 2i-1:2i, 2j-1:2j, all at h(i, j)
 nx = numel(xf) - 1; ny = numel(yf) - 1;
 xs = reshape([xf(1:nx)'; xf(2:nx+1)'], [], 1);
 ys = reshape([yf(1:ny)'; yf(2:ny+1)'], [], 1);
-[XX, YY] = ndgrid(xs, ys);
 ZZ = kron(h, ones(2));
 end
 
