@@ -57,14 +57,14 @@ function [T, R] = cape_streamfunction(runs, varargin)
 %   'x_end'   offshore end of the plots and of Psi+/-, km (default: Lx minus
 %             the east strip)
 %   'name'    figure name (default: the run labels joined)
+%   'isobath' depth of the bathymetry contour on the psi maps, m (default -5)
 %   'band'    half-width of the shoal-axis average, in units of the shoal's
 %             sigma (default 0: the axis section alone)
 %
-% BATHYMETRY, from bottom_height in the run's top_*.nc: red isobaths (-5, -10,
-% -15, -20 m) of the shoal on the psi maps (where the shoal run is more than
-% 0.5 m shallower than its cape-only twin; all of them for single runs), and
-% the bottom along the shoal axis as the gray fill of the overturning panels
-% (on the cape-only panel, the shoal run's bottom dotted red).
+% BATHYMETRY, from bottom_height in the run's top_*.nc: one red isobath
+% ('isobath', default -5 m) of the shoal run on every psi map, and
+% the model's immersed cells on the shoal axis as the gray of the overturning
+% panels (cape only, shoal, shoal - cape, left to right).
 %
 % Writes plots/cape_streamfunction_map_<name>.png (psi maps) and one
 % plots/cape_streamfunction_xz_<label>.png per run or pair (Psi on the shoal axis).
@@ -79,6 +79,7 @@ addParameter(ip, 'strip', 20);
 addParameter(ip, 'x_end', []);
 addParameter(ip, 'name', '');
 addParameter(ip, 'band', 0);
+addParameter(ip, 'isobath', -5);
 addParameter(ip, 'outdir', fullfile(here, '..', 'plots'));
 parse(ip, varargin{:});
 o = ip.Results;
@@ -155,7 +156,7 @@ cm = diverging_();
 pm = max(cellfun(@(r) max(abs(r.psi(r.show_xy)), [], 'omitnan'), R(:)));
 for p = 1:np
     if paired, grp = {R{p, 1}, R{p, 2}}; else, grp = R(p); end
-    hs = shoal_isobaths_(grp);
+    hs = grp{1}.hb;                                      % the shoal run's bottom
     for k = 1:numel(grp)
         r = grp{k};
         ax = nexttile(tl);
@@ -169,8 +170,8 @@ for p = 1:np
         psi_panel_(ax, a, d, dm, cm, sprintf('shoal part: %s - cape only', a.label), hs);
     end
 end
-title(tl, sprintf(['Depth-integrated (recirculation) streamfunction \\psi = \\int_0^x V dx'', mSv, last %g days. ' ...
-                   'Dashed: the shelf-break line; dotted: zone edges; red: the shoal''s isobaths (m)'], o.last), 'FontWeight', 'bold');
+title(tl, {sprintf('Depth-integrated (recirculation) streamfunction \\psi = \\int_0^x V dx'', mSv, last %g days', o.last), ...
+           sprintf('dashed: the shelf-break line; dotted: zone edges; red: the %g m isobath of the shoal run', R{1}.isobath)}, 'FontWeight', 'bold');
 exportgraphics(f, png, 'Resolution', 150);
 close(f);
 fprintf('Wrote %s\n', png);
@@ -195,8 +196,7 @@ for zb = r.zones(2:4), yline(ax, zb / 1e3, ':', 'Color', [0.3 0.3 0.3]); end
 if ~isempty(hs)
     hh = hs(ix, iy)';
     if any(isfinite(hh(:)))
-        [cc, hc] = contour(ax, x(ix), y(iy), hh, -[5 10 15 20], '-', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.1);
-        clabel(cc, hc, 'Color', [0.85 0.1 0.1], 'FontSize', 7, 'LabelSpacing', 400);
+        contour(ax, x(ix), y(iy), hh, r.isobath * [1 1], '-', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.2);
     end
 end
 colormap(ax, cm); clim(ax, [-pm pm]);
@@ -219,13 +219,13 @@ pm = max(cellfun(@(r) max(abs(r.Psb(:)), [], 'omitnan'), grp));
 rho = cell2mat(cellfun(@(r) r.rhob(:), grp(:), 'UniformOutput', false));
 sl = [min(rho, [], 'omitnan'), max(rho, [], 'omitnan')];
 if ~(diff(sl) > 0), sl = sl + [-1 1] * 1e-3; end
-names = {'shoal', 'cape only'};
+% left to right: cape only, shoal, shoal - cape
+if paired, ord = [2 1]; names = {'shoal', 'cape only'}; else, ord = 1; names = {grp{1}.label}; end
 ax = gobjects(ncol, 1); cb = gobjects(ncol, 1); st = zeros(ncol, 1);
-for k = 1:numel(grp)
-    r = grp{k};
-    href = []; if k == 2, href = grp{1}.hb0; end
+for k = 1:numel(ord)
+    r = grp{ord(k)};
     ax(k) = nexttile(tl);
-    st(k) = xz_panel_(ax(k), r, r.Psb, r.rhob, pm, sl, dense_(), names{min(k, 2)}, r.hb0, href, 14, k == 1);
+    st(k) = xz_panel_(ax(k), r, r.Psb, r.rhob, pm, sl, dense_(), names{ord(k)}, r.hb0, [], 14, k == 1);
     cb(k) = colorbar(ax(k)); cb(k).Title.String = 'kg m^{-3}';
 end
 if paired
@@ -233,11 +233,11 @@ if paired
     D = a.Psb - b.Psb;
     dm = max(abs(D(:)), [], 'omitnan');
     ax(ncol) = nexttile(tl);
-    st(ncol) = xz_panel_(ax(ncol), a, D, [], dm, [], diverging_(), 'shoal - cape', a.hb0, b.hb0, 10, false);
+    st(ncol) = xz_panel_(ax(ncol), a, D, [], dm, [], diverging_(), 'shoal - cape', a.hb0, [], 10, false);
     cb(ncol) = colorbar(ax(ncol)); cb(ncol).Title.String = 'm^2 s^{-1}';
 end
 if o.band > 0, wtxt = sprintf('y_0 \\pm %g\\sigma', o.band); else, wtxt = 'y = y_0'; end
-labs = strjoin(cellfun(@(r) strrep(r.label, '_', '\_'), grp, 'UniformOutput', false), ' vs ');
+labs = strjoin(cellfun(@(r) strrep(r.label, '_', '\_'), grp(ord), 'UniformOutput', false), ', ');
 title(tl, {labs, sprintf('overturning \\Psi (u minus its depth mean), shoal axis %s, last %g d', wtxt, o.last), ...
            sprintf('contours every %.2g m^2 s^{-1} (difference %.2g); solid: offshore above', st(1), st(end))}, ...
       'FontSize', 10, 'FontWeight', 'normal');
@@ -297,15 +297,6 @@ end
 a = [0.902 0.945 0.945; 0.690 0.851 0.886; 0.541 0.722 0.902; 0.459 0.565 0.910; ...
      0.471 0.380 0.835; 0.451 0.231 0.675; 0.373 0.110 0.471; 0.212 0.055 0.212];
 cm = interp1(linspace(0, 1, size(a, 1)), a, linspace(0, 1, 256));
-end
-
-function hs = shoal_isobaths_(grp)
-% the shoal run's bottom, NaN away from the shoal (not > 0.5 m above its twin)
-hs = grp{1}.hb;
-if isempty(hs), return; end
-if numel(grp) == 2 && ~isempty(grp{2}.hb) && isequal(size(grp{2}.hb), size(hs))
-    hs(~(hs - grp{2}.hb > 0.5)) = NaN;
-end
 end
 
 function lv = nice_levels_(pm, n)
@@ -435,7 +426,7 @@ for k = 1:4
                    min([ps(:); 0], [], 'omitnan'), mean(r.psi(ixl, jk), 'omitnan')];
     r.met(k, abs(r.met(k, :)) < 0.5) = 0;                % below 0.5 m^3/s: print 0, not -0.00
 end
-r.xk = x / 1e3; r.ykm = y / 1e3; r.zk = z;
+r.xk = x / 1e3; r.ykm = y / 1e3; r.zk = z; r.isobath = o.isobath;
 
 % overturning on the shoal axis: y0 +- band*sigma, or the nearest row
 if o.band > 0
