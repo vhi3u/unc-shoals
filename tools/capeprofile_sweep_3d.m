@@ -11,31 +11,33 @@ function capeprofile_sweep_3d(varargin)
 %
 % The knobs (values):
 %   'Zs'     shoal depth: the crest just off the cape point, m ([0 -5 -10 -15])
-%   'Ls'     shoal (crest) length from the cape point, km ([10 20 30])
-%   'Zsh'    shelf depth, m ([-20 -25 -30])
+%   'Ls'     shoal (crest) length from the cape point, km ([5 10 17]; real 17,
+%            the longest that ends on the shelf before the break)
+%   'Zsh'    shelf depth, m (not swept unless in 'knobs'; [-20 -25 -30])
 %   'sigma'  along-shore Gaussian width, km (4.4, not swept unless in 'knobs')
-%   'knobs'  which rows to draw ({'Zs', 'Ls', 'Zsh'})
+%   'knobs'  which rows to draw ({'Zs', 'Ls'}: the shelf and cape stay at the
+%            GEBCO fit, only the shoal changes)
 % Fixed: the cape (25 km at 34 deg), the shoreface, the crest's tip depth
 % (-14.8 m) and, unless 'break_with_crest', the shelf break 21.7 km off the point.
 %   'break_with_crest'  move the break with the crest end, keeping the fit's
 %                       4.7 km from the crest end to the break (false)
 % Display:
-%   'dx' sampling, km (0.5); 'xlim', 'ylim' the box, km ([0 70], [20 100]);
+%   'dx' sampling, km (0.5); 'xlim', 'ylim' the box, km ([0 60], [20 100]);
 %   'vexag' (150); 'view' ([-35 30])
 %
 %   capeprofile_sweep_3d
-%   capeprofile_sweep_3d('break_with_crest', true)
-%   capeprofile_sweep_3d('knobs', {'Ls'}, 'Ls', [10 15 20 25 30])
+%   capeprofile_sweep_3d('Ls', [5 8 11 14 17])
+%   capeprofile_sweep_3d('knobs', {'Zs', 'Ls', 'Zsh'})   the shelf depth too
 
 ip = inputParser;
 addParameter(ip, 'Zs', [0 -5 -10 -15]);
-addParameter(ip, 'Ls', [10 20 30]);
+addParameter(ip, 'Ls', [5 10 17]);
 addParameter(ip, 'Zsh', [-20 -25 -30]);
 addParameter(ip, 'sigma', 4.4);
-addParameter(ip, 'knobs', {'Zs', 'Ls', 'Zsh'});
+addParameter(ip, 'knobs', {'Zs', 'Ls'});
 addParameter(ip, 'break_with_crest', false);
 addParameter(ip, 'dx', 0.5);
-addParameter(ip, 'xlim', [0 70]);
+addParameter(ip, 'xlim', [0 60]);
 addParameter(ip, 'ylim', [20 100]);
 addParameter(ip, 'vexag', 150);
 addParameter(ip, 'view', [-35 30]);
@@ -58,7 +60,7 @@ x = o.xlim(1) + o.dx / 2:o.dx:o.xlim(2); y = o.ylim(1) + o.dx / 2:o.dx:o.ylim(2)
 [X, Y] = meshgrid(x, y);
 
 % ── 3-D ──────────────────────────────────────────────────────────────────
-f = figure('Color', 'w', 'Position', [20 40 480 * nc 60 + 330 * numel(knobs)], 'Name', 'capeprofile sweep 3-D');
+f = figure('Color', 'w', 'Position', [20 40 340 * nc 70 + 250 * numel(knobs)], 'Name', 'capeprofile sweep 3-D');
 tl = tiledlayout(f, numel(knobs), nc, 'TileSpacing', 'compact', 'Padding', 'compact');
 axs = gobjects(0);
 for r = 1:numel(knobs)
@@ -78,7 +80,7 @@ title(tl, sprintf(['capeprofile sweep, one knob per row, the others at the GEBCO
               p0.Zs, p0.crest_length, p0.Zsh, p0.sigma, p0.cape_length, p0.cape_angle, p0.tip_depth, brk, o.vexag), ...
       'FontWeight', 'bold');
 cb = colorbar(axs(end)); cb.Layout.Tile = 'east'; cb.Label.String = 'depth (m)';
-if numel(knobs) > 1, camzoom(axs(1), 1.6); end
+camzoom(axs(1), 1.5);
 setappdata(f, 'camlink', linkprop(axs, {'CameraPosition', 'CameraTarget', 'CameraUpVector', 'CameraViewAngle'}));
 rotate3d(f, 'on');
 
