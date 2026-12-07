@@ -435,8 +435,8 @@ favg = fullfile(d, favg(1).name);
 fm = fullfile(d, fmeta(1).name);
 r.label = regexprep(folder, '^sweep_\d+_', '');
 
-if ~strcmp(strtrim(char(gatt_(fm, 'bathy', 'param'))), 'diamond')
-    warning('cape_transport: %s is not a diamond-bathymetry run; zones and the line assume one', r.label);
+if ~ismember(strtrim(char(gatt_(fm, 'bathy', 'param'))), {'diamond', 'capeprofile'})
+    warning('cape_transport: %s is not a diamond or capeprofile run; zones and the line assume a cape', r.label);
 end
 r.v0     = gatt_(fm, 'v0', 0.2);
 r.Ly     = gatt_(fm, 'Ly', NaN);
@@ -454,8 +454,9 @@ if gatt_(fm, 'open_y', 0) == 1 && gatt_(fm, 'outflow_sponge', 0) ~= 1
     warning('cape_transport: %s has no outflow velocity sponge; check the NE corner before trusting the lee zone', r.label);
 end
 
-% zones along y: the cape's half-base (45-degree coasts), or 2 sigma with no cape
-b = cape; if b <= 0, b = 2 * sigma; end
+% zones along y: the cape's half-base (cape_length / tan(cape_angle); diamond's
+% coasts are at 45 degrees, capeprofile's at cape_angle to the y axis), or 2 sigma with no cape
+b = cape / tand(gatt_(fm, 'cape_angle', 45)); if b <= 0, b = 2 * sigma; end
 s = o.strip * 1e3;
 r.zones = [s, r.y0 - b, r.y0, r.y0 + b, r.Ly - s];
 

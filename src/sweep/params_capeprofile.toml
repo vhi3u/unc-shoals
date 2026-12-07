@@ -1,0 +1,374 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# CAPEPROFILE SWEEP: the shoal's depth and length on the GEBCO-fit cape and shelf
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WHY. The diamond bathymetry stood its cape up out of the shelf (a 5 m
+# minimum depth and a vertical step at the coast). capeprofile
+# (dshoal_capeprofile_bottom in src/dshoal_diamond.jl, 2026-12-07) builds the
+# bottom as x-profiles from each coast, so the cape runs into the shelf and
+# the shoal with no step and no minimum depth, fit to GEBCO 2026 around Cape
+# Hatteras (tools/hatteras_ideal_3d.m; rms 4.0 m). Its shelf matches the real
+# one: the break 20.7 km off the point along the axis (real 20.7), the shelf
+# -23/-26/-26 m at 10/20/30 km off the coast (real -21..-28 m)
+# (tools/capeprofile_vs_gebco.m).
+#
+# THE SWEEP. The cape and shelf are held at that fit; only the shoal changes,
+# one knob at a time from the fit (Zs 0 m, crest_length 17 km):
+#   Zs            crest depth at the cape point: 0, -5, -10, -15 m
+#   crest_length  the crest from the point: 5, 10, 17 km. 17 is Diamond and
+#                 the longest that ends on the shelf before the break.
+# Held: tip_depth -14.8 m (so a shorter crest is steeper), sigma 4.4 km, taper
+# 5.6 km, Zsh -26.3 m, shoreface 4.7 km, break 21.7 km past the point, rise
+# 5.7 km, cape 25 km at 34 deg to the y axis. tools/capeprofile_sweep_3d.m
+# draws them; tools/carolina_shoals.m measures Diamond, Lookout and Frying Pan
+# against them.
+# The shelf is the same in every run, so one cape-only twin (run 7) serves
+# all six shoals: the shoal's effect is each run minus run 7.
+#
+# FORCING AND NUMERICS: the roughness sweep's production settings
+# (src/sweep/params_roughness.toml and its results note): v0 = 0.075 m/s
+# (Han et al. 2022: 3-9 cm/s means; the lee sheds), no wind, B1 summer
+# stratification, open y with the outflow sponge (u only), the east nudging
+# strip with eta_geo, z0 = 2.5e-4 m with the log law per bottom cell,
+# PartialCellBottom min_frac 0.5, biharmonic nu4 = kappa4 = 4.5e4 m^4/s
+# (removes the grid-scale offshore noise), 250 m x 1 m, 50 days, cape dye.
+# The jet's offshore edge sits at the break, x = 25 + 21.7 = 46.7 km.
+#
+# NEW HERE, UNTESTED: no minimum depth. The coast is at z = 0, so ~700 water
+# columns are under 1 m deep (0.3%); with min_frac 0.5 the thinnest is 0.5 m,
+# one cell. Run 8 is a 2-day smoke test of the base case: submit it first.
+#
+#   1  CP_Zs0_L17     the fit (Diamond)        } Zs at crest_length 17 km
+#   2  CP_Zs5_L17     Zs = -5                  }
+#   3  CP_Zs10_L17    Zs = -10                 }
+#   4  CP_Zs15_L17    Zs = -15 (a flat crest)  }
+#   5  CP_Zs0_L10     crest_length 10 km       } crest_length at Zs 0 (17: run 1)
+#   6  CP_Zs0_L5      crest_length 5 km        }
+#   7  CP_cape        cape only (Zs = tip_depth = -50): the twin for runs 1-6
+#   8  CP_test        run 1 for 2 days (smoke test)
+#
+# Submit (plain qsub):
+#   qsub src/sweep/submit_capeprofile_test_derecho.pbs.template   run 8, develop queue
+#   qsub src/sweep/submit_capeprofile_derecho.pbs.template        runs 1-7, main queue
+# Read: tools/cape_transport.m, each shoal run against CP_cape.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "CP_Zs0_L17"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 17000.0
+Zs = 0.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_Zs5_L17"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 17000.0
+Zs = -5.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_Zs10_L17"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 17000.0
+Zs = -10.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_Zs15_L17"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 17000.0
+Zs = -15.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_Zs0_L10"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 10000.0
+Zs = 0.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_Zs0_L5"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 5000.0
+Zs = 0.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_cape"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -50.0
+crest_length = 17000.0
+Zs = -50.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0
+
+[[runs]]
+run_label = "CP_test"
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+tip_depth = -14.8
+crest_length = 17000.0
+Zs = 0.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 21700.0
+rise_width = 5700.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 15000.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 2.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+z0 = 0.00025
+nu4 = 45000.0

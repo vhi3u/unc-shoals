@@ -151,19 +151,28 @@ const EAST_SPONGE_WIDTH = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_WIDTH", "0.
 const EAST_SPONGE_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_DAYS", "1.0"))
 # Which bathymetry: "param" (dshoal_vn_param.jl, every run before 2026-11-27)
 # or "diamond" (dshoal_diamond.jl: Diamond Shoals' measured shape, optionally
-# with a land cape). The diamond keys below are read only for "diamond"; it
-# also uses Zs, sigma, Zsh, crest_length, rise_width and h_deep from above.
+# with a land cape) or "capeprofile" (dshoal_capeprofile_bottom in
+# dshoal_diamond.jl, 2026-12-07: x-profiles from each coast, the cape running
+# into the shelf with no step and no minimum depth, fit to GEBCO). The diamond
+# keys below are read for both; it also uses Zs, sigma, Zsh, crest_length,
+# rise_width and h_deep from above. capeprofile also reads the CP_ keys.
 const BATHY = get(ENV, "SWEEP_BATHY", "param")
-BATHY in ("param", "diamond") || error("SWEEP_BATHY must be param or diamond, got $BATHY")
+BATHY in ("param", "diamond", "capeprofile") || error("SWEEP_BATHY must be param, diamond or capeprofile, got $BATHY")
+const CAPE_BATHY = BATHY in ("diamond", "capeprofile")     # a land cape, the shoal measured from its point
 const DS_TIP_DEPTH = parse(Float64, get(ENV, "SWEEP_TIP_DEPTH", "-13.0"))
 const DS_TAPER_LENGTH = parse(Float64, get(ENV, "SWEEP_TAPER_LENGTH", "3000.0"))
 const DS_SHOREFACE_WIDTH = parse(Float64, get(ENV, "SWEEP_SHOREFACE_WIDTH", "10000.0"))
 const DS_BREAK_DISTANCE = parse(Float64, get(ENV, "SWEEP_BREAK_DISTANCE", "22000.0"))
 const DS_CAPE_LENGTH = parse(Float64, get(ENV, "SWEEP_CAPE_LENGTH", "0.0"))
+# capeprofile only: the shoreface e-folding distance from each coast (m), the
+# cape's angle to the y axis (deg) and the crest's shoulder at the point (m).
+const CP_SHOREFACE_L = parse(Float64, get(ENV, "SWEEP_SHOREFACE_L", "4700.0"))
+const CP_CAPE_ANGLE = parse(Float64, get(ENV, "SWEEP_CAPE_ANGLE", "34.0"))
+const CP_SHOULDER_LENGTH = parse(Float64, get(ENV, "SWEEP_SHOULDER_LENGTH", "1000.0"))
 # Offshore edge of the inflow jet. It sits on the shelf break: 65 km for the
-# param bathymetry (break at 63.5 km, as in every earlier run); for diamond,
-# at the break, cape_length + break_distance.
-const JET_XS = BATHY == "diamond" ? DS_CAPE_LENGTH + DS_BREAK_DISTANCE : 65e3
+# param bathymetry (break at 63.5 km, as in every earlier run); for diamond
+# and capeprofile, at the break, cape_length + break_distance.
+const JET_XS = CAPE_BATHY ? DS_CAPE_LENGTH + DS_BREAK_DISTANCE : 65e3
 
 # ── Time-varying wind ─────────────────────────────────────────────────────
 # A constant wind and a constant jet settle into STEADY meanders around the
@@ -339,6 +348,18 @@ if shoal_bath && BATHY == "diamond"
         rise_width=sweep_rise_width, h_deep=sweep_h_deep,
         cape_length=DS_CAPE_LENGTH, shoal_y0=sweep_shoal_y0)
     @info "Bathymetry: diamond (cape_length $(DS_CAPE_LENGTH / 1e3) km, break at x = $(JET_XS / 1e3) km)"
+    GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
+                          GridFittedBottom(slope_bottom)
+    ib_grid = ImmersedBoundaryGrid(grid, GFB)
+elseif shoal_bath && BATHY == "capeprofile"
+    slope_bottom = dshoal_capeprofile_bottom(params.Ly;
+        Zs=sweep_Zs, tip_depth=DS_TIP_DEPTH,
+        crest_length=(sweep_crest_length > 0 ? sweep_crest_length : 17e3),
+        shoulder_length=CP_SHOULDER_LENGTH, taper_length=DS_TAPER_LENGTH,
+        sigma=sweep_sigma, Zsh=sweep_Zsh, shoreface_L=CP_SHOREFACE_L,
+        break_distance=DS_BREAK_DISTANCE, rise_width=sweep_rise_width, h_deep=sweep_h_deep,
+        cape_length=DS_CAPE_LENGTH, cape_angle=CP_CAPE_ANGLE, shoal_y0=sweep_shoal_y0)
+    @info "Bathymetry: capeprofile (cape_length $(DS_CAPE_LENGTH / 1e3) km at $(CP_CAPE_ANGLE) deg, break at x = $(JET_XS / 1e3) km, no minimum depth)"
     GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
                           GridFittedBottom(slope_bottom)
     ib_grid = ImmersedBoundaryGrid(grid, GFB)
@@ -1058,8 +1079,8 @@ else
 end
 
 if CAPE_DYE
-    BATHY == "diamond" && open_y && open_east ||
-        error("The cape dye experiment needs Diamond bathymetry and open y/east boundaries.")
+    CAPE_BATHY && open_y && open_east ||
+        error("The cape dye experiment needs diamond or capeprofile bathymetry and open y/east boundaries.")
     # Label water supplied inshore of the jet edge. Start with zero dye in
     # the domain and zero in the offshore and downstream reservoirs.
     @inline dye_supply(x, z, t) = sigmoidal_s2(x)
@@ -1328,20 +1349,25 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["Zs"] = sweep_Zs
     ds.attrib["bathy"] = BATHY
     ds.attrib["jet_xs"] = JET_XS
-    if BATHY == "diamond"
+    if CAPE_BATHY
         ds.attrib["tip_depth"] = DS_TIP_DEPTH
         ds.attrib["taper_length"] = DS_TAPER_LENGTH
         ds.attrib["shoreface_width"] = DS_SHOREFACE_WIDTH
         ds.attrib["break_distance"] = DS_BREAK_DISTANCE
         ds.attrib["cape_length"] = DS_CAPE_LENGTH
     end
-    ds.attrib["shoal_length"] = BATHY == "diamond" ?
+    if BATHY == "capeprofile"
+        ds.attrib["shoreface_L"] = CP_SHOREFACE_L
+        ds.attrib["cape_angle"] = CP_CAPE_ANGLE
+        ds.attrib["shoulder_length"] = CP_SHOULDER_LENGTH
+    end
+    ds.attrib["shoal_length"] = CAPE_BATHY ?
         DS_CAPE_LENGTH + (sweep_crest_length > 0 ? sweep_crest_length : 17e3) :
         sweep_crest_length > 0 ?
         shoal_crest_start(sweep_Zs, sweep_Zsh, sweep_shelf_break_end, sweep_rise_mid, sweep_rise_width, sweep_h_deep) + sweep_crest_length :
         sweep_shoal_length                                # where the crest ENDS (derived if crest_length set)
     ds.attrib["crest_length"] = sweep_crest_length        # 0 = not declared; length = shoal_length - crest_start
-    ds.attrib["crest_start"] = BATHY == "diamond" ? DS_CAPE_LENGTH :
+    ds.attrib["crest_start"] = CAPE_BATHY ? DS_CAPE_LENGTH :
         shoal_crest_start(sweep_Zs, sweep_Zsh, sweep_shelf_break_end, sweep_rise_mid, sweep_rise_width, sweep_h_deep)
     ds.attrib["Ly"] = sweep_Ly
     ds.attrib["shoal_y0"] = sweep_shoal_y0
@@ -1350,7 +1376,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["shoal_inner_width"] = sweep_shoal_inner_width
     ds.attrib["Zsh"] = sweep_Zsh
     ds.attrib["shelf_break_end"] = sweep_shelf_break_end
-    ds.attrib["rise_mid"] = BATHY == "diamond" ? JET_XS : sweep_rise_mid   # the shelf break
+    ds.attrib["rise_mid"] = CAPE_BATHY ? JET_XS : sweep_rise_mid   # the shelf break
     ds.attrib["rise_width"] = sweep_rise_width
     ds.attrib["h_deep"] = sweep_h_deep
     ds.attrib["Lz"] = sweep_Lz

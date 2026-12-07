@@ -174,6 +174,10 @@ run_taper_length = Float64(get(this_run, "taper_length", 3000.0))
 run_shoreface_width = Float64(get(this_run, "shoreface_width", 10000.0))
 run_break_distance = Float64(get(this_run, "break_distance", 22000.0))
 run_cape_length = Float64(get(this_run, "cape_length", 0.0))
+# capeprofile only (src/dshoal_diamond.jl): defaults are its GEBCO fit.
+run_shoreface_L = Float64(get(this_run, "shoreface_L", 4700.0))
+run_cape_angle = Float64(get(this_run, "cape_angle", 34.0))
+run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
 
 @info """
 ════════════════════════════════════════════════════════
@@ -202,7 +206,7 @@ run_cape_length = Float64(get(this_run, "cape_length", 0.0))
  bottom drag:     $(run_free_slip ? "none (free slip)" : (run_offshore_free_slip ? "shelf only (free slip offshore)" : "everywhere")), z0 $(run_z0) m$(run_drag_per_cell ? ", log law per bottom cell" : "")
  horizontal nu4:  $(run_nu4 > 0 ? "$(run_nu4) m^4/s (biharmonic, momentum and tracers)" : "none")
  bottom cells:    $(run_partial_cells ? "partial (minimum fraction $(run_min_frac))" : "grid-fitted (staircase)")
- bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")
+ bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")$(run_bathy == "capeprofile" ? " (cape $(run_cape_length / 1e3) km at $(run_cape_angle) deg, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, shoreface $(run_shoreface_L / 1e3) km, break $(run_break_distance / 1e3) km past the point)" : "")
  Front:           dS = $sweep_front_ds psu, dT = $sweep_front_dt K (thermal-wind inflow $sweep_front_tw) at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
  v0:              $sweep_v0 m/s
  dx:              $sweep_dx m
@@ -304,6 +308,9 @@ ENV["SWEEP_TAPER_LENGTH"] = string(run_taper_length)
 ENV["SWEEP_SHOREFACE_WIDTH"] = string(run_shoreface_width)
 ENV["SWEEP_BREAK_DISTANCE"] = string(run_break_distance)
 ENV["SWEEP_CAPE_LENGTH"] = string(run_cape_length)
+ENV["SWEEP_SHOREFACE_L"] = string(run_shoreface_L)
+ENV["SWEEP_CAPE_ANGLE"] = string(run_cape_angle)
+ENV["SWEEP_SHOULDER_LENGTH"] = string(run_shoulder_length)
 ENV["SWEEP_DX"] = string(sweep_dx)
 ENV["SWEEP_SIM_DAYS"] = string(sweep_sim_days)
 ENV["SWEEP_RUN_LABEL"] = sweep_run_label
