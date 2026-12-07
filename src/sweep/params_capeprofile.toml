@@ -58,8 +58,13 @@
 #   6  CP_Zs0_L20     crest_length 20 km       }
 #   7  CP_cape        cape only (Zs = tip_depth = -50): the twin for runs 1-6
 #
-# Submit (plain qsub):
-#   qsub src/sweep/submit_capeprofile_derecho.pbs.template        runs 1-7, main queue
+# Submit (plain qsub). On the develop queue, at most two runs per job:
+#   qsub src/sweep/submit_capeprofile_1_derecho.pbs.template      runs 1-2
+#   qsub src/sweep/submit_capeprofile_2_derecho.pbs.template      runs 3-4
+#   qsub src/sweep/submit_capeprofile_3_derecho.pbs.template      runs 5-6
+#   qsub src/sweep/submit_capeprofile_4_derecho.pbs.template      run 7 (not an array)
+# or all seven on the main queue:
+#   qsub src/sweep/submit_capeprofile_derecho.pbs.template        runs 1-7
 # Read: tools/cape_transport.m, each shoal run against CP_cape.
 # ═══════════════════════════════════════════════════════════════════════════
 
