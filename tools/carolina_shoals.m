@@ -34,7 +34,8 @@ function [T, M] = carolina_shoals(varargin)
 here = fileparts(mfilename('fullpath'));
 ip = inputParser;
 addParameter(ip, 'file', fullfile(here, '..', 'GEBCO_01_Dec_2026_a0dfba029c18', 'gebco_2026_n36.0_s32.0_w-79.0_e-74.0.nc'));
-addParameter(ip, 'outdir', fullfile(here, '..', '..', 'unc-shoals-output'));
+out0 = fullfile(here, '..', '..', 'unc-shoals-output'); if ~isfolder(out0), out0 = fullfile(here, '..', 'plots'); end
+addParameter(ip, 'outdir', out0);
 addParameter(ip, 'smooth_km', 1);
 addParameter(ip, 'model_Ls', [5 10 17]);
 parse(ip, varargin{:});

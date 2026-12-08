@@ -20,7 +20,7 @@ function locate_extremes(run, varargin)
 % open north boundary (x ~ 0, y ~ Ly), so it also reports the hottest cell away
 % from the north and south strips (more than 'edge_km' from y = 0 and Ly), and
 % when and where the cells out of range in the east zone (x > Lx - edge_km) are.
-% Writes <outdir>/extremes_<label>.png ('outdir', default ../unc-shoals-output).
+% Writes <outdir>/extremes_<label>.png ('outdir', default the repo's plots/).
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -30,7 +30,7 @@ addParameter(ip, 'root', root0);
 addParameter(ip, 'tolT', 0.05);     % degC beyond the initial range that counts
 addParameter(ip, 'tolS', 0.02);     % psu
 addParameter(ip, 'edge_km', 20);    % "near a boundary" = within this distance
-addParameter(ip, 'outdir', fullfile(here, '..', '..', 'unc-shoals-output'));
+addParameter(ip, 'outdir', fullfile(here, '..', 'plots'));
 parse(ip, varargin{:});
 o = ip.Results;
 

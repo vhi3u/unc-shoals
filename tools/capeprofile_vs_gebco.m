@@ -31,7 +31,8 @@ addParameter(ip, 'file', fullfile(here, '..', 'GEBCO_27_Nov_2026_00de4bdb7f16', 
 addParameter(ip, 'file_south', '/Users/victornguyen/Documents/MATLAB/nc-bathy/nc-bathy/GEBCO_26_Jun_2025_4b48b3ff1762/gebco_2024_n36.5345_s33.9037_w-76.6066_e-73.5451.nc');
 addParameter(ip, 'cape', [-75.525078, 35.221512]);
 addParameter(ip, 'axis_az', 132.5);
-addParameter(ip, 'outdir', fullfile(here, '..', '..', 'unc-shoals-output'));
+out0 = fullfile(here, '..', '..', 'unc-shoals-output'); if ~isfolder(out0), out0 = fullfile(here, '..', 'plots'); end
+addParameter(ip, 'outdir', out0);
 parse(ip, varargin{:});
 o = ip.Results;
 

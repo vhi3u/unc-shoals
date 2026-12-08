@@ -47,7 +47,8 @@ addParameter(ip, 'rise', 1.5);
 addParameter(ip, 'xs', [5 10 15]);
 addParameter(ip, 'vexag', 150);
 addParameter(ip, 'view', [-35 30]);
-addParameter(ip, 'outdir', fullfile(here, '..', '..', 'unc-shoals-output'));
+out0 = fullfile(here, '..', '..', 'unc-shoals-output'); if ~isfolder(out0), out0 = fullfile(here, '..', 'plots'); end
+addParameter(ip, 'outdir', out0);
 addParameter(ip, 'file', fullfile(here, '..', 'GEBCO_01_Dec_2026_a0dfba029c18', 'gebco_2026_n36.0_s32.0_w-79.0_e-74.0.nc'));
 parse(ip, varargin{:});
 o = ip.Results;
