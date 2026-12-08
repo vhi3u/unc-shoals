@@ -2,6 +2,9 @@
 # CAPEPROFILE SWEEP: the shoal's depth and length on the GEBCO-fit cape and shelf
 # ═══════════════════════════════════════════════════════════════════════════
 #
+# SUPERSEDED (2026-12-08, not run) by params_preprod_test1_bathy.toml: the
+# shoal and the shelf break refit to Diamond Shoals' profile along its axis.
+#
 # WHY. The diamond bathymetry stood its cape up out of the shelf (a 5 m
 # minimum depth and a vertical step at the coast). capeprofile
 # (dshoal_capeprofile_bottom in src/dshoal_diamond.jl, 2026-12-07) builds the

@@ -1,0 +1,39 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N pt1bathy1
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=05:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -J 1-2
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/preprod_test1_bathy
+log="out/sweep/preprod_test1_bathy/pt1b_${PBS_ARRAY_INDEX}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+    printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
+} >> "$log" 2>&1
+
+# Runs 1 PT1B_Zs0_L20, 2 PT1B_Zs5_L20 of params_preprod_test1_bathy.toml on the develop queue (it refuses arrays
+# larger than two). The other jobs: submit_preprod_test1_bathy_{1,2,3}_derecho.pbs.template.
+export SWEEP_PARAMS=params_preprod_test1_bathy.toml
+# Output to sweep_output/preprod_test1_bathy/, logs to out/sweep/preprod_test1_bathy/. PBS's own .o
+# files go to out/sweep/, which exists before the first run (a missing -o folder
+# makes PBS hold the job).
+export SWEEP_CLUSTER=preprod_test1_bathy
+
+peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
+
+# The run succeeded (set -eo pipefail stops here otherwise): queue its
+# animation on this node, tools/run_vishoals.sh sweep_<label>. AUTO_VIS=0 to skip.
+bash tools/after_sweep_run.sh "$PBS_ARRAY_INDEX" "$SWEEP_PARAMS" >> "$log" 2>&1 || true

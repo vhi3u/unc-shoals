@@ -1,7 +1,10 @@
-function T = carolina_shoals(varargin)
+function [T, M] = carolina_shoals(varargin)
 % CAROLINA_SHOALS  how long and how tall are the cape shoals of the Carolinas?
 %
 %   T = carolina_shoals()
+%   [T, M] = carolina_shoals()   M(c): each real shoal's trace (s, za, P, az0)
+%                                and its smoothed bottom (Zc on yn x xe, km
+%                                from the cape point)
 %
 % Measures Diamond (Cape Hatteras), Cape Lookout and Frying Pan (Cape Fear)
 % Shoals from GEBCO 2026 (32-36 N, 79-74 W), smoothed 1 km as hatteras_ideal_3d
@@ -48,7 +51,7 @@ if size(Z, 1) == numel(lon), Z = Z'; end                 % lat x lon
 
 f = figure('Color', 'w', 'Position', [30 30 1700 1250], 'Name', 'Carolina cape shoals');
 tl = tiledlayout(f, size(capes, 1), 3, 'TileSpacing', 'compact', 'Padding', 'compact');
-rows = {};
+rows = {}; M = struct('name', {}, 'm', {}, 'Zc', {}, 'xe', {}, 'yn', {});
 for c = 1:size(capes, 1)
     p0 = capes{c, 2};
     kx = 6371 * cosd(p0(2)) * pi / 180; ky = 6371 * pi / 180;
@@ -58,6 +61,7 @@ for c = 1:size(capes, 1)
     Zc(Zc > 0) = 0;
     m = measure_(griddedInterpolant({yn, xe}, Zc), capes{c, 3}, 40);
     rows(end+1, :) = row_(capes{c, 1}, m); %#ok<AGROW>
+    M(c) = struct('name', capes{c, 1}, 'm', m, 'Zc', Zc, 'xe', xe, 'yn', yn);
     draw_(tl, xe, yn, Zc, m, capes{c, 1});
 end
 % the model, measured the same way (east = x - cape_length, north = y - y0)
