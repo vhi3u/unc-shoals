@@ -4,8 +4,8 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=05:00:00
-#PBS -l select=1:ncpus=4:ngpus=1:mem=64gb
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -J 3-4
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
@@ -31,6 +31,10 @@ export SWEEP_PARAMS=params_preprod_test1_bathy.toml
 # files go to out/sweep/, which exists before the first run (a missing -o folder
 # makes PBS hold the job).
 export SWEEP_CLUSTER=preprod_test1_bathy
+# No animation on the GPU node: one CPU job draws them all once the whole
+# sweep is done (src/sweep/vis_preprod_test1_bathy.pbs.template, queued by
+# src/sweep/submit_preprod_test1_bathy.sh).
+export AUTO_VIS=0
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
 

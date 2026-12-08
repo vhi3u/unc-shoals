@@ -46,12 +46,15 @@
 #   5  PT1B_Zs0_L15    Ls 15 km                                 }
 #   6  PT1B_cape       cape only (Zs = tip_depth = -50): the twin for runs 1-5
 #
-# Submit (plain qsub). On the develop queue, at most two runs per job:
-#   qsub src/sweep/submit_preprod_test1_bathy_1_derecho.pbs.template   runs 1-2
-#   qsub src/sweep/submit_preprod_test1_bathy_2_derecho.pbs.template   runs 3-4
-#   qsub src/sweep/submit_preprod_test1_bathy_3_derecho.pbs.template   runs 5-6
-# or all six on the main queue:
-#   qsub src/sweep/submit_preprod_test1_bathy_derecho.pbs.template     runs 1-6
+# Submit, from the repo root on Derecho, the whole sweep and its animations:
+#   bash src/sweep/submit_preprod_test1_bathy.sh         develop: 3 jobs, runs 1-2, 3-4, 5-6
+#   bash src/sweep/submit_preprod_test1_bathy.sh main    main queue: runs 1-6 in one job
+# It qsubs the run templates (plain qsub), then the animation job
+# (vis_preprod_test1_bathy.pbs.template, one CPU node, tools/vis_sweep.sh) with
+# -W depend=afterany on all of them: PBS holds it until every run job has
+# finished. The run jobs ask for 1 CPU core + 1 GPU, 3 h (a run takes ~1.2 h),
+# and draw no animation themselves (AUTO_VIS=0).
+# One job by hand: qsub src/sweep/submit_preprod_test1_bathy_{1,2,3}_derecho.pbs.template
 # Output: sweep_output/preprod_test1_bathy/; logs: out/sweep/preprod_test1_bathy/.
 # Read: tools/cape_transport.m, each shoal run against PT1B_cape.
 # ═══════════════════════════════════════════════════════════════════════════
