@@ -149,6 +149,9 @@ run_free_slip = Bool(get(this_run, "free_slip", false))
 # Horizontal biharmonic viscosity and diffusivity, m^4/s (0 = none, every run
 # before 2026-12-03).
 run_nu4 = Float64(get(this_run, "nu4", 0.0))
+# Its tracer diffusivity alone (m^4/s; default -1 = nu4, every earlier run;
+# 0 = none on T, S, dye). See KAPPA4 in the sweep script.
+run_kappa4 = Float64(get(this_run, "kappa4", -1.0))
 # Open y only: relax u, v in the north outflow strip too (default false:
 # tracer-only strip, every earlier run). See OUTFLOW_SPONGE in the sweep script.
 run_outflow_sponge = Bool(get(this_run, "outflow_sponge", false))
@@ -204,7 +207,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
  inflow_noise:    $(run_inflow_noise) x v0
  bottom drag:     $(run_free_slip ? "none (free slip)" : (run_offshore_free_slip ? "shelf only (free slip offshore)" : "everywhere")), z0 $(run_z0) m$(run_drag_per_cell ? ", log law per bottom cell" : "")
- horizontal nu4:  $(run_nu4 > 0 ? "$(run_nu4) m^4/s (biharmonic, momentum and tracers)" : "none")
+ horizontal nu4:  $(run_nu4 > 0 ? "$(run_nu4) m^4/s (biharmonic, momentum)" : "none"); tracers $(run_kappa4 < 0 ? (run_nu4 > 0 ? "the same" : "none") : (run_kappa4 > 0 ? "$(run_kappa4) m^4/s" : "none"))
  bottom cells:    $(run_partial_cells ? "partial (minimum fraction $(run_min_frac))" : "grid-fitted (staircase)")
  bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")$(run_bathy == "capeprofile" ? " (cape $(run_cape_length / 1e3) km at $(run_cape_angle) deg, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, shoreface $(run_shoreface_L / 1e3) km, break $(run_break_distance / 1e3) km past the point)" : "")
  Front:           dS = $sweep_front_ds psu, dT = $sweep_front_dt K (thermal-wind inflow $sweep_front_tw) at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
@@ -294,6 +297,7 @@ ENV["SWEEP_DRAG_PER_CELL"] = string(run_drag_per_cell)
 ENV["SWEEP_Z0"] = string(run_z0)
 ENV["SWEEP_FREE_SLIP"] = string(run_free_slip)
 ENV["SWEEP_NU4"] = string(run_nu4)
+ENV["SWEEP_KAPPA4"] = string(run_kappa4)
 ENV["SWEEP_OUTFLOW_SPONGE"] = string(run_outflow_sponge)
 ENV["SWEEP_OUTFLOW_SPONGE_V"] = string(run_outflow_sponge_v)
 ENV["SWEEP_GS_V"] = string(run_gs_v)

@@ -105,6 +105,12 @@ const OFFSHORE_FREE_SLIP = get(ENV, "SWEEP_OFFSHORE_FREE_SLIP", "false") == "tru
 # Horizontal biharmonic viscosity = diffusivity, m^4/s (0 = none, every run
 # before 2026-12-03). See the closure block.
 const NU4 = parse(Float64, get(ENV, "SWEEP_NU4", "0.0"))
+# Its tracer (T, S, dye) diffusivity, m^4/s; < 0 = NU4 (every run before
+# 2026-12-08). Biharmonic diffusion is not monotone: it overshoots at sharp
+# fronts, and the WENO bounds limit advection only. PT1B_Zs0_L10 grew a surface
+# cell 1.2 C above any initial or target T at the east strip's inner edge.
+# 0 leaves the tracers to WENO alone; momentum keeps NU4.
+const KAPPA4 = let k = parse(Float64, get(ENV, "SWEEP_KAPPA4", "-1.0")); k < 0 ? NU4 : k end
 # Bottom representation and drag law, from the channel tests of
 # src/test_bottom_cells.jl (2026-12-02). Defaults reproduce every earlier run.
 #   PARTIAL_CELLS  PartialCellBottom instead of GridFittedBottom: the same drag
@@ -1043,8 +1049,8 @@ end
 # offshore noise in w (tools/offshore_waves.m: internal, peaked in the
 # thermocline). Biharmonic damping rate nu4 k^4: nu4 = dx^4 / (1 day) e-folds
 # 2dx in ~15 min and a 9 km eddy (2 pi Rd) in ~3 years at dx = 250 m.
-closure = NU4 > 0 ? (vertical_closure, HorizontalScalarBiharmonicDiffusivity(ν=NU4, κ=NU4)) :
-                    vertical_closure
+closure = NU4 > 0 || KAPPA4 > 0 ? (vertical_closure, HorizontalScalarBiharmonicDiffusivity(ν=NU4, κ=KAPPA4)) :
+                                 vertical_closure
 @info "Closure ($(closure_choice)):" closure
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1399,6 +1405,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
     ds.attrib["nu4"] = NU4
+    ds.attrib["kappa4"] = KAPPA4
     ds.attrib["partial_cells"] = Int(PARTIAL_CELLS)
     ds.attrib["min_frac"] = MIN_FRAC
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
