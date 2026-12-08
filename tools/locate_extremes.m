@@ -7,6 +7,9 @@ function locate_extremes(run, varargin)
 % there are and where: near the north (outflow) or south (inflow) boundary,
 % the east boundary, the coast (land), or the interior. Writes a map of how
 % often each surface cell is out of range, and the worst cells per snapshot.
+% Also where the hottest and saltiest surface cell is in each snapshot, and how
+% far it is from the inner edge of the east nudging strip (x = Lx - its width,
+% from sweep_metadata_*.nc; the strip's rate rises linearly from 0 there).
 %
 %   locate_extremes('DSN_cape_v020_N2x6')
 %   locate_extremes('cluster_dsstrat/DSN_cape_v020_N2x6', 'tolT', 0.1)
@@ -58,7 +61,11 @@ zone(Y > Ly - o.edge_km) = "north (outflow)";
 zone(nearland) = "coast";
 zones = ["north (outflow)", "south (inflow)", "east", "coast", "interior"];
 
-count = zeros(nx, ny);  worst = zeros(nt, 4);  byzone = zeros(numel(zones), 1);
+fm = dir(fullfile(d, 'sweep_metadata_*.nc'));  xe = NaN;
+if ~isempty(fm)
+    try, w = double(ncreadatt(fullfile(d, fm(1).name), '/', 'east_sponge_width')); if w > 0, xe = Lx - w / 1e3; end, catch, end
+end
+count = zeros(nx, ny);  worst = zeros(nt, 4);  byzone = zeros(numel(zones), 1);  where = nan(nt, 4);
 for n = 1:nt
     T = double(ncread(ftop, 'T', [1 1 1 n], [Inf Inf 1 1]));
     S = double(ncread(ftop, 'S', [1 1 1 n], [Inf Inf 1 1]));
@@ -67,6 +74,8 @@ for n = 1:nt
     for k = 1:numel(zones), byzone(k) = byzone(k) + nnz(bad & zone == zones(k)); end
     Tw = T;  Tw(land) = NaN;
     worst(n, :) = [min(Tw(:)), max(Tw(:)), min(S(~land)), max(S(~land))];
+    [~, iT] = max(Tw(:));  Sw = S;  Sw(land) = NaN;  [~, iS] = max(Sw(:));
+    where(n, :) = [X(iT), Y(iT), X(iS), Y(iS)];
 end
 
 fprintf('\nsurface cells out of range, summed over %d snapshots, by where they are:\n', nt);
@@ -76,6 +85,15 @@ end
 [~, n1] = max(worst(:, 2));  [~, n2] = min(worst(:, 1));
 fprintf('\nworst surface T: max %.2f C (day %.1f), min %.2f C (day %.1f)\n', worst(n1, 2), t(n1), worst(n2, 1), t(n2));
 fprintf('first snapshot with any out-of-range surface cell: day %.1f\n', t(find(any([worst(:,1) < Tlo, worst(:,2) > Thi], 2), 1)));
+fprintf('hottest surface cell then: x = %.1f km, y = %.1f km', where(n1, 1), where(n1, 2));
+if ~isnan(xe), fprintf(' (%.1f km from the east strip''s inner edge, x = %.1f km)', where(n1, 1) - xe, xe); end
+fprintf('\n');
+hot = worst(:, 2) > Thi;
+if any(hot) && ~isnan(xe)
+    dx_ = where(hot, 1) - xe;
+    fprintf('snapshots with T above the range: %d of %d; their hottest cell within 2 km of the strip edge in %d, inside the strip in %d, west of it in %d\n', ...
+            nnz(hot), nt, nnz(abs(dx_) <= 2), nnz(dx_ > 2), nnz(dx_ < -2));
+end
 
 % section: where in depth?
 nm = numel(double(ncread(fmid, 'time')));
@@ -92,8 +110,9 @@ f = figure('Color', 'w', 'Position', [60 60 1300 650], 'Visible', 'off');
 tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact');
 ax = nexttile(tl);  C = count;  C(land) = NaN;
 pcolor(ax, x, y, C' / nt * 100);  shading(ax, 'flat');  axis(ax, 'equal', 'tight');  hold(ax, 'on');
-contour(ax, x, y, hb', [-0.01 -0.01], 'k');  cb = colorbar(ax);  cb.Label.String = '% of snapshots out of range';
-xlabel(ax, 'x (km)');  ylabel(ax, 'y (km)');  title(ax, 'surface T or S outside the initial range');
+contour(ax, x, y, hb', [-0.01 -0.01], 'k');  if ~isnan(xe), xline(ax, xe, 'm--', 'east strip edge'); end
+plot(ax, where(hot, 1), where(hot, 2), 'rx');  cb = colorbar(ax);  cb.Label.String = '% of snapshots out of range';
+xlabel(ax, 'x (km)');  ylabel(ax, 'y (km)');  title(ax, 'surface T or S outside the initial range; x: hottest cell when above it');
 ax = nexttile(tl);  hold(ax, 'on');  grid(ax, 'on');
 plot(ax, t, worst(:, 2), 'r', t, worst(:, 1), 'b', 'LineWidth', 1.5);
 yline(ax, [Tlo + o.tolT, Thi - o.tolT], 'k--');
