@@ -6,7 +6,7 @@
 #PBS -q develop
 #PBS -l walltime=03:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
-#PBS -J 5-6
+#PBS -J 4-5
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
@@ -24,8 +24,9 @@ log="out/sweep/preprod_test1_bathy/pt1b_${PBS_ARRAY_INDEX}.log"
     printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
 } >> "$log" 2>&1
 
-# Runs 5 PT1B_Zs0_L15, 6 PT1B_cape of params_preprod_test1_bathy.toml on the develop queue (it refuses arrays
-# larger than two). The other jobs: submit_preprod_test1_bathy_{1,2,3}_derecho.pbs.template.
+# Runs 4 PT1B_Zs0_L10, 5 PT1B_Zs0_L15 of params_preprod_test1_bathy.toml on the develop queue (it refuses arrays
+# larger than two). The other jobs: submit_preprod_test1_bathy_{1,2,3,4}_derecho.pbs.template;
+# src/sweep/submit_preprod_test1_bathy.sh submits all four, 2-4 only once run 1 succeeds.
 export SWEEP_PARAMS=params_preprod_test1_bathy.toml
 # Output to sweep_output/preprod_test1_bathy/, logs to out/sweep/preprod_test1_bathy/. PBS's own .o
 # files go to out/sweep/, which exists before the first run (a missing -o folder
