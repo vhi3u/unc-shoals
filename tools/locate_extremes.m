@@ -16,7 +16,11 @@ function locate_extremes(run, varargin)
 %
 % The run is found as in inflow_diagnostics.m (label, cluster/label, folder,
 % or path). The initial range is taken from the first snapshot of the section.
-% Writes plots/extremes_<label>.png.
+% The hottest cell overall is often one corner cell where the coast meets the
+% open north boundary (x ~ 0, y ~ Ly), so it also reports the hottest cell away
+% from the north and south strips (more than 'edge_km' from y = 0 and Ly), and
+% when and where the cells out of range in the east zone (x > Lx - edge_km) are.
+% Writes <outdir>/extremes_<label>.png ('outdir', default ../unc-shoals-output).
 
 ip = inputParser;
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -26,6 +30,7 @@ addParameter(ip, 'root', root0);
 addParameter(ip, 'tolT', 0.05);     % degC beyond the initial range that counts
 addParameter(ip, 'tolS', 0.02);     % psu
 addParameter(ip, 'edge_km', 20);    % "near a boundary" = within this distance
+addParameter(ip, 'outdir', fullfile(here, '..', '..', 'unc-shoals-output'));
 parse(ip, varargin{:});
 o = ip.Results;
 
@@ -66,6 +71,8 @@ if ~isempty(fm)
     try, w = double(ncreadatt(fullfile(d, fm(1).name), '/', 'east_sponge_width')); if w > 0, xe = Lx - w / 1e3; end, catch, end
 end
 count = zeros(nx, ny);  worst = zeros(nt, 4);  byzone = zeros(numel(zones), 1);  where = nan(nt, 4);
+midy = Y >= o.edge_km & Y <= Ly - o.edge_km;             % away from the y strips
+worstmid = nan(nt, 3);  eastbad = nan(nt, 4);             % [T x y]; [count xmin xmax Tmax]
 for n = 1:nt
     T = double(ncread(ftop, 'T', [1 1 1 n], [Inf Inf 1 1]));
     S = double(ncread(ftop, 'S', [1 1 1 n], [Inf Inf 1 1]));
@@ -76,6 +83,9 @@ for n = 1:nt
     worst(n, :) = [min(Tw(:)), max(Tw(:)), min(S(~land)), max(S(~land))];
     [~, iT] = max(Tw(:));  Sw = S;  Sw(land) = NaN;  [~, iS] = max(Sw(:));
     where(n, :) = [X(iT), Y(iT), X(iS), Y(iS)];
+    Tm_ = Tw;  Tm_(~midy) = NaN;  [tm_, im_] = max(Tm_(:));  worstmid(n, :) = [tm_, X(im_), Y(im_)];
+    eb = bad & zone == "east";
+    if any(eb(:)), eastbad(n, :) = [nnz(eb), min(X(eb)), max(X(eb)), max(T(eb))]; else, eastbad(n, 1) = 0; end
 end
 
 fprintf('\nsurface cells out of range, summed over %d snapshots, by where they are:\n', nt);
@@ -88,6 +98,17 @@ fprintf('first snapshot with any out-of-range surface cell: day %.1f\n', t(find(
 fprintf('hottest surface cell then: x = %.1f km, y = %.1f km', where(n1, 1), where(n1, 2));
 if ~isnan(xe), fprintf(' (%.1f km from the east strip''s inner edge, x = %.1f km)', where(n1, 1) - xe, xe); end
 fprintf('\n');
+[~, n3] = max(worstmid(:, 1));
+fprintf('hottest surface cell away from the y strips: %.2f C, day %.1f, x = %.1f km, y = %.1f km', worstmid(n3, 1), t(n3), worstmid(n3, 2), worstmid(n3, 3));
+if ~isnan(xe), fprintf(' (%.1f km from the strip edge)', worstmid(n3, 2) - xe); end
+fprintf('\n');
+ke = find(eastbad(:, 1) > 0);
+if isempty(ke)
+    fprintf('east zone (x > %.0f km): no cells out of range\n', Lx - o.edge_km);
+else
+    fprintf('east zone (x > %.0f km): out of range in %d snapshots, days %.1f-%.1f, x = %.1f-%.1f km, up to %.2f C\n', ...
+            Lx - o.edge_km, numel(ke), t(ke(1)), t(ke(end)), min(eastbad(ke, 2)), max(eastbad(ke, 3)), max(eastbad(ke, 4)));
+end
 hot = worst(:, 2) > Thi;
 if any(hot) && ~isnan(xe)
     dx_ = where(hot, 1) - xe;
@@ -114,12 +135,12 @@ contour(ax, x, y, hb', [-0.01 -0.01], 'k');  if ~isnan(xe), xline(ax, xe, 'm--',
 plot(ax, where(hot, 1), where(hot, 2), 'rx');  cb = colorbar(ax);  cb.Label.String = '% of snapshots out of range';
 xlabel(ax, 'x (km)');  ylabel(ax, 'y (km)');  title(ax, 'surface T or S outside the initial range; x: hottest cell when above it');
 ax = nexttile(tl);  hold(ax, 'on');  grid(ax, 'on');
-plot(ax, t, worst(:, 2), 'r', t, worst(:, 1), 'b', 'LineWidth', 1.5);
+plot(ax, t, worst(:, 2), 'r', t, worstmid(:, 1), 'm', t, worst(:, 1), 'b', 'LineWidth', 1.5);
 yline(ax, [Tlo + o.tolT, Thi - o.tolT], 'k--');
-xlabel(ax, 'day');  ylabel(ax, 'T (C)');  title(ax, 'surface T max (red) and min (blue); dashed: initial range');
+xlabel(ax, 'day');  ylabel(ax, 'T (C)');  title(ax, 'surface T max (red; magenta: away from the y strips), min (blue); dashed: initial range');
 title(tl, label, 'Interpreter', 'none', 'FontWeight', 'bold');
-outdir = fullfile(here, '..', 'plots');  if ~isfolder(outdir), mkdir(outdir); end
-png = fullfile(outdir, ['extremes_' label '.png']);
+if ~isfolder(o.outdir), mkdir(o.outdir); end
+png = fullfile(char(java.io.File(o.outdir).getCanonicalPath()), ['extremes_' label '.png']);
 exportgraphics(f, png, 'Resolution', 120);
 fprintf('Wrote %s\n', png);
 end
