@@ -188,16 +188,19 @@ fprintf(['\nThe tip and the offshore. F_tip: APE carried along the shelf through
          'EKE (cm^2/s^2) and its sources (1e-6 m^4/s^3 per m; SP = SPh + SPv, mean-flow shear; wb, APE) over all\n' ...
          'zones in three boxes: shelf (columns <= %.0f m, x < %.1f km), slope (deeper, x < %.1f km), offshore (x %.1f-%g km).\n'], ...
         r1.x_line / 1e3, r1.hshelf, r1.x_line / 1e3, r1.x_line / 1e3, r1.x_line / 1e3, o.x_off);
-fprintf('  %-16s %6s | %6s %6s %6s %6s %6s | %6s %6s %6s | %7s %7s %7s %7s %7s %7s\n', 'run', 'F_tip', ...
+fprintf(['  wb<10d: the part of wb within the 10-day records; the rest (wb - wb<10d) is between records:\n' ...
+         '  slow drifts of w and b over the window, not eddies.\n']);
+fprintf('  %-16s %6s | %6s %6s %6s %6s %6s | %6s %6s %6s | %7s %7s %7s %7s %7s %7s | %7s %7s\n', 'run', 'F_tip', ...
         'Qo cS', 'Qo cN', 'Qo lee', 'Qo all', 'F_off', 'EKE sh', 'EKE sl', 'EKE of', ...
-        'SP sh', 'wb sh', 'SP sl', 'wb sl', 'SP of', 'wb of');
-S = zeros(nr, 15);
+        'SP sh', 'wb sh', 'SP sl', 'wb sl', 'SP of', 'wb of', 'wb<10d sh', 'wb<10d of');
+S = zeros(nr, 17);
 for k = 1:nr
     r = R{k}; a = r.Z(5);
     S(k, :) = [r.Ftip * rho0 / 1e3, [r.Z([2 3 4 5]).Qoff] * 1e3 / 1e6, a.Foff * rho0 / 1e3, ...
                1e4 * [a.EKE_shelf, a.EKE_slope, nan0(a.EKE_off)], ...
-               1e6 * [a.SPh + a.SPv, a.wb, a.SPh_sl + a.SPv_sl, a.wb_sl, nan0(a.SPh_off + a.SPv_off), nan0(a.wb_off)]];
-    fprintf('  %-16s %6.3g | %6.3g %6.3g %6.3g %6.3g %6.3g | %6.3g %6.3g %6.3g | %7.3g %7.3g %7.3g %7.3g %7.3g %7.3g\n', ...
+               1e6 * [a.SPh + a.SPv, a.wb, a.SPh_sl + a.SPv_sl, a.wb_sl, nan0(a.SPh_off + a.SPv_off), nan0(a.wb_off)], ...
+               1e6 * [a.wb_in, nan0(a.wb_off_in)]];
+    fprintf('  %-16s %6.3g | %6.3g %6.3g %6.3g %6.3g %6.3g | %6.3g %6.3g %6.3g | %7.3g %7.3g %7.3g %7.3g %7.3g %7.3g | %9.3g %9.3g\n', ...
             r.label, S(k, :));
 end
 
@@ -312,12 +315,14 @@ if hasR, vars = [vars, {'uv', 'uw', 'vw'}];
 else, warning('ape_budget: %s has no uv, uw, vw (runs before 2026-11-29): SP is from the mean flow only, i.e. 0', r.label); end
 acc = cell(numel(vars), 1); for q = 1:numel(vars), acc{q} = zeros(nxo, ny, nz); end
 APEr = nan(numel(use), 5);
+wbrec = zeros(nxo, ny, nz);                           % mean over records of w_n b_n: the slow part
 for n = 1:numel(use)
     for q = 1:numel(vars)
         a = double(ncread(favg, vars{q}, [1 jy(1) 1 use(n)], [nxo ny nz 1]));
         acc{q} = acc{q} + a / numel(use);
-        if q == 4, Tn = a; elseif q == 5, Sn = a; end
+        if q == 3, Wn = a; elseif q == 4, Tn = a; elseif q == 5, Sn = a; end
     end
+    wbrec = wbrec + Wn .* buoy(Tn, Sn) / numel(use);
     if numel(use) > 1 && (n == 1 || n == numel(use))   % the tendency needs only the ends
         wetn = Tn ~= 0;
         En = Ef(buoy(Tn, Sn), reshape(z, 1, 1, [])) .* wetn;
@@ -381,6 +386,9 @@ Vslz = zone_sum_(double(slp), dz, dx, dy, ys, r.zones);
 SPhoz = zone_sum_(SPh .* off, dz, dx, dy, ys, r.zones);
 SPvoz = zone_sum_(SPv .* off, dz, dx, dy, ys, r.zones);
 Woz = zone_sum_(Fw .* off, dz, dx, dy, ys, r.zones);
+Fwin = (buoy(wT, wS) - wbrec) .* wet;                % within the 10-day records (eddies, waves)
+Winz = zone_sum_(Fwin(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
+Winoz = zone_sum_(Fwin .* off, dz, dx, dy, ys, r.zones);
 Koz = zone_sum_(EKEc .* off, dz, dx, dy, ys, r.zones);
 Voz = zone_sum_(double(off), dz, dx, dy, ys, r.zones);
 
@@ -443,6 +451,7 @@ for k = 1:5
     sz.G = Gz(k) / Lz; sz.A = Az(k) / Lz; sz.X = Xz(k) / Lz; sz.wb = Wz(k) / Lz;
     sz.Gtopo = Gtz(k) / Lz; sz.SPh = SPhz(k) / Lz; sz.SPv = SPvz(k) / Lz;
     sz.SPh_off = SPhoz(k) / Lz; sz.SPv_off = SPvoz(k) / Lz; sz.wb_off = Woz(k) / Lz;
+    sz.wb_in = Winz(k) / Lz; sz.wb_off_in = Winoz(k) / Lz;
     sz.EKE_shelf = Ksz(k) / max(Vsz(k), eps); sz.VEKE_shelf = Vsz(k);
     sz.EKE_off = Koz(k) / Voz(k); sz.VEKE_off = Voz(k);             % NaN without an offshore box
     sz.SPh_sl = SPhslz(k) / Lz; sz.SPv_sl = SPvslz(k) / Lz; sz.wb_sl = Wslz(k) / Lz;
