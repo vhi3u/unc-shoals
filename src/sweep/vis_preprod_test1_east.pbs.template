@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N pt1east_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=4:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of every preprod_test1_east run (tools/vis_sweep.sh: one
+# tools/run_vishoals.sh per run, two at a time), on a CPU node of the develop
+# queue. Queued by src/sweep/submit_preprod_test1_east.sh to start once all the
+# run jobs have finished (afterany: it draws whatever runs completed). By hand,
+# after the runs: qsub src/sweep/vis_preprod_test1_east.pbs.template
+# Log: out/sweep/preprod_test1_east/vis_sweep.log; per run vis_<label>.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/preprod_test1_east
+export VIS_PARALLEL=2
+bash tools/vis_sweep.sh params_preprod_test1_east.toml preprod_test1_east \
+    >> out/sweep/preprod_test1_east/vis_sweep.log 2>&1

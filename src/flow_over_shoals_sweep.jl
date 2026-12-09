@@ -155,6 +155,13 @@ const EAST_ETA_GEO = get(ENV, "SWEEP_EAST_ETA_GEO", "false") == "true"
 # 1 / EAST_SPONGE_DAYS at x = Lx. See the sponge block.
 const EAST_SPONGE_WIDTH = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_WIDTH", "0.0"))
 const EAST_SPONGE_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_DAYS", "1.0"))
+# Open east: an oblique radiation condition on v, the tangential velocity, at
+# x = Lx, toward v∞(Lx) (false: no condition, so the boundary is free slip for
+# v, every run before 2026-12-09). The y boundaries treat u, their tangential
+# velocity, the same way. A free-slip v lets a jet grow against the boundary
+# (the 0.3-0.4 m/s northward jet of 2026-11-29 that the nudging strip was
+# added to remove); this is the test of removing it at the boundary instead.
+const EAST_V_RADIATION = get(ENV, "SWEEP_EAST_V_RADIATION", "false") == "true"
 # Which bathymetry: "param" (dshoal_vn_param.jl, every run before 2026-11-27)
 # or "diamond" (dshoal_diamond.jl: Diamond Shoals' measured shape, optionally
 # with a land cape) or "capeprofile" (dshoal_capeprofile_bottom in
@@ -984,7 +991,14 @@ if open_east
         east=NormalFlowBoundaryCondition(0; scheme=east_radiation), uy...)
     # v is tangential at the east boundary; with open_y it also carries the
     # south/north conditions.
-    v_bcs = FieldBoundaryConditions(; immersed=immersed_drag_v, bottom=domain_bottom_drag, top=wind_bc_v, vy...)
+    # EAST_V_RADIATION: radiate v at x = Lx toward the far field there, as the
+    # north boundary does u (inflow pulled over 1 day, outflow free for 30 days).
+    v_east_target = v∞(params.Lx, 0.0, 0.0, global_params)
+    vx = EAST_V_RADIATION ?
+         (east=ValueBoundaryCondition(v_east_target; scheme=ObliqueRadiation(inflow_timescale=1day, outflow_timescale=30days)),) :
+         NamedTuple()
+    EAST_V_RADIATION && @info @sprintf("East boundary: oblique radiation on v toward %.4f m/s", v_east_target)
+    v_bcs = FieldBoundaryConditions(; immersed=immersed_drag_v, bottom=domain_bottom_drag, top=wind_bc_v, vx..., vy...)
 
     # Barotropic transport: exterior (U, η) = (0, 0). This is what holds the net
     # mass flux at zero. Omit it and the baroclinic mode radiates while the
@@ -1416,6 +1430,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
     ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
+    ds.attrib["east_v_radiation"] = Int(open_east && EAST_V_RADIATION)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
     # as a fixed reference for g'_h, and the tail below the last breakpoint
     # depends on this. Absent in older files, which all ran with 0.
@@ -1489,6 +1504,7 @@ end
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
  east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d" : "none")
+ east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)
  sigmoid_ic:      $(sigmoid_ic)

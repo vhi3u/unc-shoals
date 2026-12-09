@@ -1,0 +1,116 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# PREPROD_TEST1_EAST: no east nudging strip; radiation on v at the east
+# boundary instead
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Test, 2026-12-09. preprod_test1_kappa (kappa4 = 0) removed every T and S
+# value out of the initial range, but the east nudging strip (15 km, linear
+# ramp to 1/0.5 d, u -> 0, v -> v∞, T/S -> the south profile) still leaves a
+# line in vorticity, T and the isopycnals at its inner edge, x = 80 km.
+#
+# The strip was added on 2026-11-29 because, without it, every open-y run grew
+# a 0.3-0.4 m/s northward jet against the east boundary. At that boundary u
+# has a radiation condition but v, the tangential velocity, had none: free
+# slip. Here the strip is gone and v gets an oblique radiation condition
+# toward v∞(Lx) = 0 (east_v_radiation), as u has at the y boundaries.
+#
+#   1  PT1E_Zs0_L10   PT1K_Zs0_L10, no strip, east_v_radiation
+#   2  PT1E_cape      PT1K_cape, the same
+# Everything else as preprod_test1_kappa (kappa4 = 0, nu4 = 4.5e4, east_eta_geo).
+# Lx stays 95 km, so the analysis may now use x up to Lx.
+#
+# What to look for: no line at x = 80 km, and no jet or eddy pile-up against
+# x = Lx (the along-shore velocity panel; the 2026-11-29 jet was 0.3-0.4 m/s).
+#
+# Submit, from the repo root on Derecho:
+#   bash src/sweep/submit_preprod_test1_east.sh
+# Compare: locate_extremes('preprod_test1_east/PT1E_Zs0_L10') and the animations
+# against preprod_test1_kappa.
+# Output: sweep_output/preprod_test1_east/; logs: out/sweep/preprod_test1_east/.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "PT1E_Zs0_L10"
+Zs = 0.0
+tip_depth = -5.25
+crest_length = 7500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true
+
+[[runs]]
+run_label = "PT1E_cape"
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 17500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true

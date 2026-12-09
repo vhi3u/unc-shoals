@@ -169,6 +169,9 @@ run_east_eta_geo = Bool(get(this_run, "east_eta_geo", false))
 # relaxation time at x = Lx (days). See EAST_SPONGE_WIDTH.
 run_east_sponge_width = Float64(get(this_run, "east_sponge_width", 0.0))
 run_east_sponge_days = Float64(get(this_run, "east_sponge_days", 1.0))
+# Oblique radiation on v at the open east boundary (default false: free slip,
+# every earlier run). See EAST_V_RADIATION.
+run_east_v_radiation = Bool(get(this_run, "east_v_radiation", false))
 # Bathymetry: "param" (default, every earlier run) or "diamond" (src/dshoal_diamond.jl)
 # and the diamond-only keys; defaults are the GEBCO 2026 Diamond Shoals values.
 run_bathy = String(get(this_run, "bathy", "param"))
@@ -202,7 +205,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
  y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") : "")
- east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d" : "")
+ east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d" : "")$(run_east_v_radiation ? ", radiation on v" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
  inflow_noise:    $(run_inflow_noise) x v0
@@ -306,6 +309,7 @@ ENV["SWEEP_GS_W"] = string(run_gs_w)
 ENV["SWEEP_EAST_ETA_GEO"] = string(run_east_eta_geo)
 ENV["SWEEP_EAST_SPONGE_WIDTH"] = string(run_east_sponge_width)
 ENV["SWEEP_EAST_SPONGE_DAYS"] = string(run_east_sponge_days)
+ENV["SWEEP_EAST_V_RADIATION"] = string(run_east_v_radiation)
 ENV["SWEEP_BATHY"] = run_bathy
 ENV["SWEEP_TIP_DEPTH"] = string(run_tip_depth)
 ENV["SWEEP_TAPER_LENGTH"] = string(run_taper_length)
