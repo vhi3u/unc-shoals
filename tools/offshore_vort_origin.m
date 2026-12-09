@@ -17,6 +17,9 @@ function offshore_vort_origin(runs, varargin)
 %   offshore_vort_origin({'preprod_test1_kappa/PT1K_Zs0_L10', 'preprod_test2_east/PT2E_Zs0_L10'})
 %   offshore_vort_origin('preprod_test2_east/PT2E_cape', 'thr', 0.2)
 %
+% 'trim_km' leaves the last km at x = Lx out of the y-t panel and the bands, to
+% tell a boundary-cell signal from eddies in the interior.
+%
 % Runs are found as in locate_extremes (label, cluster/label, folder or path).
 % The jet's offshore edge (jet_xs) and the strip, if any, come from
 % sweep_metadata_*.nc. Writes <outdir>/offshore_vort_origin_<name>.png (outdir
@@ -29,6 +32,7 @@ if isfolder(scratch), root0 = scratch; else, root0 = fullfile(here, '..', 'sweep
 addParameter(ip, 'root', root0);
 addParameter(ip, 'strip', 20);        % km, the y strips left out of the x-t panel
 addParameter(ip, 'band_km', 15);      % km, the outer band for the y-t panel
+addParameter(ip, 'trim_km', 0);     % km at x = Lx left out of the y-t band and the bands
 addParameter(ip, 'thr', 0.1);         % |Ro| that counts as a feature
 addParameter(ip, 'clim', 0.5);        % colour limit for |Ro|
 addParameter(ip, 'name', '');
@@ -59,10 +63,11 @@ for r = 1:nr
         try, w = double(ncreadatt(fm, '/', 'east_sponge_width')); if w > 0, xe = Lx - w / 1e3; end, catch, end
     end
     jy = y >= o.strip & y <= Ly - o.strip;
-    ix = x >= Lx - o.band_km;
+    ix = x >= Lx - o.band_km & x <= Lx - o.trim_km;
     XT = nan(nx, nt); YT = nan(ny, nt);
     % first day |Ro| > thr in each band offshore of the jet
-    edges = [xs + 10, 70, 85, Lx]; edges = unique(edges(edges >= xs + 10 & edges <= Lx));
+    xr = Lx - o.trim_km;
+    edges = [xs + 10, 70, 85, xr]; edges = unique(edges(edges >= xs + 10 & edges <= xr));
     nb = numel(edges) - 1; first = nan(nb, 3);
     for n = 1:nt
         R = abs(double(ncread(ftop, 'Ro', [1 1 1 n], [Inf Inf 1 1])));
@@ -98,7 +103,11 @@ for r = 1:nr
     imagesc(ax, y, t, YT'); set(ax, 'YDir', 'normal'); clim(ax, [0 o.clim]); colormap(ax, turbo);
     hold(ax, 'on'); xline(ax, o.strip, 'w:'); xline(ax, Ly - o.strip, 'w:');
     xlabel(ax, 'y (km)'); ylabel(ax, 'day');
-    title(ax, sprintf('max |Ro| over x > %g km', Lx - o.band_km));
+    if o.trim_km > 0
+        title(ax, sprintf('max |Ro| over x %g-%g km', Lx - o.band_km, Lx - o.trim_km));
+    else
+        title(ax, sprintf('max |Ro| over x > %g km', Lx - o.band_km));
+    end
 end
 cb = colorbar(ax); cb.Layout.Tile = 'east'; cb.Label.String = '|Ro| = |\zeta| / f';
 title(tl, {'Offshore vorticity', 'dashed: jet edge; dotted: strip edges'});
