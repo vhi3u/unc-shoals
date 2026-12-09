@@ -61,9 +61,11 @@ function T = ape_budget(runs, varargin)
 %           cells of that row, x rho0 (kW).
 %   Q_off, F_off   volume (mSv) and APE (kW) the mean flow carries offshore
 %           through x = x_line, all depths, per zone (cape_transport's line).
-%   EKE     volume mean of 1/2 (<u'u'> + <v'v'>) on the shelf and in the
-%           offshore box x_line < x < 'x_off' (cm^2/s^2).
-% And where the eddies get their energy, on the shelf and offshore (as
+%   EKE     volume mean of 1/2 (<u'u'> + <v'v'>) in three boxes: the shelf;
+%           the slope (x < x_line, columns deeper than the shelf, where the
+%           shelf-break jet and the eddies shed at the tip sit); and offshore,
+%           x_line < x < 'x_off' (cm^2/s^2).
+% And where the eddies get their energy, in each box (as
 % tools/energy_conversion.jl, 1e-6 m^4/s^3 per m):
 %   SPh     -(<u'u'> dU/dx + <u'v'> (dU/dy + dV/dx) + <v'v'> dV/dy): lateral
 %           shear of the mean flow -> EKE (barotropic; shear-layer roll-up)
@@ -154,12 +156,14 @@ for k = 1:nr
         fprintf('  %-9s %9.4g | %8.3g %8.3g %8.3g %8.3g %8.3g | %8.3g | %8.3g | %7.2f %7.2f | %6.1f %6.1f\n', zn{z}, s.APE, ...
                 1e6 * [s.G, s.A, s.X, s.M, s.tend, s.Gtopo, s.wb], 1e3 * s.PsiE / 1e6, s.dz_lift, s.tau_res, s.tau_flush);
         rows(end + 1, :) = {r.label, zn{z}, s.APE, s.G, s.A, s.X, s.M, s.tend, s.Gtopo, s.wb, s.PsiE / 1e6 * 1e3, s.dz_lift, ...
-                            s.tau_res, s.tau_flush, s.SPh, s.SPv, s.EKE_shelf, s.SPh_off, s.SPv_off, s.wb_off, s.EKE_off, ...
+                            s.tau_res, s.tau_flush, s.SPh, s.SPv, s.EKE_shelf, s.SPh_sl, s.SPv_sl, s.wb_sl, s.EKE_slope, ...
+                            s.SPh_off, s.SPv_off, s.wb_off, s.EKE_off, ...
                             s.Qoff * 1e3 / 1e6, s.Foff * rho0 / 1e3, r.Ftip * rho0 / 1e3}; %#ok<AGROW>
     end
 end
 T = cell2table(rows, 'VariableNames', {'run', 'zone', 'APE', 'G', 'A', 'X', 'M', 'dAPEdt', 'G_topo', 'wb', 'PsiE_mSv', 'dz_lift', ...
-               'tau_res_d', 'tau_flush_d', 'SPh', 'SPv', 'EKE_shelf', 'SPh_off', 'SPv_off', 'wb_off', 'EKE_off', ...
+               'tau_res_d', 'tau_flush_d', 'SPh', 'SPv', 'EKE_shelf', 'SPh_slope', 'SPv_slope', 'wb_slope', 'EKE_slope', ...
+               'SPh_off', 'SPv_off', 'wb_off', 'EKE_off', ...
                'Q_off_mSv', 'F_off_kW', 'F_tip_kW'});
 fprintf(['\nG: mean flow lifting dense water (> 0 makes APE). A: carried in/out by the mean flow. X: to (< 0) or from\n' ...
          'the eddies. M: residual (mixing and discretization). wb: eddy buoyancy flux, APE -> EKE (> 0).\n' ...
@@ -178,28 +182,23 @@ if paired
 end
 
 % ── the tip, the offshore, and the eddies' energy ────────────────────────
-ds = @(r, fld) r.Z(3).(fld) + r.Z(4).(fld);                        % downstream of y0: cape N + lee
-eke_ds = @(r, fld) (r.Z(3).(fld) * r.Z(3).(['V' fld]) + r.Z(4).(fld) * r.Z(4).(['V' fld])) / ...
-                   max(r.Z(3).(['V' fld]) + r.Z(4).(['V' fld]), eps);
-fprintf(['\nThe tip and the offshore. F_tip: APE carried along the shelf through y = y0 (kW). Downstream of y0\n' ...
-         '(cape N + lee): Q_off, F_off through x = %.1f km (mSv, kW), EKE (cm^2/s^2) offshore (x %.1f-%g km) and\n' ...
-         'on the shelf. EKE sources over all zones, 1e-6 m^4/s^3 per m: SPh + SPv (mean-flow shear) vs wb (APE).\n'], ...
-        r1.x_line / 1e3, r1.x_line / 1e3, o.x_off);
-fprintf('  %-22s %8s %8s %8s %8s %8s | %8s %8s %8s | %8s %8s %8s\n', 'run', 'F_tip', 'Q_off', 'F_off', 'EKE_off', 'EKE_sh', ...
-        'SP sh', 'wb sh', 'SPv sh', 'SP off', 'wb off', 'SPv off');
-S = zeros(nr, 8);
+nan0 = @(v) v + 0 ./ (o.x_off * 1e3 > r1.x_line);      % NaN when there is no offshore box
+fprintf(['\nThe tip and the offshore. F_tip: APE carried along the shelf through y = y0 (kW). Q_off: net volume\n' ...
+         'through x = %.1f km by zone (mSv, > 0 offshore); F_off: APE through it, all zones (kW).\n' ...
+         'EKE (cm^2/s^2) and its sources (1e-6 m^4/s^3 per m; SP = SPh + SPv, mean-flow shear; wb, APE) over all\n' ...
+         'zones in three boxes: shelf (columns <= %.0f m, x < %.1f km), slope (deeper, x < %.1f km), offshore (x %.1f-%g km).\n'], ...
+        r1.x_line / 1e3, r1.hshelf, r1.x_line / 1e3, r1.x_line / 1e3, r1.x_line / 1e3, o.x_off);
+fprintf('  %-16s %6s | %6s %6s %6s %6s %6s | %6s %6s %6s | %7s %7s %7s %7s %7s %7s\n', 'run', 'F_tip', ...
+        'Qo cS', 'Qo cN', 'Qo lee', 'Qo all', 'F_off', 'EKE sh', 'EKE sl', 'EKE of', ...
+        'SP sh', 'wb sh', 'SP sl', 'wb sl', 'SP of', 'wb of');
+S = zeros(nr, 15);
 for k = 1:nr
     r = R{k}; a = r.Z(5);
-    S(k, :) = [r.Ftip * rho0 / 1e3, ds(r, 'Qoff') * 1e3 / 1e6, ds(r, 'Foff') * rho0 / 1e3, 1e4 * eke_ds(r, 'EKE_off'), ...
-               1e4 * eke_ds(r, 'EKE_shelf'), 1e6 * r.Z(5).G, 1e6 * (a.SPh_off + a.SPv_off), 1e6 * a.wb_off];
-    fprintf('  %-22s %8.3g %8.3g %8.3g %8.3g %8.3g | %8.3g %8.3g %8.3g | %8.3g %8.3g %8.3g\n', r.label, S(k, 1:5), ...
-            1e6 * (a.SPh + a.SPv), 1e6 * a.wb, 1e6 * a.SPv, S(k, 7:8), 1e6 * a.SPv_off);
-end
-if nr >= 3
-    cc = @(p, q) corr2_(S(:, p), S(:, q));
-    fprintf(['  across the %d runs, r(Q_off, F_tip) = %.2f, r(EKE_off, F_tip) = %.2f, r(Q_off, G) = %.2f,\n' ...
-             '  r(EKE_off, G) = %.2f, r(EKE_off, F_off) = %.2f, r(EKE_off, SP off) = %.2f, r(EKE_off, wb off) = %.2f\n'], ...
-            nr, cc(2, 1), cc(4, 1), cc(2, 6), cc(4, 6), cc(4, 3), cc(4, 7), cc(4, 8));
+    S(k, :) = [r.Ftip * rho0 / 1e3, [r.Z([2 3 4 5]).Qoff] * 1e3 / 1e6, a.Foff * rho0 / 1e3, ...
+               1e4 * [a.EKE_shelf, a.EKE_slope, nan0(a.EKE_off)], ...
+               1e6 * [a.SPh + a.SPv, a.wb, a.SPh_sl + a.SPv_sl, a.wb_sl, nan0(a.SPh_off + a.SPv_off), nan0(a.wb_off)]];
+    fprintf('  %-16s %6.3g | %6.3g %6.3g %6.3g %6.3g %6.3g | %6.3g %6.3g %6.3g | %7.3g %7.3g %7.3g %7.3g %7.3g %7.3g\n', ...
+            r.label, S(k, :));
 end
 
 % ── figure ───────────────────────────────────────────────────────────────
@@ -232,10 +231,10 @@ f = figure('Visible', 'off', 'Color', 'w', 'Position', [0 0 1350 420]);
 tl = tiledlayout(f, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 shoal = cellfun(@isempty, regexpi(labels, '(^|_)cape$|_ns$|noshoal'));
 if paired, shoal = repmat([true; false], size(runs, 1), 1); end
-yl = {'Q_{off} downstream of y_0 (mSv)', 'EKE offshore, downstream (cm^2/s^2)'};
+yl = {'Q_{off}, all zones (mSv, > 0 offshore)', 'EKE on the slope (cm^2/s^2)'}; col = [5 8];
 for p = 1:2
     ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
-    yv = S(:, 2 * p);
+    yv = S(:, col(p));
     scatter(ax, S(shoal, 1), yv(shoal), 50, 'k', 'filled');
     scatter(ax, S(~shoal, 1), yv(~shoal), 50, 'k');
     text(ax, S(:, 1), yv, strcat({'  '}, strrep(labels, '_', '\_')), 'FontSize', 7);
@@ -243,15 +242,15 @@ for p = 1:2
     if p == 1, legend(ax, {'with shoal', 'cape only'}, 'Location', 'best'); end
 end
 ax = nexttile(tl);
-B = zeros(nr, 4);
-for k = 1:nr
-    a = R{k}.Z(5); B(k, :) = 1e6 * [a.SPh + a.SPv, a.wb, a.SPh_off + a.SPv_off, a.wb_off];
-end
-bar(ax, categorical(strrep(labels, '_', '\_'), strrep(labels, '_', '\_')), B); grid(ax, 'on');
+bar(ax, categorical(strrep(labels, '_', '\_'), strrep(labels, '_', '\_')), S(:, 10:15)); grid(ax, 'on');
 ylabel(ax, '1e-6 m^4/s^3 per m of coast');
-legend(ax, {'SP shelf (mean shear)', 'wb shelf (APE)', 'SP offshore', 'wb offshore'}, 'Location', 'best');
-title(ax, 'Where the eddies get their energy');
-title(tl, sprintf('The tip and the offshore (x %.1f-%g km), last %g days', r1.x_line / 1e3, o.x_off, o.last));
+legend(ax, {'SP shelf', 'wb shelf', 'SP slope', 'wb slope', 'SP offshore', 'wb offshore'}, 'Location', 'best');
+title(ax, 'EKE sources: SP (mean-flow shear) vs wb (APE)');
+if o.x_off * 1e3 > r1.x_line
+    title(tl, sprintf('The tip and the offshore (x %.1f-%g km), last %g days', r1.x_line / 1e3, o.x_off, o.last));
+else
+    title(tl, sprintf('The tip and the slope (no offshore box), last %g days', o.last));
+end
 png = fullfile(char(java.io.File(o.outdir).getCanonicalPath()), ['ape_budget_' o.name '_routes.png']);
 exportgraphics(f, png, 'Resolution', 110); close(f);
 fprintf('Wrote %s\n', png);
@@ -372,6 +371,13 @@ SPhz = zone_sum_(SPh(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 SPvz = zone_sum_(SPv(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 Ksz = zone_sum_(EKEc(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 Vsz = zone_sum_(double(msk), dz, dx, dy, ys, r.zones);
+Hsl = sum(wet(sh, :, :) .* reshape(dz, 1, 1, []), 3);      % the slope: x < x_line, deeper than the shelf
+slp = wet(sh, :, :) & Hsl > r.hshelf + 1e-6;
+SPhslz = zone_sum_(SPh(sh, :, :) .* slp, dz, dx, dy, ys, r.zones);
+SPvslz = zone_sum_(SPv(sh, :, :) .* slp, dz, dx, dy, ys, r.zones);
+Wslz = zone_sum_(Fw(sh, :, :) .* slp, dz, dx, dy, ys, r.zones);
+Kslz = zone_sum_(EKEc(sh, :, :) .* slp, dz, dx, dy, ys, r.zones);
+Vslz = zone_sum_(double(slp), dz, dx, dy, ys, r.zones);
 SPhoz = zone_sum_(SPh .* off, dz, dx, dy, ys, r.zones);
 SPvoz = zone_sum_(SPv .* off, dz, dx, dy, ys, r.zones);
 Woz = zone_sum_(Fw .* off, dz, dx, dy, ys, r.zones);
@@ -439,6 +445,8 @@ for k = 1:5
     sz.SPh_off = SPhoz(k) / Lz; sz.SPv_off = SPvoz(k) / Lz; sz.wb_off = Woz(k) / Lz;
     sz.EKE_shelf = Ksz(k) / max(Vsz(k), eps); sz.VEKE_shelf = Vsz(k);
     sz.EKE_off = Koz(k) / Voz(k); sz.VEKE_off = Voz(k);             % NaN without an offshore box
+    sz.SPh_sl = SPhslz(k) / Lz; sz.SPv_sl = SPvslz(k) / Lz; sz.wb_sl = Wslz(k) / Lz;
+    sz.EKE_slope = Kslz(k) / Vslz(k);
     sz.Qoff = Qoz(k); sz.Foff = Foz(k);
     if numel(use) > 1, sz.tend = (APEr(end, k) - APEr(1, k)) / dt / Lz; else, sz.tend = NaN; end
     sz.M = sz.tend - (sz.G + sz.A + sz.X); if isnan(sz.tend), sz.M = -(sz.G + sz.A + sz.X); end
@@ -526,12 +534,6 @@ zz = z(:);
 for k = 2:numel(zz) - 1
     g(:, :, k) = (F(:, :, k + 1) - F(:, :, k - 1)) / (zz(k + 1) - zz(k - 1));
 end
-end
-
-function c = corr2_(a, b)
-ok = isfinite(a) & isfinite(b);
-if nnz(ok) < 3, c = NaN; return; end
-m = corrcoef(a(ok), b(ok)); c = m(1, 2);
 end
 
 function c = redblue_()
