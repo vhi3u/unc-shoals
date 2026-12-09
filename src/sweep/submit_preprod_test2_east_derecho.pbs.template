@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #PBS -A UOSC0040
-#PBS -N pt1east
+#PBS -N pt2east
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
@@ -12,8 +12,8 @@
 
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
-mkdir -p out/sweep/preprod_test1_east
-log="out/sweep/preprod_test1_east/pt1e_${PBS_ARRAY_INDEX}.log"
+mkdir -p out/sweep/preprod_test2_east
+log="out/sweep/preprod_test2_east/pt2e_${PBS_ARRAY_INDEX}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
@@ -24,16 +24,16 @@ log="out/sweep/preprod_test1_east/pt1e_${PBS_ARRAY_INDEX}.log"
     printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
 } >> "$log" 2>&1
 
-# Runs 1-2 (PT1E_Zs0_L10, PT1E_cape) of params_preprod_test1_east.toml on the develop queue.
-# src/sweep/submit_preprod_test1_east.sh submits this and the animation job.
-export SWEEP_PARAMS=params_preprod_test1_east.toml
-# Output to sweep_output/preprod_test1_east/, logs to out/sweep/preprod_test1_east/. PBS's own .o
+# Runs 1-2 (PT2E_Zs0_L10, PT2E_cape) of params_preprod_test2_east.toml on the develop queue.
+# src/sweep/submit_preprod_test2_east.sh submits this and the animation job.
+export SWEEP_PARAMS=params_preprod_test2_east.toml
+# Output to sweep_output/preprod_test2_east/, logs to out/sweep/preprod_test2_east/. PBS's own .o
 # files go to out/sweep/, which exists before the first run (a missing -o folder
 # makes PBS hold the job).
-export SWEEP_CLUSTER=preprod_test1_east
+export SWEEP_CLUSTER=preprod_test2_east
 # No animation on the GPU node: one CPU job draws them all once both runs
-# are done (src/sweep/vis_preprod_test1_east.pbs.template, queued by
-# src/sweep/submit_preprod_test1_east.sh).
+# are done (src/sweep/vis_preprod_test2_east.pbs.template, queued by
+# src/sweep/submit_preprod_test2_east.sh).
 export AUTO_VIS=0
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"

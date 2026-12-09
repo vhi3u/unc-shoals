@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# PREPROD_TEST1_EAST: no east nudging strip; radiation on v at the east
+# PREPROD_TEST2_EAST: no east nudging strip; radiation on v at the east
 # boundary instead
 # ═══════════════════════════════════════════════════════════════════════════
 #
@@ -14,8 +14,8 @@
 # slip. Here the strip is gone and v gets an oblique radiation condition
 # toward v∞(Lx) = 0 (east_v_radiation), as u has at the y boundaries.
 #
-#   1  PT1E_Zs0_L10   PT1K_Zs0_L10, no strip, east_v_radiation
-#   2  PT1E_cape      PT1K_cape, the same
+#   1  PT2E_Zs0_L10   PT1K_Zs0_L10, no strip, east_v_radiation
+#   2  PT2E_cape      PT1K_cape, the same
 # Everything else as preprod_test1_kappa (kappa4 = 0, nu4 = 4.5e4, east_eta_geo).
 # Lx stays 95 km, so the analysis may now use x up to Lx.
 #
@@ -23,14 +23,14 @@
 # x = Lx (the along-shore velocity panel; the 2026-11-29 jet was 0.3-0.4 m/s).
 #
 # Submit, from the repo root on Derecho:
-#   bash src/sweep/submit_preprod_test1_east.sh
-# Compare: locate_extremes('preprod_test1_east/PT1E_Zs0_L10') and the animations
+#   bash src/sweep/submit_preprod_test2_east.sh
+# Compare: locate_extremes('preprod_test2_east/PT2E_Zs0_L10') and the animations
 # against preprod_test1_kappa.
-# Output: sweep_output/preprod_test1_east/; logs: out/sweep/preprod_test1_east/.
+# Output: sweep_output/preprod_test2_east/; logs: out/sweep/preprod_test2_east/.
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
-run_label = "PT1E_Zs0_L10"
+run_label = "PT2E_Zs0_L10"
 Zs = 0.0
 tip_depth = -5.25
 crest_length = 7500.0
@@ -73,7 +73,7 @@ kappa4 = 0.0
 east_v_radiation = true
 
 [[runs]]
-run_label = "PT1E_cape"
+run_label = "PT2E_cape"
 Zs = -50.0
 tip_depth = -50.0
 crest_length = 17500.0
