@@ -97,7 +97,10 @@ if ~isempty(z0) && numel(z0) ~= nr, error('ape_budget: ''z0'' needs one value or
 R = cell(nr, 1);
 for k = 1:nr
     zk = []; if ~isempty(z0), zk = z0(k); end
+    t0 = tic;
+    fprintf('ape_budget: run %d of %d, %s ... ', k, nr, rl{k});
     R{k} = one_run_(find_run_(rl{k}, o.root), o, zk);
+    fprintf('%.0f s\n', toc(t0));
 end
 labels = cellfun(@(r) r.label, R, 'UniformOutput', false);
 if isempty(o.name), o.name = strjoin(labels, '_'); end
@@ -222,17 +225,19 @@ for n = 1:numel(use)
         acc{q} = acc{q} + a / numel(use);
         if q == 4, Tn = a; elseif q == 5, Sn = a; end
     end
-    wetn = Tn ~= 0;
-    En = Ef(buoy(Tn, Sn), reshape(z, 1, 1, [])) .* wetn;
-    APEr(n, :) = zone_sum_(En(1:nxr - 1, :, :) .* shelf_mask_(wetn, dz, r.hshelf, nxr), dz, dx, dy, ys, r.zones);
+    if numel(use) > 1 && (n == 1 || n == numel(use))   % the tendency needs only the ends
+        wetn = Tn ~= 0;
+        En = Ef(buoy(Tn, Sn), reshape(z, 1, 1, [])) .* wetn;
+        APEr(n, :) = zone_sum_(En(1:nxr - 1, :, :) .* shelf_mask_(wetn, dz, r.hshelf, nxr), dz, dx, dy, ys, r.zones);
+    end
 end
 [u, v, w, Tm, Sm, uT, uS, vT, vS, wT, wS, uu, vv] = acc{:};
 wet = Tm ~= 0;
 b = buoy(Tm, Sm);
 zz = reshape(z, 1, 1, []);
 bp = (b - reshape(b0, 1, 1, [])) .* wet;
-E = Ef(b, zz) .* wet;
 zr = zrf(b);
+E = Ef(b, zz, zr) .* wet;
 % eddy buoyancy fluxes over the window: <ub> - ubar bbar
 Fu = (buoy(uT, uS) - u .* b) .* wet;
 Fv = (buoy(vT, vS) - v .* b) .* wet;
@@ -258,24 +263,20 @@ Pz = zone_sum_(E(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 Az = zone_sum_(Ac(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 
 % ── bottom Ekman transport ───────────────────────────────────────────────
+% the lowest wet cell of each column
 [~, kup] = sort(z, 'ascend');
+ws = wet(sh, :, kup);
+[anyw, kk] = max(ws, [], 3);                          % first wet level from the bottom
+kb = kup(kk);
 Hc = sum(wet(sh, :, :) .* reshape(dz, 1, 1, []), 3);
-PsiE_col = zeros(numel(sh), ny); Cdc = nan(numel(sh), ny);
-for i = sh
-    for j = 1:ny
-        kw = kup(wet(i, j, kup)); if isempty(kw), continue, end
-        kb = kw(1);
-        if z0 > 0
-            Cd = (kap / log(0.5 * dz(kb) / z0)) ^ 2;
-        else
-            Cd = 0;
-        end
-        if ofs, Cd = Cd * min(max((abs(Zsh) + 15 - Hc(i, j)) / 10, 0), 1); end
-        ub = sqrt(max(uu(i, j, kb) + vv(i, j, kb), 0));
-        PsiE_col(i, j) = Cd * ub * v(i, j, kb) / f0;        % m^2/s, onshore for v > 0
-        Cdc(i, j) = Cd;
-    end
-end
+lin = sub2ind([numel(sh) ny nz], repmat((1:numel(sh))', 1, ny), repmat(1:ny, numel(sh), 1), kb);
+if z0 > 0, Cdc = (kap ./ log(0.5 * dz(kb) / z0)) .^ 2; else, Cdc = zeros(size(kb)); end
+if ofs, Cdc = Cdc .* min(max((abs(Zsh) + 15 - Hc) / 10, 0), 1); end
+Cdc(~anyw) = NaN;
+uus = uu(sh, :, :); vvs = vv(sh, :, :); vs = v(sh, :, :);
+ub = sqrt(max(uus(lin) + vvs(lin), 0));
+PsiE_col = Cdc .* ub .* vs(lin) / f0;                 % m^2/s, onshore for v > 0
+PsiE_col(~anyw) = 0;
 r.Cd_med = median(Cdc(Cdc > 0), 'omitnan'); if isempty(r.Cd_med) || isnan(r.Cd_med), r.Cd_med = 0; end
 wetc = r.shelf;
 
@@ -332,13 +333,18 @@ bf = bf + (0:numel(bf) - 1)' * 1e-12 * max(abs(bf));    % strictly increasing
 Bf = cumtrapz(zf, bf);
 zrf = @(b) interp1(bf, zf, min(max(b, bf(1)), bf(end)));
 Bz = @(zq) interp1(zf, Bf, zq, 'linear', 'extrap');
-Ef = @(b, zq) max((Bz(zq + 0 * b) - Bz(zrf(b))) - b .* (zq - zrf(b)), 0);
+Ef = @(b, zq, varargin) ape_e_(b, zq, zrf, Bz, varargin{:});
 end
 
 % shelf cells: wet, x < x_line, in columns no deeper than hshelf
 function m = shelf_mask_(wet, dz, hshelf, nxr)
 H = sum(wet(1:nxr - 1, :, :) .* reshape(dz, 1, 1, []), 3);
 m = wet(1:nxr - 1, :, :) & (H > 0 & H <= hshelf + 1e-6);
+end
+
+function E = ape_e_(b, zq, zrf, Bz, zr)
+if nargin < 5, zr = zrf(b); end
+E = max((Bz(zq + 0 * b) - Bz(zr)) - b .* (zq - zr), 0);
 end
 
 function s = zone_sum_(F, dz, dx, dy, ys, zones)
