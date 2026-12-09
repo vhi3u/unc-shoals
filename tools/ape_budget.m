@@ -3,7 +3,10 @@ function T = ape_budget(runs, varargin)
 %
 % Where is the shelf's available potential energy made, and where does it go?
 % The budget of the APE of the time-mean state, by zone along the coast, on
-% the shelf (coast to the shelf break, x < jet_xs), from time_avg_3d_*.nc.
+% the shelf, from time_avg_3d_*.nc. The shelf: columns shallower than
+% 'shelf_depth' (default |Zsh| + 5 m) inshore of x = jet_xs. Along most of
+% the coast the shelf break is well inshore of jet_xs (the coast recedes
+% from the cape), so x < jet_xs alone would take in deep offshore water.
 %
 % REFERENCE STATE. The initial profile b0(z) (first snapshot of midy_*.nc,
 % the deepest column): the runs start horizontally uniform, so every joule of
@@ -13,16 +16,17 @@ function T = ape_budget(runs, varargin)
 % APE DENSITY. The exact local form (Holliday & McIntyre 1981), no N^2
 % division, valid at any displacement:
 %     E(b, z) = int_{z_r}^{z} (b0(z') - b) dz' >= 0,   b0(z_r) = b
-% z_r is the parcel's reference height (b0 extrapolated linearly past the
-% domain for water outside the initial range).
+% z_r is the parcel's reference height; water lighter (denser) than any
+% initial water has z_r at the surface (floor), where sorting puts it.
 %
 % THE BUDGET of the mean-state APE, Ebar = E(bbar, z), integrated over a
 % zone of the shelf box, per unit alongshore length (m^4/s^3; x rho0 for W/m):
 %     dAPE/dt = G + A + X + M
 %   G   mean conversion, -int wbar b' dV, b' = bbar - b0(z): the time-mean
 %       flow lifting dense water (or sinking light). > 0 makes APE.
-%   A   advection of Ebar through the zone's faces by the mean flow: in at
-%       its south face, out at its north face and through x = jet_xs.
+%   A   advection of Ebar by the mean flow, -int div(ubar Ebar) dV over the
+%       zone's shelf cells: what the mean flow carries in, less what it
+%       carries out, through every face (south, north, the shelf edge).
 %   X   exchange with the eddies, int (z - z_r) div<u'b'> dV: the eddy
 %       buoyancy flux reshaping bbar. < 0: eddies take APE from the mean
 %       state (baroclinic release).
@@ -45,10 +49,10 @@ function T = ape_budget(runs, varargin)
 %     cape N     y0 .. y0 + b,      lee     y0 + b .. Ly - strip
 %
 % CAVEATS. This is the APE of the mean state. The eddies' own APE needs
-% <b'^2>, which the output does not hold. Face fluxes use the cell-centre
-% rows and columns at the faces, and the eddy-flux divergence uses centred
-% differences with zero flux into land, so M collects discretization error
-% as well as mixing: read it as the residual, not a measurement.
+% <b'^2>, which the output does not hold. The divergences in A and X are
+% centred differences of cell-centre fields with zero flux into land, so M
+% collects discretization error as well as mixing: read it as the residual,
+% not a measurement.
 %
 %   ape_budget({'preprod_test1_bathy/PT1B_Zs0_L20', 'preprod_test1_bathy/PT1B_cape'})
 %   ape_budget({'RG_free_shoal'; 'RG_z4_shoal'; 'RG_z3_shoal'; 'RG_z2_shoal'}, ...
@@ -61,7 +65,8 @@ function T = ape_budget(runs, varargin)
 %             Default: the metadata's z0 (runs from 2026-12-09 on), else 2.5e-4.
 %   'last'    days at the end averaged (default 30)
 %   'strip'   y strips left out at each end, km (default 20)
-%   'x_line'  the box's offshore face, km (default jet_xs)
+%   'x_line'  the box's offshore limit, km (default jet_xs)
+%   'shelf_depth'  deepest column counted as shelf, m (default |Zsh| + 5)
 %   'root', 'name', 'outdir' (default the repo's plots/)
 % Writes <outdir>/ape_budget_<name>.png: per run, the depth-integrated G
 % over the shelf (where APE is made) and the budget by zone.
@@ -75,6 +80,7 @@ addParameter(ip, 'z0', []);
 addParameter(ip, 'last', 30);
 addParameter(ip, 'strip', 20);
 addParameter(ip, 'x_line', []);
+addParameter(ip, 'shelf_depth', []);
 addParameter(ip, 'name', '');
 addParameter(ip, 'outdir', fullfile(here, '..', 'plots'));
 parse(ip, varargin{:});
@@ -99,10 +105,10 @@ if isempty(o.name), o.name = strjoin(labels, '_'); end
 % ── tables ───────────────────────────────────────────────────────────────
 zn = {'upstream', 'cape S', 'cape N', 'lee', 'all'};
 r1 = R{1};
-fprintf(['\nAPE budget of the mean state, shelf box x < %.1f km, last %g days.\n' ...
+fprintf(['\nAPE budget of the mean state, shelf (columns shallower than %.0f m, x < %.1f km), last %g days.\n' ...
          'Zones (km): upstream %g-%g, cape S %g-%g, cape N %g-%g, lee %g-%g.\n' ...
          'Per unit alongshore length: APE in m^4/s^2, terms in 1e-6 m^4/s^3 (x rho0 = uW/m).\n'], ...
-        r1.x_line / 1e3, o.last, r1.zones([1 2 2 3 3 4 4 5]) / 1e3);
+        r1.hshelf, r1.x_line / 1e3, o.last, r1.zones([1 2 2 3 3 4 4 5]) / 1e3);
 rows = {};
 for k = 1:nr
     r = R{k};
@@ -141,7 +147,8 @@ for k = 1:nr
     imagesc(ax, r.x / 1e3, r.y / 1e3, r.Gmap'); set(ax, 'YDir', 'normal'); axis(ax, 'image');
     clim(ax, [-1 1] * gl); colormap(ax, redblue_());
     hold(ax, 'on'); for zb = r.zones(2:4), yline(ax, zb / 1e3, 'k:'); end
-    title(ax, {strrep(r.label, '_', '\_'), 'G = -\int w b'' dz (m^3/s^3)'}); xlabel(ax, 'x (km)'); ylabel(ax, 'y (km)');
+    contour(ax, r.x / 1e3, r.y / 1e3, double(r.shelf'), [0.5 0.5], 'k-', 'LineWidth', 0.8);
+    title(ax, {strrep(r.label, '_', '\_'), 'G = -\int w b'' dz (m^3/s^3); black: shelf edge'}); xlabel(ax, 'x (km)'); ylabel(ax, 'y (km)');
     if k == nr, colorbar(ax); end
     ax = nexttile(tl, nr + k);
     M = 1e6 * [[r.Z(1:4).G]; [r.Z(1:4).A]; [r.Z(1:4).X]; [r.Z(1:4).M]; [r.Z(1:4).tend]]';
@@ -151,7 +158,7 @@ for k = 1:nr
     title(ax, 'APE budget by zone');
     if k == 1, legend(ax, {'G mean', 'A advection', 'X eddies', 'M residual', 'dAPE/dt', 'wb (APE\rightarrowEKE)'}, 'Location', 'best'); end
 end
-title(tl, sprintf('APE budget of the mean state, shelf x < %.1f km, last %g days', r1.x_line / 1e3, o.last));
+title(tl, sprintf('APE budget of the mean state, shelf (shallower than %.0f m, x < %.1f km), last %g days', r1.hshelf, r1.x_line / 1e3, o.last));
 if ~isfolder(o.outdir), mkdir(o.outdir); end
 png = fullfile(char(java.io.File(o.outdir).getCanonicalPath()), ['ape_budget_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 110); close(f);
@@ -182,6 +189,7 @@ bh = cape / tand(gatt_(fm, 'cape_angle', 45)); if bh <= 0, bh = 2 * sigma; end
 if isempty(z0), z0 = gatt_(fm, 'z0', 2.5e-4); if gatt_(fm, 'free_slip', 0) == 1, z0 = 0; end, end
 r.z0 = z0;
 ofs = gatt_(fm, 'offshore_free_slip', 0) == 1;
+r.hshelf = abs(Zsh) + 5; if ~isempty(o.shelf_depth), r.hshelf = o.shelf_depth; end
 
 x = double(rd_(favg, {'x_caa', 'xC', 'xc'})); y = double(rd_(favg, {'y_aca', 'yC', 'yc'}));
 z = double(rd_(favg, {'z_aac', 'zC', 'zc'})); z = z(:);
@@ -190,7 +198,7 @@ dx = x(2) - x(1); dy = y(2) - y(1);
 if isnan(r.Ly), r.Ly = max(y) + dy / 2; r.y0 = r.Ly / 2; end
 s = o.strip * 1e3;
 r.zones = [s, r.y0 - bh, r.y0, r.y0 + bh, r.Ly - s];
-ix = find(x < r.x_line); nxr = ix(end) + 1;          % one column past the face, for the face flux
+ix = find(x < r.x_line); nxr = ix(end) + 1;          % one column past x_line, for the divergences
 jy = find(y >= r.zones(1) & y <= r.zones(5)); ny = numel(jy);
 nz = numel(z);
 xs = x(1:nxr); ys = y(jy);
@@ -200,7 +208,7 @@ r.days = [td(use(1)) - 10, td(use(end))];
 
 % ── reference profile b0(z): the initial state ───────────────────────────
 b0 = ref_profile_(fmid, d, favg, z, buoy, nz);
-[Ef, zrf] = ape_density_(z, b0);
+[Ef, zrf] = ape_density_(z, dz, b0);
 N0sq = gradient(b0, z); N0sq = median(N0sq(z >= Zsh & N0sq > 0));
 
 % ── window means ─────────────────────────────────────────────────────────
@@ -216,7 +224,7 @@ for n = 1:numel(use)
     end
     wetn = Tn ~= 0;
     En = Ef(buoy(Tn, Sn), reshape(z, 1, 1, [])) .* wetn;
-    APEr(n, :) = zone_sum_(En(1:nxr - 1, :, :), dz, dx, dy, ys, r.zones);
+    APEr(n, :) = zone_sum_(En(1:nxr - 1, :, :) .* shelf_mask_(wetn, dz, r.hshelf, nxr), dz, dx, dy, ys, r.zones);
 end
 [u, v, w, Tm, Sm, uT, uS, vT, vS, wT, wS, uu, vv] = acc{:};
 wet = Tm ~= 0;
@@ -232,30 +240,22 @@ Fw = (buoy(wT, wS) - w .* b) .* wet;
 divF = gradient_(Fu, dx, 1) + gradient_(Fv, dy, 2) + gradient_z_(Fw, z);
 divF(~wet) = 0;
 
-dV = dx * dy * reshape(dz, 1, 1, []);
-sh = 1:nxr - 1;                                       % the shelf box itself
+sh = 1:nxr - 1;                                       % x < x_line
+msk = shelf_mask_(wet, dz, r.hshelf, nxr);            % shelf cells, nxr-1 x ny x nz
 Gc = -w .* bp .* wet;
 Xc = (zz - zr) .* divF .* wet; Xc(~isfinite(Xc)) = 0;
+% mean advection: -div(ubar Ebar), centred, no flux into land
+divA = gradient_(u .* E, dx, 1) + gradient_(v .* E, dy, 2) + gradient_z_(w .* E, z);
+Ac = -divA .* wet;
 r.x = xs(sh); r.y = ys;
 r.Gmap = sum(Gc(sh, :, :) .* reshape(dz, 1, 1, []), 3);
+r.shelf = any(msk, 3);
 
-Gz = zone_sum_(Gc(sh, :, :), dz, dx, dy, ys, r.zones);
-Xz = zone_sum_(Xc(sh, :, :), dz, dx, dy, ys, r.zones);
-Wz = zone_sum_(Fw(sh, :, :), dz, dx, dy, ys, r.zones);
-Pz = zone_sum_(E(sh, :, :), dz, dx, dy, ys, r.zones);
-
-% advection through the faces: v Ebar at each zone's south and north rows,
-% u Ebar at the offshore face (mean of the two columns either side)
-qy = squeeze(sum(v(sh, :, :) .* E(sh, :, :) .* reshape(dz, 1, 1, []), [1 3])) * dx;   % 1 x ny, m^4/s^3
-ex = 0.5 * (u(nxr - 1, :, :) .* E(nxr - 1, :, :) + u(nxr, :, :) .* E(nxr, :, :));
-qx = squeeze(sum(ex .* reshape(dz, 1, 1, []), 3))' * dy;                              % 1 x ny
-Az = zeros(1, 5);
-for k = 1:4
-    jj = find(ys >= r.zones(k) & ys < r.zones(k + 1));
-    if k == 4, jj = find(ys >= r.zones(k) & ys <= r.zones(k + 1)); end
-    Az(k) = qy(jj(1)) - qy(jj(end)) - sum(qx(jj));
-end
-Az(5) = qy(1) - qy(end) - sum(qx);
+Gz = zone_sum_(Gc(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
+Xz = zone_sum_(Xc(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
+Wz = zone_sum_(Fw(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
+Pz = zone_sum_(E(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
+Az = zone_sum_(Ac(sh, :, :) .* msk, dz, dx, dy, ys, r.zones);
 
 % ── bottom Ekman transport ───────────────────────────────────────────────
 [~, kup] = sort(z, 'ascend');
@@ -277,7 +277,7 @@ for i = sh
     end
 end
 r.Cd_med = median(Cdc(Cdc > 0), 'omitnan'); if isempty(r.Cd_med) || isnan(r.Cd_med), r.Cd_med = 0; end
-wetc = Hc > 0;
+wetc = r.shelf;
 
 % ── per zone ─────────────────────────────────────────────────────────────
 dt = (td(use(end)) - td(use(1))) * 86400;
@@ -319,16 +319,26 @@ b0 = interp1(z(ok), buoy(t(ok), s(ok)), z, 'linear', 'extrap');
 end
 
 % ── local APE density E(b, z) and reference height z_r(b) ────────────────
-function [Ef, zrf] = ape_density_(z, b0)
-H = max(z) - min(z);
-zf = linspace(min(z) - 2 * H, max(z) + 2 * H, 20001)';
+% Over the domain only. Water lighter than any initial water has z_r at the
+% surface, denser than any at the floor: where sorting would put it. (An
+% extrapolated b0 would put z_r far outside the domain where b0 is nearly
+% flat, as in the surface mixed layer, and E would blow up.)
+function [Ef, zrf] = ape_density_(z, dz, b0)
+zf = linspace(min(z) - dz(1) / 2, max(z) + dz(end) / 2, 20001)';
+if z(1) > z(end), zf = linspace(min(z) - dz(end) / 2, max(z) + dz(1) / 2, 20001)'; end
 bf = interp1(z, b0, zf, 'linear', 'extrap');
 bf = cummax(bf);                                        % a stable reference
 bf = bf + (0:numel(bf) - 1)' * 1e-12 * max(abs(bf));    % strictly increasing
 Bf = cumtrapz(zf, bf);
-zrf = @(b) interp1(bf, zf, b, 'linear', 'extrap');
+zrf = @(b) interp1(bf, zf, min(max(b, bf(1)), bf(end)));
 Bz = @(zq) interp1(zf, Bf, zq, 'linear', 'extrap');
 Ef = @(b, zq) max((Bz(zq + 0 * b) - Bz(zrf(b))) - b .* (zq - zrf(b)), 0);
+end
+
+% shelf cells: wet, x < x_line, in columns no deeper than hshelf
+function m = shelf_mask_(wet, dz, hshelf, nxr)
+H = sum(wet(1:nxr - 1, :, :) .* reshape(dz, 1, 1, []), 3);
+m = wet(1:nxr - 1, :, :) & (H > 0 & H <= hshelf + 1e-6);
 end
 
 function s = zone_sum_(F, dz, dx, dy, ys, zones)
