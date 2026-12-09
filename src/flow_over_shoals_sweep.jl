@@ -1418,6 +1418,10 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["open_y"] = Int(open_y)
     ds.attrib["inflow_noise"] = INFLOW_NOISE
     ds.attrib["offshore_free_slip"] = Int(OFFSHORE_FREE_SLIP)
+    # the bottom drag law, for diagnostics that need C_d (tools/ape_budget.m)
+    ds.attrib["z0"] = SWEEP_Z0
+    ds.attrib["free_slip"] = Int(FREE_SLIP)
+    ds.attrib["drag_per_cell"] = Int(DRAG_PER_CELL)
     ds.attrib["nu4"] = NU4
     ds.attrib["kappa4"] = KAPPA4
     ds.attrib["partial_cells"] = Int(PARTIAL_CELLS)
