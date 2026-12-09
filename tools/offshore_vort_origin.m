@@ -111,6 +111,12 @@ end
 function d = find_run_(name, root)
 if isfolder(name), d = name; return; end
 if isfolder(fullfile(root, name)), d = fullfile(root, name); return; end
+[cl, lab] = fileparts(name);                       % cluster/label
+if ~isempty(cl) && isfolder(fullfile(root, cl))
+    c = dir(fullfile(root, cl, ['sweep_*_' lab]));  c = c([c.isdir]);
+    if numel(c) == 1, d = fullfile(c.folder, c.name); return; end
+    name = lab;
+end
 c = dir(fullfile(root, '**', ['*' name]));
 c = c([c.isdir]); c = c(~ismember({c.name}, {'.', '..'}));
 exact = ~cellfun(@isempty, regexp({c.name}, ['^sweep_\d+_' regexptranslate('escape', name) '$'], 'once'));
