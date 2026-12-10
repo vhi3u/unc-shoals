@@ -125,6 +125,11 @@ sweep_front_width = Float64(get(this_run, "front_width", 4000.0))
 sweep_front_depth = Float64(get(this_run, "front_depth", 0.0))
 sweep_front_dt = Float64(get(this_run, "front_dt", 0.0))
 sweep_front_tw = Bool(get(this_run, "front_tw", false))
+# Inshore water mass (src/flow_over_shoals_sweep.jl, "Inshore water mass"):
+# "none" | "b1". Blended into the south water across front_x/front_width.
+sweep_inner_water = String(get(this_run, "inner_water", "none"))
+sweep_inner_sfrac = Float64(get(this_run, "inner_sfrac", 1.0))
+sweep_inner_tw = String(get(this_run, "inner_tw", "depthmean"))
 # Open south/north boundaries instead of a periodic channel (Oceananigans >= 0.118).
 sweep_open_y = Bool(get(this_run, "open_y", false))
 # Alongshore domain length, the shoal's alongshore centre, and the crest length
@@ -214,6 +219,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  bottom cells:    $(run_partial_cells ? "partial (minimum fraction $(run_min_frac))" : "grid-fitted (staircase)")
  bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")$(run_bathy == "capeprofile" ? " (cape $(run_cape_length / 1e3) km at $(run_cape_angle) deg, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, shoreface $(run_shoreface_L / 1e3) km, break $(run_break_distance / 1e3) km past the point)" : "")
  Front:           dS = $sweep_front_ds psu, dT = $sweep_front_dt K (thermal-wind inflow $sweep_front_tw) at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
+ Inshore water:   $sweep_inner_water (salinity fraction $sweep_inner_sfrac, thermal-wind reference $sweep_inner_tw)
  v0:              $sweep_v0 m/s
  dx:              $sweep_dx m
  sim_days:        $sweep_sim_days days
@@ -287,6 +293,9 @@ ENV["SWEEP_FRONT_WIDTH"] = string(sweep_front_width)
 ENV["SWEEP_FRONT_DEPTH"] = string(sweep_front_depth)
 ENV["SWEEP_FRONT_DT"] = string(sweep_front_dt)
 ENV["SWEEP_FRONT_TW"] = string(sweep_front_tw)
+ENV["SWEEP_INNER_WATER"] = sweep_inner_water
+ENV["SWEEP_INNER_SFRAC"] = string(sweep_inner_sfrac)
+ENV["SWEEP_INNER_TW"] = sweep_inner_tw
 ENV["SWEEP_OPEN_Y"] = string(sweep_open_y)
 ENV["SWEEP_LY"] = string(run_Ly)
 ENV["SWEEP_LX"] = string(run_Lx)

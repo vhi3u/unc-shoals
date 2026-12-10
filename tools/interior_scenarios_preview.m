@@ -86,6 +86,8 @@ for k = 1:3
     Ri = max(N2o, 0) * f^2 / M2^2;
     fw = (So - S) ./ So; fw(~wet) = 0;
     Qfw = sum(vjet(:) .* fw(:)) * dx * 1e3;
+    Qjet = sum(vjet(wet)) * dx * 1e3; Qtw = sum(v(wet)) * dx * 1e3;   % along-shelf transports, m^3/s
+    fprintf('  %s: jet transport %.3g m^3/s, bottom-referenced thermal-wind transport %+.3g m^3/s (%.0f%% of the jet)\n', sc(k).tag, Qjet, Qtw, 100 * Qtw / Qjet);
     dTs = Ti(end, 1) - To(end, 1); dSs = Si(end, 1) - So(end, 1);
     dTb = Ti(kb, 1) - To(kb, 1);   dSb = Si(kb, 1) - So(kb, 1);
     gps = bf(Ti(end, 1), Si(end, 1)) - bf(To(end, 1), So(end, 1));

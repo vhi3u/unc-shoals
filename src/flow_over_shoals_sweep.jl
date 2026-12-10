@@ -693,6 +693,110 @@ const G_TW = 9.80665
 FRONT_TW && @info @sprintf("Thermal-wind inflow: alpha %.3e, beta %.3e, surface speed at the front %+.3f m/s",
                            FRONT_ALPHA, FRONT_BETA, v_tw(FRONT_X, 0.0))
 
+# ── Inshore water mass (SWEEP_INNER_WATER) ─────────────────────────────────
+# The separable front above perturbs the south water by one shape G(z). This
+# instead puts a different WATER MASS inshore: mooring B1 (north of Hatteras,
+# Mid-Atlantic Bight water; T_north_pwl/S_north_pwl knots, UNSCALED, since
+# strat_scale_T = 8.59 applied to B1 gives about -33 C at depth), blended into
+# the south (PT2E) water across the same tanh as the front:
+#   T(x, z) = T_o(z) + [T_i(z) - T_o(z)] xshape(x)          (likewise S)
+#   T_i = B1 temperature
+#   S_i = S_o - INNER_SFRAC (S_o - S_B1)   (1 = B1 salinity; 0.5 = half its contrast)
+# with X = SWEEP_FRONT_X and W = SWEEP_FRONT_WIDTH. Applied to the initial
+# state, the inflow strip, the open-boundary exterior state and the north
+# tracer strip, so the inflow keeps supplying it. Design and the three
+# candidates: tools/interior_scenarios_preview.m and the cross-shelf front
+# primer (vault, shoals/Reports/cross-shelf-front-primer).
+#
+# THERMAL WIND. With a linear EOS, db/dx = Δb(z) xshape'(x), Δb = b_i - b_o, so
+#   v_tw(x, z) = xshape'(x)/f [D(z) - C(x)],   D(z) = ∫_{-Lz}^{z} Δb dz'
+# and C(x) sets the reference (SWEEP_INNER_TW):
+#   "depthmean"  zero depth mean over the local column (h at y = 0): the jet's
+#                transport is unchanged, only its vertical structure. Default.
+#   "bottom"     v_tw = 0 at the bed (the arrested state); removes transport
+#                (89% of the jet for the full B1 contrast).
+#   "none"       no thermal wind; the front adjusts on its own.
+# Light water inshore makes the shear SOUTHWARD upward (against the jet). The
+# surface η that balances it, g dη/dx = f v_tw(x, 0), is added to η_geo.
+# D(z) is tabulated every 0.25 m and C, the column transport and η per grid
+# column, all as constant tuples (GPU-safe; slope_bottom is a closure and
+# cannot be called in a kernel). Columns are those of the y = 0 section, so
+# over the cape (y ≈ 23-97 km) the initial thermal wind is out of balance,
+# as the initial jet already is there.
+const INNER_WATER = get(ENV, "SWEEP_INNER_WATER", "none")
+INNER_WATER in ("none", "b1") || error("SWEEP_INNER_WATER must be none or b1, not '$INNER_WATER'")
+const INNER_ON = INNER_WATER == "b1"
+const INNER_SFRAC = parse(Float64, get(ENV, "SWEEP_INNER_SFRAC", "1.0"))
+const INNER_TW_REF = get(ENV, "SWEEP_INNER_TW", "depthmean")
+INNER_TW_REF in ("depthmean", "bottom", "none") || error("SWEEP_INNER_TW must be depthmean, bottom or none, not '$INNER_TW_REF'")
+INNER_ON && (FRONT_DS != 0 || FRONT_DT != 0 || FRONT_TW) &&
+    error("inner_water replaces the separable front: set front_ds = front_dt = 0 and front_tw = false")
+INNER_ON && DEEP_STRAT_FRAC != 0 && error("inner_water assumes deep_strat_frac = 0 (constant profiles below the last knot)")
+INNER_ON && gradient_IC && error("inner_water needs gradient_IC = false")
+INNER_ON && eos_choice !== :linear && @warn "inner_water thermal wind uses the surface α, β: exact only for eos_choice = :linear"
+
+# smooth piecewise-linear profile, knots -5, -15, z3, scale 1, constant tails
+@inline function pwl3(z, v1, v2, v3, z3)
+    z1, z2 = -5.0, -15.0
+    m12 = (v2 - v1) / (z2 - z1)
+    m23 = (v3 - v2) / (z3 - z2)
+    w1, w2, w3 = smooth_step_z(z, z1), smooth_step_z(z, z2), smooth_step_z(z, z3)
+    return v1 * (1 - w1) + (v1 + m12 * (z - z1)) * (w1 - w2) + (v2 + m23 * (z - z2)) * (w2 - w3) + v3 * w3
+end
+# Literals, not T_south_v1 etc.: non-const globals get boxed in GPU kernels.
+@inline T_outer(z) = T_south_pwl(z, 24.5378)
+@inline S_outer(z) = S_south_pwl(z, 35.5830)
+@inline T_inner(z) = pwl3(z, 20.5389, 17.8875, 14.3323, -35.0)
+@inline S_inner(z) = S_outer(z) - INNER_SFRAC * (S_outer(z) - pwl3(z, 32.6264, 33.7062, 33.2648, -35.0))
+@inline T_mass(x, z) = INNER_ON ? front_xshape(x, FRONT_X, FRONT_W) * (T_inner(z) - T_outer(z)) : zero(x)
+@inline S_mass(x, z) = INNER_ON ? front_xshape(x, FRONT_X, FRONT_W) * (S_inner(z) - S_outer(z)) : zero(x)
+
+const INNER_DZT = 0.25
+const INNER_NZT = round(Int, params.Lz / INNER_DZT) + 1
+const INNER_NX = params.Nx
+const INNER_DX = params.Lx / params.Nx
+function inner_tables()
+    zt = collect(range(-params.Lz, 0.0, length=INNER_NZT))
+    Δb = [G_TW * (FRONT_ALPHA * (T_inner(z) - T_outer(z)) - FRONT_BETA * (S_inner(z) - S_outer(z))) for z in zt]
+    D = zeros(INNER_NZT); E = zeros(INNER_NZT)
+    for k in 2:INNER_NZT
+        D[k] = D[k-1] + 0.5 * (Δb[k] + Δb[k-1]) * INNER_DZT
+        E[k] = E[k-1] + 0.5 * (D[k] + D[k-1]) * INNER_DZT
+    end
+    interp(F, z) = (s = (clamp(z, -params.Lz, 0.0) + params.Lz) / INNER_DZT;
+                    k = clamp(floor(Int, s) + 1, 1, INNER_NZT - 1); θ = s - (k - 1);
+                    (1 - θ) * F[k] + θ * F[k+1])
+    xc = Array(xnodes(grid, Center()))
+    A = zeros(INNER_NX); C = zeros(INNER_NX); V = zeros(INNER_NX); vs = zeros(INNER_NX)
+    for (i, x) in enumerate(xc)
+        h = max(-slope_bottom(x, 0.0), 0.0)
+        INNER_TW_REF == "none" && continue
+        A[i] = front_dxshape(x, FRONT_X, FRONT_W) / f₀
+        C[i] = INNER_TW_REF == "bottom" ? interp(D, -h) :
+               h > 0.5 ? (interp(E, 0.0) - interp(E, -h)) / h : interp(D, 0.0)
+        V[i] = A[i] * (interp(E, 0.0) - interp(E, -h) - h * C[i])   # column transport, m²/s
+        vs[i] = A[i] * (interp(D, 0.0) - C[i])                         # surface v_tw
+    end
+    η = f₀ / G_TW * (cumsum(vs) .- 0.5 .* vs) .* INNER_DX              # g dη/dx = f v_tw(x, 0)
+    return Tuple(D), Tuple(A), Tuple(C), Tuple(V), Tuple(η), vs
+end
+const INNER_D, INNER_A, INNER_C, INNER_VTW, INNER_ETA, INNER_VS =
+    INNER_ON ? inner_tables() : (ntuple(_ -> 0.0, INNER_NZT), ntuple(_ -> 0.0, INNER_NX), ntuple(_ -> 0.0, INNER_NX),
+                                 ntuple(_ -> 0.0, INNER_NX), ntuple(_ -> 0.0, INNER_NX), zeros(INNER_NX))
+@inline inner_col(x) = clamp(unsafe_trunc(Int, x / INNER_DX) + 1, 1, INNER_NX)
+@inline function inner_D(z)
+    s = (clamp(z, -INNER_NZT * INNER_DZT + INNER_DZT, 0.0) + (INNER_NZT - 1) * INNER_DZT) / INNER_DZT
+    k = clamp(unsafe_trunc(Int, s) + 1, 1, INNER_NZT - 1)
+    θ = s - (k - 1)
+    return (1 - θ) * INNER_D[k] + θ * INNER_D[k+1]
+end
+@inline v_inner(x, z) = INNER_ON ? (i = inner_col(x); INNER_A[i] * (inner_D(z) - INNER_C[i])) : zero(x)
+@inline V_inner(x) = INNER_ON ? INNER_VTW[inner_col(x)] : zero(x)
+@inline η_inner(x) = INNER_ON ? INNER_ETA[inner_col(x)] : zero(x)
+INNER_ON && @info @sprintf("Inshore water B1 (salinity fraction %.2f) at x = %.1f km, W = %.1f km; thermal wind %s: surface v from %+.3f to %+.3f m/s, max |column transport| %.2f m^2/s, η range %.3f m",
+                           INNER_SFRAC, FRONT_X / 1e3, FRONT_W / 1e3, INNER_TW_REF, minimum(INNER_VS), maximum(INNER_VS),
+                           maximum(abs, INNER_VTW), maximum(INNER_ETA) - minimum(INNER_ETA))
+
 # Gulf Stream-like jet (GS_V; zero by default) and its integral, for η_geo
 @inline v_gs(x) = GS_V / cosh((x - GS_X) / GS_W)^2
 @inline V_gs_int(x) = GS_V * GS_W * (tanh((x - GS_X) / GS_W) - tanh(-GS_X / GS_W))   # ∫₀ˣ v_gs dx
@@ -707,11 +811,11 @@ if sigmoid_v_bc
         s2 = sigmoidal_s2(x)
         s = (s1 - 1) + s2
         sc = clamp(s, 0.0, 1.0)
-        return p.v₀ * sc + v_tw(x, z) + v_gs(x)
+        return p.v₀ * sc + v_tw(x, z) + v_inner(x, z) + v_gs(x)
     end
 else
     @inline function v∞(x, z, t, p)
-        return p.v₀ + v_tw(x, z) + v_gs(x)
+        return p.v₀ + v_tw(x, z) + v_inner(x, z) + v_gs(x)
     end
 end
 
@@ -722,12 +826,17 @@ const east_mask = PiecewiseLinearMask{:x}(center=params.Lx, width=params.Le)
 
 # targets
 const global_params = params
-@inline v_target_inflow(x, y, z, t) = v∞(x, z, t, global_params)
+# With inner_water, skip the table lookups of v_inner where no relaxation mask
+# reaches (the masks are zero there, so the target is never used): the
+# south and north strips (Ls) and an east strip if one is set.
+@inline v_target_inflow(x, y, z, t) =
+    INNER_ON && global_params.Ls < y < global_params.Ly - global_params.Ls && x < global_params.Lx - EAST_SPONGE_WIDTH ?
+    zero(x) : v∞(x, z, t, global_params)
 
-@inline T_target_south(x, y, z, t) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z)
+@inline T_target_south(x, y, z, t) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z) + T_mass(x, z)
 # + S_front: the inflow strip resupplies the cross-shelf front (zero when
 # SWEEP_FRONT_DS = 0).
-@inline S_target_south(x, y, z, t) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z)
+@inline S_target_south(x, y, z, t) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z) + S_mass(x, z)
 
 @inline T_target_north(x, y, z, t) = T_north_pwl(z, global_params.T_north_v1)
 @inline S_target_north(x, y, z, t) = S_north_pwl(z, global_params.S_north_v1)
@@ -880,8 +989,8 @@ if open_y
     #                    plus the front if one is set) enters on inflow.
     # v_in is the depth-uniform jet; v_tw (zero unless SWEEP_FRONT_TW) the
     # front's thermal-wind shear, which the exterior state carries too.
-    @inline v_in(x) = v∞(x, 0.0, 0.0, global_params) - v_tw(x, 0.0)
-    @inline v_ext_bc(x, z, t) = v_in(x) + v_tw(x, z)
+    @inline v_in(x) = v∞(x, 0.0, 0.0, global_params) - v_tw(x, 0.0) - v_inner(x, 0.0)
+    @inline v_ext_bc(x, z, t) = v_in(x) + v_tw(x, z) + v_inner(x, z)
 
     # Net inflow transport over the wet part of the y = 0 section, computed on
     # the actual grid so the pinned target is exactly what the interior holds.
@@ -889,7 +998,7 @@ if open_y
     zc_cpu = Array(znodes(grid, Center()))
     Δx_in = params.Lx / params.Nx
     Δz_in = params.Lz / params.Nz
-    Q_in = sum((v_in(xi) + v_tw(xi, zk)) * Δx_in * Δz_in
+    Q_in = sum((v_in(xi) + v_tw(xi, zk) + v_inner(xi, zk)) * Δx_in * Δz_in
                for xi in xc_cpu for zk in zc_cpu if zk > slope_bottom(xi, 0.0))
     @info @sprintf("open y: inflow transport pinned at %.3e m^3/s", Q_in)
 
@@ -898,7 +1007,7 @@ if open_y
     @inline function V_ext_bc(i, k, grid, clock, fields)
         x, h = xnode(i, grid, Center()), static_column_depthᶜᶜᵃ(i, 1, grid)
         V_tw = FRONT_TW ? front_tw_V(x, h, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA, G_TW, f₀) : zero(x)
-        return v_in(x) * h + V_tw
+        return v_in(x) * h + V_tw + V_inner(x)
     end
     # ∫ of the sigmoid jet (k1_fixed, k2_fixed, xC = 3 km, xS = JET_XS); its clamp
     # is never active, so the integral is exact.
@@ -906,11 +1015,11 @@ if open_y
     # + the front's share: g dη/dx = f v_tw(x, 0), so the thermal-wind jet is
     # geostrophic at the surface and the flow below it is the depth-uniform jet
     @inline η_tw(x) = FRONT_TW ? front_tw_η(x, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) - front_tw_η(0.0, FRONT_X, FRONT_W, FRONT_H, FRONT_GAMMA) : zero(x)
-    @inline η_geo(x) = f₀ / 9.80665 * (global_params.v₀ * (Fjet(x) - Fjet(0.0)) + V_gs_int(x)) + η_tw(x)
+    @inline η_geo(x) = f₀ / 9.80665 * (global_params.v₀ * (Fjet(x) - Fjet(0.0)) + V_gs_int(x)) + η_tw(x) + η_inner(x)
     @inline η_ext_bc(i, k, grid, clock, fields) = η_geo(xnode(i, grid, Center()))
 
-    @inline T_ext_y(x, z, t) = T_south_pwl(z, 24.5378) + T_front(x, z)
-    @inline S_ext_y(x, z, t) = S_south_pwl(z, 35.5830) + S_front(x, z)
+    @inline T_ext_y(x, z, t) = T_south_pwl(z, 24.5378) + T_front(x, z) + T_mass(x, z)
+    @inline S_ext_y(x, z, t) = S_south_pwl(z, 35.5830) + S_front(x, z) + S_mass(x, z)
 
     south_scheme = ObliqueRadiation(inflow_timescale=1hour, outflow_timescale=30days)
     north_scheme = ObliqueRadiation(inflow_timescale=1day, outflow_timescale=30days)
@@ -1088,11 +1197,15 @@ if BOUNDED_TRACERS
     zs_ = range(-params.Lz, 0, length=2001)
     T_range = extrema(T_south_pwl.(zs_, T_south_v1))
     S_lo, S_hi = extrema(S_south_pwl.(zs_, S_south_v1))
+    if INNER_ON   # the blend is convex: its range is the union of the two water masses'
+        T_range = (min(T_range[1], minimum(T_inner.(zs_))), max(T_range[2], maximum(T_inner.(zs_))))
+        S_lo, S_hi = min(S_lo, minimum(S_inner.(zs_))), max(S_hi, maximum(S_inner.(zs_)))
+    end
     S_range = (S_lo - abs(FRONT_DS), S_hi)                # the optional front only freshens
     # maximum_courant_number 0.45 (< 1/2): the limiter's guarantee holds for a
     # summed Courant number below it; above, it still limits, more weakly.
-    tracer_advection = (T=STRAT_SCALE_T == 0 ? WENO(order=5) : WENO(order=5, bounds=T_range, maximum_courant_number=0.45),
-                        S=STRAT_SCALE_S == 0 && FRONT_DS == 0 ? WENO(order=5) : WENO(order=5, bounds=S_range, maximum_courant_number=0.45))
+    tracer_advection = (T=STRAT_SCALE_T == 0 && !INNER_ON ? WENO(order=5) : WENO(order=5, bounds=T_range, maximum_courant_number=0.45),
+                        S=STRAT_SCALE_S == 0 && FRONT_DS == 0 && !INNER_ON ? WENO(order=5) : WENO(order=5, bounds=S_range, maximum_courant_number=0.45))
     @info "Bounded tracer advection: T in $(round.(T_range, digits=3)) C, S in $(round.(S_range, digits=3)) psu"
 else
     tracer_advection = WENO(order=5)
@@ -1414,6 +1527,9 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["front_tw"] = Int(FRONT_TW)
     ds.attrib["front_alpha"] = FRONT_ALPHA
     ds.attrib["front_beta"] = FRONT_BETA
+    ds.attrib["inner_water"] = INNER_WATER
+    ds.attrib["inner_sfrac"] = INNER_SFRAC
+    ds.attrib["inner_tw"] = INNER_TW_REF
     ds.attrib["v0"] = sweep_v0
     ds.attrib["open_y"] = Int(open_y)
     ds.attrib["inflow_noise"] = INFLOW_NOISE
@@ -1460,8 +1576,8 @@ if pickup === false
         @inline Tᵢ(x, y, z) = blend(T_south_pwl(z, global_params.T_south_v1), T_north_pwl(z, global_params.T_north_v1), α_lin(y)) + T_front(x, z)
         @inline Sᵢ(x, y, z) = blend(S_south_pwl(z, global_params.S_south_v1), S_north_pwl(z, global_params.S_north_v1), α_lin(y)) + S_front(x, z)
     else
-        @inline Tᵢ(x, y, z) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z)
-        @inline Sᵢ(x, y, z) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z)
+        @inline Tᵢ(x, y, z) = T_south_pwl(z, global_params.T_south_v1) + T_front(x, z) + T_mass(x, z)
+        @inline Sᵢ(x, y, z) = S_south_pwl(z, global_params.S_south_v1) + S_front(x, z) + S_mass(x, z)
     end
 
     if closure_choice === :catke

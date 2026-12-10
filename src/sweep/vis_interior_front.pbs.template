@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N intfront_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=4:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of every interior_front run (tools/vis_sweep.sh: one
+# tools/run_vishoals.sh per run, two at a time), on a CPU node of the develop
+# queue. Queued by src/sweep/submit_interior_front.sh to start once all the
+# run jobs have finished (afterany: it draws whatever runs completed). By hand,
+# after the runs: qsub src/sweep/vis_interior_front.pbs.template
+# Log: out/sweep/interior_front/vis_sweep.log; per run vis_<label>.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/interior_front
+export VIS_PARALLEL=2
+bash tools/vis_sweep.sh params_interior_front.toml interior_front \
+    >> out/sweep/interior_front/vis_sweep.log 2>&1

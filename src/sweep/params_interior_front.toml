@@ -1,0 +1,126 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# INTERIOR_FRONT: Mid-Atlantic Bight (B1) water inshore of the PT2E water
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Exploratory, 2026-12-10, not production. Two runs of PT2E_Zs0_L10
+# (params_preprod_test2_east.toml) with a different water mass inshore,
+# blended into the PT2E (south, T x 8.59) water across a tanh front:
+#   T(x, z) = T_o(z) + [T_i(z) - T_o(z)] xshape(x),  xshape = (1 - tanh((x - X)/W))/2
+#   T_i = B1 temperature (T_north_pwl knots, unscaled);
+#   S_i = S_o - inner_sfrac (S_o - S_B1)
+# X = 27 km, W = 20 km. The inflow strip, the open-boundary exterior state, the
+# north tracer strip and the initial state all carry it, so the inflow keeps
+# supplying it. Thermal wind with ZERO DEPTH MEAN (inner_tw = "depthmean"):
+# the jet's transport is PT2E's, only its vertical structure changes
+# (southward shear: surface slower, bottom faster). The model block:
+# "Inshore water mass" in src/flow_over_shoals_sweep.jl. Design and numbers:
+# tools/interior_scenarios_preview.m; the primer (vault, shoals/Reports/
+# cross-shelf-front-primer).
+#
+#   1  IF_ideal_Zs0_L10   inner_sfrac 0.5: B1 temperature, half its salinity
+#                         contrast (|v_tw|/v0 ~ 0.5 bottom-referenced; Ri ~ 100)
+#   2  IF_b1_Zs0_L10      inner_sfrac 1.0: full B1 water (|v_tw|/v0 ~ 1.45
+#                         bottom-referenced, Ri ~ 22: eddies from the front
+#                         itself within a few days)
+# No-front control: PT2E_Zs0_L10. No cape-only twins here (exploratory).
+#
+# Submit, from the repo root on Derecho:
+#   bash src/sweep/submit_interior_front.sh
+# Output: sweep_output/interior_front/; logs: out/sweep/interior_front/.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "IF_ideal_Zs0_L10"
+Zs = 0.0
+tip_depth = -5.25
+crest_length = 7500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true
+inner_water = "b1"
+inner_sfrac = 0.5
+inner_tw = "depthmean"
+front_x = 27000.0
+front_width = 20000.0
+
+[[runs]]
+run_label = "IF_b1_Zs0_L10"
+Zs = 0.0
+tip_depth = -5.25
+crest_length = 7500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true
+inner_water = "b1"
+inner_sfrac = 1.0
+inner_tw = "depthmean"
+front_x = 27000.0
+front_width = 20000.0
