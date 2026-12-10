@@ -40,24 +40,111 @@
 #   Q_sb   shelf-break export: transport through x = 47.5 km (the break) along
 #          the whole coast between the strips; offshore, onshore and net parts
 #
-# Submit, from the repo root on Derecho (main queue; develop refuses arrays
-# larger than two):
-#   bash src/sweep/submit_paper_sweep.sh
-#     runs 1-28    submit_paper_sweep_derecho.pbs.template, 3 h each (~1 h
-#                  per 50 days; the front runs' 0.3-0.4 m/s jets did not slow it)
-#     animations   vis_paper_sweep.pbs.template, afterany on the array
+# Submit, from the repo root on Derecho, in two steps:
+#   bash src/sweep/submit_paper_sweep_test.sh
+#     runs 1-2     the test round, PS_R and PS_Wp02 (the first wind run under
+#                  the open boundaries), develop, 3 h, with their animations
+#   check them (the script lists what), then
+#   bash src/sweep/submit_paper_sweep_rest.sh
+#     runs 3-28    main, 3 h each (~1 h per 50 days), with the animations of
+#                  the whole sweep
 # Output: sweep_output/paper_sweep/; logs: out/sweep/paper_sweep/.
 #
-#    1 PS_Zs5         2 PS_Zs10        3 PS_L10         4 PS_L20
-#    5 PS_Zsh15       6 PS_Zsh15_cape  7 PS_Zsh40       8 PS_Zsh40_cape
-#    9 PS_v004       10 PS_v004_cape  11 PS_fs         12 PS_fs_cape
-#   13 PS_z3         14 PS_z3_cape    15 PS_z2         16 PS_z2_cape
-#   17 PS_v015       18 PS_v015_cape
-#   19 PS_R          20 PS_cape
-#   21 PS_Wp005      22 PS_Wp01       23 PS_Wp02
-#   24 PS_Wm005      25 PS_Wm01       26 PS_Wm02
-#   27 PS_Wp02_cape  28 PS_Wm02_cape
+#    1 PS_R           2 PS_Wp02        (the test round)
+#    3 PS_Zs5         4 PS_Zs10        5 PS_L10         6 PS_L20
+#    7 PS_Zsh15       8 PS_Zsh15_cape  9 PS_Zsh40      10 PS_Zsh40_cape
+#   11 PS_v004       12 PS_v004_cape  13 PS_fs         14 PS_fs_cape
+#   15 PS_z3         16 PS_z3_cape    17 PS_z2         18 PS_z2_cape
+#   19 PS_v015       20 PS_v015_cape  21 PS_cape
+#   22 PS_Wp005      23 PS_Wp01       24 PS_Wm005      25 PS_Wm01
+#   26 PS_Wm02       27 PS_Wp02_cape  28 PS_Wm02_cape
 # ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "PS_R"
+Zs = 0.0
+tip_depth = -8.75
+crest_length = 12500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true
+
+[[runs]]
+run_label = "PS_Wp02"
+Zs = 0.0
+tip_depth = -8.75
+crest_length = 12500.0
+bathy = "capeprofile"
+cape_length = 25000.0
+cape_angle = 34.0
+shoulder_length = 1000.0
+taper_length = 5000.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 22500.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 95000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+east_sponge_width = 0.0
+east_sponge_days = 0.5
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.075
+wind_stress = 0.02
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+east_v_radiation = true
 
 [[runs]]
 run_label = "PS_Zs5"
@@ -838,49 +925,6 @@ kappa4 = 0.0
 east_v_radiation = true
 
 [[runs]]
-run_label = "PS_R"
-Zs = 0.0
-tip_depth = -8.75
-crest_length = 12500.0
-bathy = "capeprofile"
-cape_length = 25000.0
-cape_angle = 34.0
-shoulder_length = 1000.0
-taper_length = 5000.0
-sigma = 4400.0
-Zsh = -26.3
-shoreface_L = 4700.0
-break_distance = 22500.0
-rise_width = 1500.0
-h_deep = -50.0
-Lx = 95000.0
-Ly = 160000.0
-shoal_y0 = 60000.0
-open_y = true
-outflow_sponge = true
-outflow_sponge_v = false
-east_sponge_width = 0.0
-east_sponge_days = 0.5
-east_eta_geo = true
-sim_days = 50.0
-v0 = 0.075
-wind_stress = 0.0
-strat_scale_T = 8.59
-strat_scale_S = 1.0
-dx = 250.0
-dz = 1.0
-bounded_tracers = true
-cape_dye = true
-partial_cells = true
-min_frac = 0.5
-drag_per_cell = true
-offshore_free_slip = true
-z0 = 0.00025
-nu4 = 45000.0
-kappa4 = 0.0
-east_v_radiation = true
-
-[[runs]]
 run_label = "PS_cape"
 Zs = -50.0
 tip_depth = -50.0
@@ -994,49 +1038,6 @@ east_eta_geo = true
 sim_days = 50.0
 v0 = 0.075
 wind_stress = 0.01
-strat_scale_T = 8.59
-strat_scale_S = 1.0
-dx = 250.0
-dz = 1.0
-bounded_tracers = true
-cape_dye = true
-partial_cells = true
-min_frac = 0.5
-drag_per_cell = true
-offshore_free_slip = true
-z0 = 0.00025
-nu4 = 45000.0
-kappa4 = 0.0
-east_v_radiation = true
-
-[[runs]]
-run_label = "PS_Wp02"
-Zs = 0.0
-tip_depth = -8.75
-crest_length = 12500.0
-bathy = "capeprofile"
-cape_length = 25000.0
-cape_angle = 34.0
-shoulder_length = 1000.0
-taper_length = 5000.0
-sigma = 4400.0
-Zsh = -26.3
-shoreface_L = 4700.0
-break_distance = 22500.0
-rise_width = 1500.0
-h_deep = -50.0
-Lx = 95000.0
-Ly = 160000.0
-shoal_y0 = 60000.0
-open_y = true
-outflow_sponge = true
-outflow_sponge_v = false
-east_sponge_width = 0.0
-east_sponge_days = 0.5
-east_eta_geo = true
-sim_days = 50.0
-v0 = 0.075
-wind_stress = 0.02
 strat_scale_T = 8.59
 strat_scale_S = 1.0
 dx = 250.0

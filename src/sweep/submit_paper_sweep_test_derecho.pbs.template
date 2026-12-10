@@ -1,0 +1,44 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N psweep_test
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -J 1-2
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_sweep
+log="out/sweep/paper_sweep/ps_${PBS_ARRAY_INDEX}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+    printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
+} >> "$log" 2>&1
+
+# The test round: runs 1 PS_R and 2 PS_Wp02 of params_paper_sweep.toml on the
+# develop queue: src/sweep/submit_paper_sweep_test.sh. Check them, then
+# src/sweep/submit_paper_sweep_rest.sh submits runs 3-28.
+export SWEEP_PARAMS=params_paper_sweep.toml
+# Output to sweep_output/paper_sweep/, logs to out/sweep/paper_sweep/. PBS's own .o
+# files go to out/sweep/, which exists before the first run (a missing -o folder
+# makes PBS hold the job).
+export SWEEP_CLUSTER=paper_sweep
+# No animation on the GPU node: one CPU job draws them all once both runs
+# are done (src/sweep/vis_paper_sweep.pbs.template, queued by
+# src/sweep/submit_paper_sweep_test.sh).
+export AUTO_VIS=0
+
+peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
+
+# The run succeeded (set -eo pipefail stops here otherwise): queue its
+# animation on this node, tools/run_vishoals.sh sweep_<label>. AUTO_VIS=0 to skip.
+bash tools/after_sweep_run.sh "$PBS_ARRAY_INDEX" "$SWEEP_PARAMS" >> "$log" 2>&1 || true

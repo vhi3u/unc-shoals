@@ -11,7 +11,7 @@
 
 # The animations of every paper_sweep run (tools/vis_sweep.sh: one
 # tools/run_vishoals.sh per run, four at a time), on a CPU node of the main
-# queue. Queued by src/sweep/submit_paper_sweep.sh to start once all the
+# queue. Queued by src/sweep/submit_paper_sweep_test.sh and _rest.sh to start once all the
 # run jobs have finished (afterany: it draws whatever runs completed). By hand,
 # after the runs: qsub src/sweep/vis_paper_sweep.pbs.template
 # Log: out/sweep/paper_sweep/vis_sweep.log; per run vis_<label>.log.

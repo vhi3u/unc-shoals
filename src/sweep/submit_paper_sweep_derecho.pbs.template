@@ -6,7 +6,7 @@
 #PBS -q main
 #PBS -l walltime=03:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
-#PBS -J 1-28
+#PBS -J 3-28
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
@@ -24,8 +24,8 @@ log="out/sweep/paper_sweep/ps_${PBS_ARRAY_INDEX}.log"
     printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
 } >> "$log" 2>&1
 
-# Runs 1-28 of params_paper_sweep.toml (50 days each) on the main queue.
-# src/sweep/submit_paper_sweep.sh submits this and the animations.
+# Runs 3-28 of params_paper_sweep.toml (50 days each) on the main queue, after the
+# test round (runs 1-2) has been checked: src/sweep/submit_paper_sweep_rest.sh.
 export SWEEP_PARAMS=params_paper_sweep.toml
 # Output to sweep_output/paper_sweep/, logs to out/sweep/paper_sweep/. PBS's own .o
 # files go to out/sweep/, which exists before the first run (a missing -o folder
@@ -33,7 +33,7 @@ export SWEEP_PARAMS=params_paper_sweep.toml
 export SWEEP_CLUSTER=paper_sweep
 # No animation on the GPU node: one CPU job draws them all once both runs
 # are done (src/sweep/vis_paper_sweep.pbs.template, queued by
-# src/sweep/submit_paper_sweep.sh).
+# src/sweep/submit_paper_sweep_rest.sh).
 export AUTO_VIS=0
 
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
