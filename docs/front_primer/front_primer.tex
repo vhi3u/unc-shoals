@@ -1,0 +1,387 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% front_primer.tex: a primer on imposing a cross-shelf density front in the
+% idealized Cape Hatteras cape--shoal model (AGU / JGR: Oceans template).
+% Build:  latexmk -pdf front_primer.tex
+% Numbers: tools/front_forcing_numbers.m (table 2, figure 5),
+%          tools/front_shape_explainer.m, front_winter_preview.m,
+%          front_north_inner_preview.m (figures 1--4).
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\PassOptionsToPackage{natbibapa}{apacite}
+\documentclass{agujournal2019}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue, breaklinks=true]{hyperref}
+\usepackage{cleveref}
+
+\draftfalse
+\journalname{JGR: Oceans}
+
+\newcommand{\gp}{g'}
+\newcommand{\Utw}{U_{\mathrm{tw}}}
+\newcommand{\Lr}{L_{\rho}}
+\newcommand{\dd}{\mathrm{d}}
+
+\begin{document}
+
+\title{A Primer on Imposing a Cross-Shelf Density Front in an Idealized Cape--Shoal Model: Thermal Wind, Stability, and the Front as a Lateral Buoyancy Flux}
+
+\authors{Victor Hieu Nguyen\affil{1}}
+\affiliation{1}{Department of Earth, Marine, and Environmental Sciences, The University of North Carolina at Chapel Hill, Chapel Hill, NC}
+\correspondingauthor{Victor Hieu Nguyen}{vhieu@unc.edu}
+
+\begin{keypoints}
+\item A cross-shelf front imposed at an inflow boundary is a lateral buoyancy flux, and its thermal wind must not reverse the inflow.
+\item Inflow survives only if $\gp < 2fWv_0/h$; Mid-Atlantic Bight water at full contrast breaks this by a factor of 1.7 to 3.4.
+\item Halving the salinity contrast of the northern water mass keeps realistic structure at $\Utw/v_0 = 0.5$ and stable Richardson numbers.
+\end{keypoints}
+
+\begin{abstract}
+The idealized Cape Hatteras cape--shoal simulations are presently forced by a northward shelf jet whose temperature and salinity vary with depth but not across the shelf. This primer sets out the theory needed to add a cross-shelf density front and to describe it in terms that can be compared with the coastal buoyancy-current literature. The front is written as a hyperbolic-tangent blend between an inshore and an offshore water mass, of half-width $W$ centered at $x = X$, with a vertical structure that is surface-trapped, bottom-intensified, or full depth. Thermal-wind balance referenced to zero velocity at the bottom gives the geostrophic shear that must accompany it. Static and baroclinic stability, through the Richardson number and the Eady growth rate, rule out a cold surface-trapped anomaly and show that a weak bottom-intensified anomaly is long-lived but dynamically minor. Blending the observed Mid-Atlantic Bight water inshore of the South Atlantic Bight water gives a realistic, salinity-dominated front with $\gp \approx 1.6\times10^{-2}$~m~s$^{-2}$. Its southward thermal wind, however, exceeds the $v_0 = 7.5$~cm~s$^{-1}$ inflow. Once imposed at an open inflow boundary, the front is a lateral flux of buoyancy and freshwater, and it requires $\Utw = \gp h/(2fW) < v_0$. With this constraint, the bottom-advected depth of \citet{yankovsky97}, and the Richardson number, the front reduces to a small set of nondimensional parameters. A configuration with the northern temperature and half its salinity contrast gives $\Utw/v_0 = 0.5$ at $W = 20$~km, a freshwater flux of about $1.5\times10^{3}$~m$^{3}$~s$^{-1}$, and $\mathrm{Ri}\approx330$, and is proposed as the reference case of a front sweep.
+\end{abstract}
+
+\section*{Plain Language Summary}
+Near Cape Hatteras, cool and fresh water from the north meets warm and salty water from the south. Our computer model of flow past the cape and its shoals currently feeds in only the southern water. To add the northern water near the coast, we must decide how the two waters blend across the shelf, how deep the difference reaches, and how strong it is. Because the Earth rotates, a density difference across the shelf comes with its own current. For realistic northern water, that current flows south faster than the model's northward inflow, which would turn the inflow back. This primer works through the balance, shows which choices are physically stable, and describes the front as a steady supply of light, fresh water entering the model. The water-mass contrast can be reduced until the front's current is half the inflow speed. This keeps the realistic structure and gives a small set of numbers that can be compared directly with earlier studies of coastal buoyant currents.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+
+Cape Hatteras is where the Mid-Atlantic Bight (MAB) shelf, cool and fresh, meets the South Atlantic Bight (SAB) shelf, warm and salty. The boundary between the two, the Hatteras Front, is a persistent, sharp along-shelf density gradient \citep{savidge07}. Shelf water from both bights converges at the cape and is exported offshore, partly into the Gulf Stream \citep{churchill98,savidge13}. The Processes Driving Exchange at Cape Hatteras (PEACH) program documented the mean circulation and its variability \citep{seim22,han22}. Mean depth-averaged along-shelf flows at the 30~m moorings were 3--9~cm~s$^{-1}$, with a sign that varied between moorings \citep{han22}.
+
+Our idealized model of Cape Hatteras and Diamond Shoals \citep[run with Oceananigans;][]{wagner25} represents this as a northward shelf jet, $v_0 = 7.5$~cm~s$^{-1}$. The jet enters through an open southern boundary and carries the SAB temperature and salinity profiles, which vary with depth but are uniform across the shelf. The reference configuration (hereafter PT2E) therefore has no cross-shelf density gradient and no thermal wind. Adding one raises several questions:
+\begin{enumerate}
+\item What cross-shelf and vertical shape should the front have, and what velocity must accompany it?
+\item Is that shape stable, statically and baroclinically, over the time the water takes to reach the shoal?
+\item Which water masses should define the two sides of the front?
+\item Once the front is fed in at the inflow boundary, what forcing does it represent, and how can it be described with the parameters of the coastal buoyancy-current literature \citep{chapman94,yankovsky97,lentz02}?
+\end{enumerate}
+This primer answers these in order. Section~\ref{sec:setup} summarizes the background state. Section~\ref{sec:shape} defines the front and derives its thermal wind. Section~\ref{sec:stability} treats stability. Section~\ref{sec:watermass} compares candidate water masses. Section~\ref{sec:forcing} recasts the front as a lateral buoyancy flux and derives the inflow constraint. Section~\ref{sec:framework} places the problem in the literature and lists the nondimensional parameters. Section~\ref{sec:summary} summarizes the recommendation. Appendix~\ref{app:tw} gives the thermal-wind integrals, and Appendix~\ref{app:impl} lists what the model code would need.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Background State}
+\label{sec:setup}
+
+The domain is $L_x \times L_y \times L_z = 95 \times 160 \times 50$~km~km~m. Here $x$ points offshore (east), $y$ points along-shelf (north), and $z$ points up. Grid spacing is $\Delta x = \Delta y = 250$~m and $\Delta z = 1$~m. On the straight coast away from the cape (we use the section $y = 140$~km), the bottom falls across a 4.7~km shoreface to a nearly flat shelf of depth $h \approx 26$~m. The shelf break is at $x \approx 47.5$~km, beyond which the depth is 50~m. The cape and shoal are centered at $y_0 = 60$~km and extend about 25~km offshore.
+
+Seawater follows a linear equation of state,
+\begin{equation}
+b = g\left[\alpha (T - T_0) - \beta (S - S_0)\right],
+\label{eq:eos}
+\end{equation}
+with $\alpha = 1.67\times10^{-4}$~K$^{-1}$, $\beta = 7.8\times10^{-4}$~psu$^{-1}$, $g = 9.81$~m~s$^{-2}$, and $f = 8.42\times10^{-5}$~s$^{-1}$. The background (``outer'') water is the SAB profile $T_o(z), S_o(z)$, a smoothed piecewise-linear fit with knots at 5, 15 and 30~m. Its temperature deviations are scaled by 8.59 so that the stratification matches that observed at mooring B1. Above 5~m the profile is mixed, and over the outer shelf the column-mean stratification is $N^2 \approx 6.7\times10^{-4}$~s$^{-2}$.
+
+Open boundaries hold the inflow. The southern 20~km strip relaxes $u$, $v$, $T$, and $S$ to their targets on a 6~h time scale. The target $v$ is
+\begin{equation}
+v_{\mathrm{jet}}(x) = v_0\,\mathrm{clamp}\!\left[s_1(x) - 1 + s_2(x)\right],
+\end{equation}
+where $s_1$ is a logistic rise 3~km from the coast and $s_2$ a logistic fall at the shelf break. The flow leaves through an open northern boundary, which has a tracer-only relaxation strip, and the eastern boundary is radiative. This matters for what follows: whatever $T$, $S$, and $v$ are held in the southern strip are advected into the domain continuously, so a front written into those targets is a sustained forcing and not just an initial condition.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Front Shape and Thermal Wind}
+\label{sec:shape}
+
+\subsection{Cross-shelf blend}
+
+We write the front as a blend between an inner water mass $(T_i, S_i)$ and the outer water $(T_o, S_o)$:
+\begin{equation}
+T(x,z) = T_o(z) + \left[T_i(z) - T_o(z)\right]\chi(x), \qquad
+S(x,z) = S_o(z) + \left[S_i(z) - S_o(z)\right]\chi(x),
+\label{eq:blend}
+\end{equation}
+\begin{equation}
+\chi(x) = \tfrac12\left[1 - \tanh\!\left(\frac{x - X}{W}\right)\right].
+\label{eq:chi}
+\end{equation}
+$X$ is the front center, where the water is half inner and half outer. $W$ is the half-width. Across $X \pm W$, $\chi$ falls from 0.88 to 0.12, and the change is essentially complete by $X \pm 2W$. The peak gradient is at $x = X$, where $\chi'(X) = -1/(2W)$. With $X = 27$~km, $W = 10$~km places the transition over 17--37~km, and $W = 20$~km spreads it over 7--47~km, nearly the full shelf. In the model, $W$ is the existing parameter \texttt{SWEEP\_FRONT\_WIDTH}.
+
+A useful special case is a separable anomaly, $T_i - T_o = -\Delta T\,G(z)$ and $S_i - S_o = -\Delta S\,G(z)$. Here $0 \le G \le 1$ is a vertical structure function. Then
+\begin{equation}
+b' \equiv b - b_o = g\Gamma\,\chi(x)\,G(z), \qquad \Gamma = \beta\Delta S - \alpha\Delta T,
+\label{eq:bprime}
+\end{equation}
+and the buoyancy contrast is $\gp = g|\Gamma|$. With $\Gamma > 0$ the inner water is lighter: its freshening outweighs its cooling. We consider three structures:
+\begin{equation}
+G(z) =
+\begin{cases}
+e^{z/H} & \text{surface-trapped,}\\
+1 - e^{z/H} & \text{bottom-intensified,}\\
+1 & \text{full depth (winter),}
+\end{cases}
+\label{eq:G}
+\end{equation}
+with $H = 10$~m. \Cref{fig:shape} shows the first two on the PT2E background for a 3~K anomaly. The surface-trapped anomaly cools the top 10--20~m and leaves the bottom unchanged. The bottom-intensified anomaly leaves the surface unchanged and puts a cold pool on the bottom inshore of $X$. On the PT2E profile the near-surface isotherms are nearly flat, so the anomaly only becomes visible when it is plotted on its own.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/front_shape_explainer_dT3.png}
+\caption{Cross-shore section at $y = 140$~km (straight coast) for no front, a surface-trapped front ($G = e^{z/H}$), and a bottom-intensified front ($G = 1 - e^{z/H}$), with inner water colder by $\Delta T = 3$~K, $X = 27$~km (dashed), $W = 10$~km, and $H = 10$~m. Top: temperature and isotherms. Middle: anomaly $T'$ and the thermal-wind velocity (cm~s$^{-1}$) that balances it. Bottom: profiles at $x = 8$ and 45~km, with the no-front profile dotted.}
+\label{fig:shape}
+\end{figure}
+
+\subsection{Thermal wind}
+
+A front in geostrophic and hydrostatic balance carries a vertical shear given by thermal wind \citep[e.g.,][]{cushman11,vallis17}:
+\begin{equation}
+f\,\frac{\partial v}{\partial z} = \frac{\partial b}{\partial x}.
+\label{eq:tw}
+\end{equation}
+Integrating \eqref{eq:tw} needs a reference level. We choose $v_{\mathrm{tw}} = 0$ at the local bottom $z = -h(x)$:
+\begin{equation}
+v_{\mathrm{tw}}(x,z) = \frac{1}{f}\int_{-h}^{z} \frac{\partial b}{\partial x}\,\dd z'.
+\label{eq:vtw}
+\end{equation}
+This is the state toward which a bottom boundary layer drives a front. While the bottom velocity is nonzero, the bottom Ekman transport moves the foot of the front across the slope, and the transport stops only when the near-bottom along-shelf velocity is brought to zero \citep{chapman94,maccready91,brink10}. A front whose thermal wind is imposed with a nonzero bottom velocity will therefore adjust as soon as the run starts. For the separable case, \eqref{eq:vtw} becomes
+\begin{equation}
+v_{\mathrm{tw}} = \frac{g\Gamma}{f}\,\chi'(x)\,\mathcal{I}(z), \qquad \mathcal{I}(z) = \int_{-h}^{z} G\,\dd z',
+\label{eq:vtw_sep}
+\end{equation}
+with the integrals $\mathcal{I}$ given in Appendix~\ref{app:tw}. Because $\chi' < 0$, a front with light water inshore ($\Gamma > 0$) has southward thermal wind that strengthens upward. This is the sense of a coastal current with the coast on its right in the Northern Hemisphere, the direction in which MAB shelf water flows toward Hatteras. The surface speed at the front center sets the velocity scale
+\begin{equation}
+\Utw = \frac{\gp\,\mathcal{I}_s}{2fW}, \qquad \mathcal{I}_s \equiv \mathcal{I}(0)
+= \begin{cases}
+h & \text{full depth,}\\
+h - H\left(1 - e^{-h/H}\right) & \text{bottom-intensified,}\\
+H\left(1 - e^{-h/H}\right) & \text{surface-trapped.}
+\end{cases}
+\label{eq:Utw}
+\end{equation}
+For $h = 26$~m and $H = 10$~m, $\mathcal{I}_s/h$ is 1, 0.65, and 0.35 for the three structures. We use $\mathcal{I}_s = h$, an upper bound, throughout the scaling below. The peak lateral buoyancy gradient is
+\begin{equation}
+M^2 \equiv \max\left|\frac{\partial b}{\partial x}\right| = \frac{\gp}{2W}.
+\label{eq:M2}
+\end{equation}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Stability of the Imposed Front}
+\label{sec:stability}
+
+\subsection{Static stability}
+
+Adding \eqref{eq:bprime} to the background changes the stratification to
+\begin{equation}
+N^2(x,z) = N_o^2(z) + g\Gamma\,\chi(x)\,G'(z).
+\label{eq:N2}
+\end{equation}
+For a cold, dense anomaly ($\Gamma < 0$) with surface-trapped structure, $G' = e^{z/H}/H > 0$ and the second term is negative. The column is statically unstable wherever $N_o^2 < \gp\chi e^{z/H}/H$. The PT2E profile is mixed above 5~m ($N_o^2 \approx 0$), so any heavy surface anomaly overturns at once, whatever its amplitude. A 0.3~psu freshening does not save it at $\Delta T = 3$~K, since $\beta\Delta S = 2.3\times10^{-4} < \alpha\Delta T = 5.0\times10^{-4}$. A surface-trapped front is statically consistent only if it is light ($\Gamma > 0$), as in a river plume \citep{fong02}. A bottom-intensified cold anomaly ($G' < 0$) adds to the stratification and is always statically stable.
+
+\subsection{Baroclinic and symmetric stability}
+
+A statically stable front can still release potential energy through baroclinic or symmetric instability. Both are governed by the balanced Richardson number
+\begin{equation}
+\mathrm{Ri} = \frac{N^2 f^2}{M^4}.
+\label{eq:Ri}
+\end{equation}
+The fastest Eady mode grows at
+\begin{equation}
+\sigma_E \approx 0.31\,\frac{f}{\sqrt{\mathrm{Ri}}},
+\label{eq:eady}
+\end{equation}
+which applies for $\mathrm{Ri} \gtrsim 1$ \citep{eady49,stone66}. For $\mathrm{Ri} < 1$ with $f q < 0$, symmetric instability also operates \citep{hoskins74}. A broad front with weak stratification slumps on a time scale near $1/f$ and restratifies through mixed-layer baroclinic instability \citep{tandon94,boccaletti07}. Comparing $\sigma_E$ with the advective time to the shoal, $L_s/v_0$, where $L_s = 60$~km from the inflow to the shoal center, gives the number of e-foldings an eddy can complete before the water arrives:
+\begin{equation}
+\Sigma \equiv \sigma_E\,\frac{L_s}{v_0}.
+\label{eq:Sigma}
+\end{equation}
+\Cref{tab:cases} gives these numbers for every candidate. $\mathrm{Ri}$ is evaluated with the outer-shelf $N^2$. A 3~K bottom-intensified anomaly has $\mathrm{Ri} \approx 330$, an 8-day e-folding time, and $\Sigma \approx 1$. It is long-lived but dynamically small: its thermal wind is at most about 2.4~cm~s$^{-1}$ at the surface.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Choice of Water Masses}
+\label{sec:watermass}
+
+\subsection{A winter, full-depth front}
+
+In winter the Hatteras shelf is well mixed, and the cross-shelf gradient extends from top to bottom. In the January 2018 hydrography, temperature on the Raleigh Bay section rises from about 16 to 23~$^\circ$C over roughly 65~km, while salinity varies by only 0.3~psu. A stylized version ($G = 1$, $\Delta T = 7$~K, $\Delta S = 0.3$~psu, $W = 15$~km; \cref{fig:winter}) has nearly vertical isopycnals, $\gp \approx 9\times10^{-3}$~m~s$^{-2}$, and, with $N^2 \approx 0$ on the shelf, $\mathrm{Ri} \lesssim 1$.
+
+Nothing in the model holds such a front upright. Without surface cooling or a convergent boundary layer to maintain it, it would slump within an inertial period \citep{tandon94}. Its thermal wind ($\Utw/v_0 = 1.3$) also reverses the inflow. The winter case also removes the stratification that steers flow along the shoal in the PT2E runs. It is a different regime, not a perturbation of the summer one.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/front_winter_vs_summer.png}
+\caption{Summer (PT2E background plus a 3~K, 0.3~psu bottom-intensified front, $W = 10$~km; top) and a stylized winter full-depth front (7~K, 0.3~psu, $W = 15$~km, uniform offshore water; bottom), at $y = 140$~km. Black contours: $\sigma$ from the linear equation of state, every 0.25~kg~m$^{-3}$. White contours on the winter temperature: bottom-referenced thermal wind (cm~s$^{-1}$).}
+\label{fig:winter}
+\end{figure}
+
+\subsection{MAB water inshore of SAB water}
+
+The more realistic summer choice puts the observed northern water mass, the mooring B1 profiles $T_n(z), S_n(z)$, inshore, with the SAB water offshore, in \eqref{eq:blend}. This represents MAB water pressed against the coast as it reaches Hatteras \citep{savidge07,savidge13}. Two points matter.
+
+First, the northern profiles must be used unscaled. The factor 8.59 that gives the southern profile B1's stratification, applied to the northern profile, drives the deep temperature to about $-33$~$^\circ$C.
+
+Second, the front is salinity-dominated. At the surface, the inner water is 4.0~K colder and 3.0~psu fresher than the outer water, so $\beta\Delta S = 2.3\times10^{-3}$ outweighs $\alpha\Delta T = 6.7\times10^{-4}$ and the northern water is lighter at every depth. Its $\gp \approx 1.6\times10^{-2}$~m~s$^{-2}$ is comparable to the weakest buoyancy contrasts used by \citet{zhao_preprint} for the Greenland Coastal Current ($\Delta\rho = 1.5$--5~kg~m$^{-3}$). Since $\Gamma > 0$ at all depths, the front is statically stable. Its Richardson number, 7--29 for $W = 10$--20~km, puts the Eady e-folding time at 1--2.4 days, short enough for eddies to form before the water reaches the shoal ($\Sigma \approx 4$--8).
+
+\Cref{fig:north} shows the cost. The bottom-referenced thermal wind is southward and reaches 11--22~cm~s$^{-1}$ at the surface, well above the 7.5~cm~s$^{-1}$ northward inflow.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/front_north_inner_W10.png}\\[2pt]
+\includegraphics[width=\textwidth]{figures/front_north_inner_W20.png}
+\caption{Mid-Atlantic Bight water (mooring B1, unscaled) inshore of the PT2E South Atlantic Bight water, $X = 27$~km, $W = 10$~km (top) and 20~km (bottom), at $y = 140$~km. From left: temperature, salinity, bottom-referenced thermal wind \eqref{eq:vtw} computed from the full buoyancy field (negative is southward), and temperature profiles inshore and offshore. Black contours: $\sigma$.}
+\label{fig:north}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{The Front as a Lateral Buoyancy Flux}
+\label{sec:forcing}
+
+\subsection{Fluxes through the inflow boundary}
+
+Because the southern strip holds $T$, $S$, and $v$ continuously, the front is not an initial condition that decays. It is a steady supply of water mass. The forcing the interior receives is the flux of buoyancy anomaly, freshwater, and inner water through the inflow section:
+\begin{align}
+\mathcal{B} &= \iint v_{\mathrm{in}}\, b'\,\dd x\,\dd z, \label{eq:B}\\
+Q_{\mathrm{fw}} &= \iint v_{\mathrm{in}}\,\frac{S_o - S}{S_o}\,\dd x\,\dd z, \label{eq:Qfw}\\
+Q_{\mathrm{in}} &= \iint v_{\mathrm{in}}\,\chi\,\dd x\,\dd z, \label{eq:Qin}
+\end{align}
+where $v_{\mathrm{in}} = v_{\mathrm{jet}} + v_{\mathrm{tw}}$ is the imposed inflow. $\mathcal{B}$ (m$^4$~s$^{-3}$) is the quantity a buoyant coastal discharge supplies \citep{yankovsky97,fong02}. $Q_{\mathrm{fw}}$ is its freshwater equivalent, the discharge of a river with the same freshwater content. With $v_{\mathrm{in}} \approx v_{\mathrm{jet}}$, the PT2E jet carries $Q_{\mathrm{in}} \approx 4\times10^{4}$~m$^3$~s$^{-1}$ of inner water for $X = 27$~km. The full-contrast MAB front then supplies $Q_{\mathrm{fw}} \approx 3.0\times10^{3}$~m$^3$~s$^{-1}$ (\cref{tab:cases}).
+
+Described this way, the model is a coastal buoyancy-current problem with a prescribed source, as in \citet{chapman94}, \citet{yankovsky97}, and \citet{chapman00}. It differs from a front held by restoring. \citet{zhao_preprint} instead restore buoyancy at the cross-shelf walls of a domain that is periodic along the shelf, so their front is a reservoir that eddies drain and the walls refill. Ours is refilled only by advection from upstream.
+
+\subsection{The inflow constraint}
+
+An open inflow boundary is well posed only where the flow actually enters the domain. If the imposed $v_{\mathrm{in}}$ is negative anywhere on the southern boundary, that part is an outflow, the imposed $T$ and $S$ are not carried in, and the relaxation strip fights the interior. At the front center $v_{\mathrm{jet}} = v_0$ (the jet is flat between 3 and 47.5~km), so the near-surface requirement $v_0 + v_{\mathrm{tw}}(X, 0) > 0$ becomes, using \eqref{eq:Utw},
+\begin{equation}
+\frac{\Utw}{v_0} = \frac{\gp h}{2 f W v_0} < 1
+\quad\Longleftrightarrow\quad
+\gp < \gp_{c} \equiv \frac{2 f W v_0}{h}.
+\label{eq:constraint}
+\end{equation}
+For $h = 26.2$~m, $\gp_c = 4.8\times10^{-3}$~m~s$^{-2}$ at $W = 10$~km and $9.6\times10^{-3}$ at $W = 20$~km. \Cref{fig:regime} maps $\Utw/v_0$ over $(W, \gp)$. The full-contrast MAB front lies at $\Utw/v_0 = 3.4$ ($W = 10$~km) and 1.7 ($W = 20$~km), and the winter front at 1.3. Only the weak SAB-only anomalies, $\Utw/v_0 \approx 0.5$, satisfy \eqref{eq:constraint} as they stand.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/front_regime_Utw.png}
+\caption{Ratio of thermal-wind speed to inflow speed, $\Utw/v_0 = \gp h/(2fWv_0)$, with $h = 26$~m and $v_0 = 0.075$~m~s$^{-1}$, as a function of front half-width $W$ and buoyancy contrast $\gp$. The thick contour $\Utw/v_0 = 1$ separates fronts whose surface thermal wind reverses the inflow (red) from those that do not (blue). Symbols: candidate fronts of \cref{tab:cases}.}
+\label{fig:regime}
+\end{figure}
+
+\subsection{Two ways to satisfy the constraint}
+
+\noindent\textit{Reduced salinity contrast (northward inflow).} Keep $T_i = T_n$ but scale the salinity contrast, $S_i = S_o - r(S_o - S_n)$, so that $\Utw/v_0 = 0.5$ at $W = 20$~km. The target is $\gp = f W v_0/h = 4.8\times10^{-3}$~m~s$^{-2}$, which requires
+\begin{equation}
+\beta\,\Delta S = \frac{\gp}{g} + \alpha\,\Delta T
+\quad\Rightarrow\quad
+\Delta S \approx 1.5~\text{psu}, \quad r \approx 0.50.
+\end{equation}
+The front keeps the observed vertical structure of both water masses, stays light inshore at all depths, and has $\mathrm{Ri} \approx 330$ and $Q_{\mathrm{fw}} \approx 1.5\times10^{3}$~m$^3$~s$^{-1}$. A sweep in $\Utw/v_0 = 0, 0.25, 0.5$ at fixed $W$, with and without the shoal, then isolates the effect of the front on steering and exchange.
+
+\noindent\textit{Reversed inflow (southward MAB current).} Let the jet enter from the north, $v_0 < 0$, as MAB shelf water does on its way to Hatteras \citep{churchill98,savidge13}. The thermal wind then has the same sign as the inflow, \eqref{eq:constraint} cannot be violated, and the full contrast can be used. The cost is that the cape and shoal geometry is approached from the other side, so the PT2E results no longer serve as the no-front control.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Relation to Coastal Buoyancy-Current Theory}
+\label{sec:framework}
+
+\subsection{Bottom- versus surface-advected fronts}
+
+\citet{yankovsky97} classify a buoyant inflow by whether it stays in contact with the bottom. In the bottom-advected limit, the bottom boundary layer carries buoyant water offshore until thermal wind brings the bottom velocity to zero \citep{chapman94}. The front's foot then sits at the depth where a Margules wedge of transport $Q$ and contrast $\gp$ just carries the inflow:
+\begin{equation}
+h_b = \left(\frac{2 f Q}{\gp}\right)^{1/2}.
+\label{eq:hb}
+\end{equation}
+If $h_b$ is shallower than the inflow depth, the plume detaches from the bottom offshore of the $h_b$ isobath and spreads as a surface-advected layer. If $h_b$ exceeds the available depth, the buoyant water stays attached across the shelf. With $Q = Q_{\mathrm{in}}$, the full-contrast MAB front gives $h_b \approx 21$~m, shallower than the 26~m shelf, so the MAB water would tend to lift off the bottom and spread offshore at the surface. The reduced-contrast case gives $h_b \approx 38$~m, deeper than the shelf, so it stays bottom-attached to the shelf break. The shelf-break end state of a bottom-attached buoyant current is examined by \citet{chapman00} and \citet{gawarkiewicz92}. Because our front is imposed rather than free to adjust, $h_b$ indicates which way the interior will evolve, not where the front will finally sit.
+
+\subsection{Propagation speeds}
+
+\citet{lentz02} show that a buoyant gravity current on a slope moves along-shelf at a speed set by two scales:
+\begin{equation}
+c_w = \sqrt{\gp h_p}, \qquad c_\alpha = \frac{s\,\gp}{f},
+\label{eq:speeds}
+\end{equation}
+where $h_p$ is the current's depth (comparable to $h_b$) and $s$ the bottom slope. A slope-controlled current ($c_\alpha \ll c_w$) moves at about $c_\alpha$, and a surface-trapped one ($c_\alpha \gg c_w$) at about $c_w$. On the shoreface ($s \approx 5.6\times10^{-3}$), the full MAB contrast gives $c_\alpha \approx 1.1$ and $c_w \approx 0.6$~m~s$^{-1}$. On the flat midshelf $c_\alpha \to 0$, so the front is not anchored to any isobath there. This is why its position across the shelf is set mostly by the imposed $X$ and by eddy and boundary-layer adjustment.
+
+\subsection{Bottom boundary layer arrest}
+
+Over the sloping parts of the shelf (the shoreface, the shoal flanks, and the shelf break), along-slope flow drives a cross-slope bottom Ekman transport. That transport bends isopycnals until their buoyancy force shuts it down \citep{maccready91,chapman97,brink10}. The bottom-referenced thermal wind \eqref{eq:vtw} is the arrested state. An imposed $v_{\mathrm{tw}}$ with a nonzero bottom velocity, such as the surface-trapped form referenced to great depth, is not arrested and will adjust immediately.
+
+\subsection{Nondimensional parameters}
+
+\Cref{tab:nondim} collects the parameters that describe the front in our setting. Together with the existing shoal parameters, they define the space a front sweep should sample.
+
+\begin{table}[t]
+\caption{Nondimensional Parameters Describing the Imposed Front}
+\label{tab:nondim}
+\centering
+\begin{tabular}{l l l}
+\toprule
+Parameter & Definition & Meaning \\
+\midrule
+$\Utw/v_0$ & $\gp h/(2fWv_0)$ & inflow reversal if $> 1$; strength of front-driven flow \\
+$\mathrm{Ri}$ & $N^2 f^2/M^4$ & baroclinic ($\gtrsim 1$) vs.\ symmetric ($< 1$) regime \\
+$\Sigma$ & $0.31 f L_s/(v_0\sqrt{\mathrm{Ri}})$ & Eady e-foldings before the water reaches the shoal \\
+$\Lr/W$ & $\sqrt{\gp h}/(fW)$ & imposed width relative to the deformation radius \\
+$\Lr/L_{\mathrm{shoal}}$ & $\sqrt{\gp h}/(f L_{\mathrm{shoal}})$ & front-eddy scale relative to the shoal (25~km) \\
+$h_b/h$ & $\sqrt{2fQ_{\mathrm{in}}/\gp}/h$ & bottom-attached ($> 1$) vs.\ surface-advected ($< 1$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Candidate Fronts at $y = 140$~km ($h = 26.2$~m at $X = 27$~km, $v_0 = 0.075$~m~s$^{-1}$, outer-shelf $N^2 = 6.7\times10^{-4}$~s$^{-2}$). $\gp$ is the surface contrast (near-bottom for the bottom-intensified case). $\mathcal{B} < 0$ means dense water is imported. Computed with \texttt{tools/front\_forcing\_numbers.m}.}
+\label{tab:cases}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c c c c c c c c}
+\toprule
+Case & $W$ & $\gp$ & $\Utw/v_0$ & $\Lr$ & Ri & $\sigma_E^{-1}$ & $\Sigma$ & $\mathcal{B}$ & $Q_{\mathrm{fw}}$ & $h_b$ \\
+ & (km) & (m~s$^{-2}$) & & (km) & & (d) & & (m$^4$~s$^{-3}$) & (m$^3$~s$^{-1}$) & (m) \\
+\midrule
+SAB only, bottom 3~K, 0.3~psu & 10 & $2.4\times10^{-3}$ & 0.50 & 3.0 & 330 & 8.1 & 1.2 & $-67$ & 210 & 54 \\
+SAB only, surface 3~K, 0.3~psu$^{a}$ & 10 & $2.5\times10^{-3}$ & 0.52 & 3.0 & 310 & 7.8 & 1.2 & $-41$ & 130 & 53 \\
+Winter, full depth 7~K, 0.3~psu & 15 & $9.2\times10^{-3}$ & 1.27 & 5.8 & $\lesssim 1$ & $< 0.45$ & $> 21$ & $-380$ & 340 & 28 \\
+MAB inshore, full contrast & 10 & $1.6\times10^{-2}$ & 3.35 & 7.7 & 7.3 & 1.2 & 7.7 & 570 & 3000 & 21 \\
+MAB inshore, full contrast & 20 & $1.6\times10^{-2}$ & 1.68 & 7.7 & 29 & 2.4 & 3.9 & 580 & 3000 & 21 \\
+MAB inshore, $r = 0.5$ salinity & 20 & $4.8\times10^{-3}$ & 0.50 & 4.2 & 330 & 8.1 & 1.2 & 160 & 1500 & 38 \\
+\bottomrule
+\multicolumn{11}{l}{\footnotesize $^{a}$Statically unstable near the surface (\cref{sec:stability}); Ri and $\Sigma$ are shown for comparison only.}
+\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Summary and Recommendation}
+\label{sec:summary}
+
+\begin{enumerate}
+\item A cross-shelf front written into the inflow-relaxation targets is a sustained lateral flux of buoyancy and freshwater, \eqref{eq:B}--\eqref{eq:Qfw}. It is best described as a coastal buoyancy source, in the framework of \citet{chapman94} and \citet{yankovsky97}, rather than as an initial condition.
+\item Its thermal wind should be referenced to zero velocity at the bottom, the arrested state of the bottom boundary layer.
+\item A cold, surface-trapped anomaly is statically unstable on the mixed PT2E surface layer. A cold, bottom-intensified anomaly is stable and long-lived, but its forcing is weak. A winter full-depth front has $\mathrm{Ri} \lesssim 1$ and nothing to maintain it.
+\item The realistic summer choice, MAB water inshore of SAB water, is salinity-dominated and stable, but its thermal wind exceeds the inflow by a factor of 1.7--3.4. The constraint is $\Utw/v_0 = \gp h/(2fWv_0) < 1$.
+\item Recommended reference case: northern temperature, half the northern salinity contrast, $W = 20$~km, giving $\Utw/v_0 = 0.5$, $\mathrm{Ri} \approx 330$, $Q_{\mathrm{fw}} \approx 1.5\times10^3$~m$^3$~s$^{-1}$, and a bottom-attached front ($h_b/h \approx 1.5$). Sweep $\Utw/v_0 \in \{0, 0.25, 0.5\}$ with and without the shoal. Reversing the inflow direction is the alternative if the full contrast is wanted.
+\item The front center should follow the coast, using distance from the local coastline, so that the front reaches the cape and shoal rather than running under land at $y_0$. Depth is a poor coordinate on the flat midshelf.
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\section{Thermal-Wind Integrals}
+\label{app:tw}
+
+For the separable front \eqref{eq:bprime}, $\partial b/\partial x = g\Gamma\,\chi'(x)\,G(z)$ with $\chi'(x) = -\mathrm{sech}^2[(x - X)/W]/(2W)$. Integrating \eqref{eq:vtw} from the bottom gives $\mathcal{I}(z) = \int_{-h}^{z} G\,\dd z'$:
+\begin{align}
+G = 1: &\qquad \mathcal{I} = z + h, \\
+G = 1 - e^{z/H}: &\qquad \mathcal{I} = (z + h) - H\left(e^{z/H} - e^{-h/H}\right), \\
+G = e^{z/H}: &\qquad \mathcal{I} = H\left(e^{z/H} - e^{-h/H}\right).
+\end{align}
+The original surface-trapped code instead uses $\mathcal{I} = H e^{z/H}$, the integral from $z = -\infty$. That leaves a bottom velocity $(g\Gamma/f)\chi' H e^{-h/H}$, about 7\% of the surface value at $h = 26$~m, which the bottom boundary layer will act on. For a general blend \eqref{eq:blend} the integral is done numerically, as in \cref{fig:north}.
+
+\section{Model Implementation Notes}
+\label{app:impl}
+
+Adding the recommended front to the cape--shoal model requires:
+\begin{itemize}
+\item a separate stratification scale for each water mass (8.59 for the SAB temperature, 1 for the MAB profiles);
+\item a cross-shelf blend option \eqref{eq:blend} with the MAB profiles and a salinity scale $r$ as the inner end member, centered on distance from the coast;
+\item the bottom-referenced thermal wind \eqref{eq:vtw}, computed numerically from the blended buoyancy and added to $v_{\mathrm{jet}}$ in both the initial condition and the inflow-relaxation target;
+\item bounds on tracer values for the advection scheme, widened to include the MAB minima;
+\item run metadata recording $X$, $W$, $r$, $\gp$, and $\Utw/v_0$, a parameter file, and submission and visualization scripts.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section*{Open Research Section}
+All figures and numbers were produced with the MATLAB scripts \texttt{tools/front\_shape\_explainer.m}, \texttt{tools/front\_winter\_preview.m}, \texttt{tools/front\_north\_inner\_preview.m}, and \texttt{tools/front\_forcing\_numbers.m} in the unc-shoals repository. They evaluate the initial-condition formulas of \texttt{src/flow\_over\_shoals\_sweep.jl} for the PT2E\_Zs0\_L10 configuration.
+
+\acknowledgments
+This primer was prepared as internal guidance for the cape--shoal front experiments.
+
+\bibliography{front_primer}
+
+\end{document}
