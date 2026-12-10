@@ -50,6 +50,8 @@ function T = steering_test(runs, varargin)
 % runs: cell of run names (cluster/label, label, or folder), as ape_budget.
 %   steering_test({'preprod_test1_bathy/PT1B_Zs0_L20', 'preprod_test1_bathy/PT1B_Zs5_L20', ...})
 %   steering_test('default')    the PT1B and CP bathymetry sweeps and PT2E
+%   steering_test('front')      the interior-front runs against PT2E_Zs0_L10
+%                               and PT2E_cape (use with 'eps', the bathy fit)
 % Options:
 %   'root'   sweep_output root (default: derecho scratch, or ../sweep_output)
 %   'last'   days averaged at the end (default 30)
@@ -57,6 +59,7 @@ function T = steering_test(runs, varargin)
 %   'Xmax'   largest gate, km (default 65)
 %   'name'   figure/CSV name (default 'steering_test')
 %   'outdir' default ../plots
+%   'eps'    hold eps at this value instead of fitting it (default [], fit)
 % Writes <outdir>/steering_test_<name>.png (Q_off(X) against Q_up(X) per run,
 % and predicted against measured x_x and Q_s) and .csv.
 
@@ -70,6 +73,7 @@ addParameter(ip, 'strip', 20);
 addParameter(ip, 'Xmax', 65);
 addParameter(ip, 'name', 'steering_test');
 addParameter(ip, 'outdir', fullfile(here, '..', 'plots'));
+addParameter(ip, 'eps', []);
 parse(ip, varargin{:});
 o = ip.Results;
 if (ischar(runs) || isstring(runs)) && strcmp(runs, 'default')
@@ -78,6 +82,10 @@ if (ischar(runs) || isstring(runs)) && strcmp(runs, 'default')
             'capeprofile/CP_Zs0_L15', 'capeprofile/CP_Zs5_L15', 'capeprofile/CP_Zs10_L15', 'capeprofile/CP_Zs15_L15', ...
             'capeprofile/CP_Zs0_L10', 'capeprofile/CP_Zs0_L20', 'capeprofile/CP_cape', ...
             'preprod_test2_east/PT2E_Zs0_L10', 'preprod_test2_east/PT2E_cape'};
+end
+if (ischar(runs) || isstring(runs)) && strcmp(runs, 'front')
+    runs = {'preprod_test2_east/PT2E_Zs0_L10', 'preprod_test2_east/PT2E_cape', ...
+            'interior_front/IF_ideal_Zs0_L10', 'interior_front/IF_b1_Zs0_L10'};
 end
 if ischar(runs) || isstring(runs), runs = cellstr(runs); end
 if ~isfolder(o.outdir), mkdir(o.outdir); end
@@ -105,8 +113,15 @@ for e = 1:numel(epsv)
     end
 end
 [~, ie] = min(J); eps_fit = epsv(ie);
-rms_x = sqrt(J(ie) / max(nnz(~iscape), 1));
 eps_edge = ie == numel(epsv) || ie == 1;
+eps_held = ~isempty(o.eps);
+if eps_held
+    eps_fit = o.eps; eps_edge = false;
+    J0 = 0; for k = find(~iscape)', J0 = J0 + (xcross_(R{k}, eps_fit) - R{k}.xx_meas)^2; end
+    rms_x = sqrt(J0 / max(nnz(~iscape), 1));
+else
+    rms_x = sqrt(J(ie) / max(nnz(~iscape), 1));
+end
 
 % ── shoal-only steering: Q_off minus the cape twin's (same cluster) ──────
 for k = 1:nr
@@ -135,8 +150,13 @@ T = cell2table(rows, 'VariableNames', {'run', 'cape_only', 'x_tip_km', 'x_end_km
     'Qs_meas_mSv', 'Qs_pred_mSv', 'Qup_at_xx_mSv', 'bottom_frac_at_xx', 'xx_bot_km', 'Qbot_peak_mSv', 'Qupbot_at_xxbot_mSv', ...
     'xx_shoal_km', 'Qs_shoal_mSv', 'Qin_mSv', 'Qout_mSv', 'xc_in_km', 'xc_out_km', 'H_at_xx_m', 'day_end'});
 
-fprintf('\nGeometric steering test (time mean, last %g days). eps = gamma Ro_h fitted on %d shoal runs: %.3f (rms error in x_x %.2f km)%s.\n', ...
-        o.last, nnz(~iscape), eps_fit, rms_x / 1e3, repmat(' -- AT THE EDGE OF THE SEARCH RANGE', 1, eps_edge));
+if eps_held
+    fprintf('\nGeometric steering test (time mean, last %g days). eps = gamma Ro_h held at %.3f (rms error in x_x %.2f km over %d shoal runs).\n', ...
+            o.last, eps_fit, rms_x / 1e3, nnz(~iscape));
+else
+    fprintf('\nGeometric steering test (time mean, last %g days). eps = gamma Ro_h fitted on %d shoal runs: %.3f (rms error in x_x %.2f km)%s.\n', ...
+            o.last, nnz(~iscape), eps_fit, rms_x / 1e3, repmat(' -- AT THE EDGE OF THE SEARCH RANGE', 1, eps_edge));
+end
 fprintf('Shoal runs whose prediction is not pinned at the cape tip: rms error %.2f km over %d runs.\n', ...
         sqrt(mean((T.xx_pred_km(~iscape & ~T.pinned_at_tip) - T.xx_meas_km(~iscape & ~T.pinned_at_tip)).^2)), nnz(~iscape & ~T.pinned_at_tip));
 fprintf(['x_tip: end of the cape''s land; x_end: the ridge''s offshore end (last x where it stands > 1 m above H). xx: crossing point,\n' ...
