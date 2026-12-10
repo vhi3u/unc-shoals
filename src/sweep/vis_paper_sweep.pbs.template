@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N psweep_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q main
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=128gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of every paper_sweep run (tools/vis_sweep.sh: one
+# tools/run_vishoals.sh per run, four at a time), on a CPU node of the main
+# queue. Queued by src/sweep/submit_paper_sweep.sh to start once all the
+# run jobs have finished (afterany: it draws whatever runs completed). By hand,
+# after the runs: qsub src/sweep/vis_paper_sweep.pbs.template
+# Log: out/sweep/paper_sweep/vis_sweep.log; per run vis_<label>.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_sweep
+export VIS_PARALLEL=4
+bash tools/vis_sweep.sh params_paper_sweep.toml paper_sweep \
+    >> out/sweep/paper_sweep/vis_sweep.log 2>&1
