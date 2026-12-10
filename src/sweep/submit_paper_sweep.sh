@@ -4,7 +4,7 @@
 #   bash src/sweep/submit_paper_sweep.sh
 #
 # All 28 runs as one array on the main queue (develop refuses arrays larger
-# than two): submit_paper_sweep_derecho.pbs.template, 4 h each (~1 h per 50
+# than two): submit_paper_sweep_derecho.pbs.template, 2 h each (~1 h per 50
 # days). Then the animation job (vis_paper_sweep.pbs.template, one CPU node,
 # four at a time), held, afterany, until the array is done. Plain qsub
 # templates. Run from the repo root on a Derecho login node.
