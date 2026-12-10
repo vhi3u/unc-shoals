@@ -22,7 +22,10 @@ function R = interior_scenarios_preview(varargin)
 % Figure 2: cross-shore sections of T, S and thermal-wind v with sigma contours.
 
 p = inputParser;
-addParameter(p, 'X', 27.0); addParameter(p, 'W', 20.0); addParameter(p, 'r', 0.5);
+addParameter(p, 'X', 27.0); addParameter(p, 'W', 20.0);
+addParameter(p, 'r', []);          % ideal salinity fraction; [] = solve for |v_tw|/v0 = 'target'
+addParameter(p, 'target', 0.5);
+addParameter(p, 'offshore', 'pt2e');   % 'pt2e' (B2, T x 8.59) | 'east' (T_east_pwl/S_east_pwl, unscaled)
 addParameter(p, 'ysec', 140.0);
 addParameter(p, 'ctddir', '/Users/victornguyen/Documents/MATLAB/shoal_stuff/ctd');
 addParameter(p, 'outdir', fullfile(fileparts(mfilename('fullpath')), '..', '..', 'unc-shoals-output'));
@@ -45,33 +48,40 @@ vjet(~wet) = 0;
 zp = (-50:0.25:0)';
 B1T = @(z) pwl_(z, 20.5389, 17.8875, 14.3323, 1, -35);  B1S = @(z) pwl_(z, 32.6264, 33.7062, 33.2648, 1, -35);
 B2T = @(z) pwl_(z, 24.5378, 24.3073, 23.4116, 1, -30);  B2S = @(z) pwl_(z, 35.5830, 35.9986, 36.1776, 1, -30);
-OT  = @(z) pwl_(z, 24.5378, 24.3073, 23.4116, 8.59, -30); OS = @(z) B2S(z);
+switch o.offshore
+    case 'pt2e', OT = @(z) pwl_(z, 24.5378, 24.3073, 23.4116, 8.59, -30); OS = @(z) B2S(z); oname = 'PT2E water (B2, T x 8.59)';
+    case 'east', OT = @(z) pwl_(z, 25.0, 23.0, 21.0, 1, -45, -25);   OS = @(z) pwl_(z, 35.8, 36.0, 36.2, 1, -45, -25); oname = 'T\_east/S\_east (unscaled)';
+    otherwise, error('offshore: pt2e | east');
+end
+sig = @(T, S) 1025 * (1 - alpha * (T - 20) + beta * (S - 35)) - 1000;
+bf = @(T, S) g * (alpha * (T - 20) - beta * (S - 35));
+xs = 0.5 * (1 - tanh((Xz - o.X) / o.W));
+To = OT(Zz); So = OS(Zz);
+vtwf = @(Ti, Si) tw_(bf(To + (Ti - To) .* xs, So + (Si - So) .* xs), wet, dx, f);
+if isempty(o.r)
+    o.r = fzero(@(r) abs(min(min(vtwf(B1T(Zz), OS(Zz) - r * (OS(Zz) - B1S(Zz)))))) / v0 - o.target, [0 1]);
+end
+fprintf('ideal_interior: salinity fraction r = %.3f\n', o.r);
 sc = struct('tag', {'b1_interior', 'b2_interior', 'ideal_interior'}, ...
             'name', {'B1 interior', 'B2 interior', sprintf('Ideal interior (B1 T, %.2g x B1 \\DeltaS)', o.r)}, ...
             'Ti', {B1T, B2T, B1T}, ...
             'Si', {B1S, B2S, @(z) OS(z) - o.r * (OS(z) - B1S(z))}, ...
             'obs', {'b1', 'b2', 'b1'});
-sig = @(T, S) 1025 * (1 - alpha * (T - 20) + beta * (S - 35)) - 1000;
-bf = @(T, S) g * (alpha * (T - 20) - beta * (S - 35));
 
 obs.b1 = mooring_(o.ctddir, 'b1'); obs.b2 = mooring_(o.ctddir, 'b2');
 
 % ---- sections and numbers ----
-xs = 0.5 * (1 - tanh((Xz - o.X) / o.W));
-To = OT(Zz); So = OS(Zz); bo = bf(To, So);
+bo = bf(To, So);
 iO = find(xc >= 45, 1); wO = wet(:, iO);
 N2o = (bo(find(wO, 1, 'last'), iO) - bo(find(wO, 1), iO)) / (zc(find(wO, 1, 'last')) - zc(find(wO, 1)));
-fprintf('Offshore = PT2E water; front X = %g km, W = %g km; h(X) = %.1f m; offshore N^2 = %.2e s^-2\n', o.X, o.W, hX, N2o);
+fprintf('Offshore = %s; front X = %g km, W = %g km; h(X) = %.1f m; offshore N^2 = %.2e s^-2\n', strrep(oname, '\\', ''), o.X, o.W, hX, N2o);
 fprintf('%-16s %8s %8s %8s %8s %8s %8s %7s %9s %9s %6s\n', 'run', 'dT_sfc', 'dS_sfc', 'dT_bot', 'dS_bot', ...
         'gp_sfc', 'gp_bot', 'Ri', 'vtw_sfc', 'vtw/v0', 'Q_fw');
 iX = find(xc >= o.X, 1); kb = find(wet(:, iX), 1);
 for k = 1:3
     Ti = sc(k).Ti(Zz); Si = sc(k).Si(Zz);
     T = To + (Ti - To) .* xs; S = So + (Si - So) .* xs;
-    b = bf(T, S);
-    bx = [diff(b(:, 1:2), 1, 2), (b(:, 3:end) - b(:, 1:end-2)) / 2, diff(b(:, end-1:end), 1, 2)] / (dx * 1e3);
-    bx(~wet) = 0;
-    v = cumsum(bx, 1) / f;
+    [v, bx] = tw_(bf(T, S), wet, dx, f);
     M2 = max(abs(bx(:)));
     Ri = max(N2o, 0) * f^2 / M2^2;
     fw = (So - S) ./ So; fw(~wet) = 0;
@@ -107,7 +117,7 @@ for k = 1:3
                     oj = sig(ob.Tjja, ob.Sjja); oa = sig(ob.Tann, ob.Sann); lim = [20 27];
         end
         plot(ax, a, zp, '-', 'Color', cI, 'LineWidth', 2.2, 'DisplayName', 'interior (inshore)');
-        plot(ax, bb, zp, '-', 'Color', cO, 'LineWidth', 2.2, 'DisplayName', 'offshore (PT2E)');
+        plot(ax, bb, zp, '-', 'Color', cO, 'LineWidth', 2.2, 'DisplayName', 'offshore');
         plot(ax, m, zp, '--', 'Color', cM, 'LineWidth', 1.4, 'DisplayName', 'front centre x = X');
         if k < 3 || c ~= 2
             plot(ax, oa, -ob.z, 'o', 'Color', cI, 'MarkerSize', 7, 'LineWidth', 1.2, ...
@@ -136,9 +146,9 @@ for k = 1:3
     xlim(ax, SL); ylim(ax, TL); xlabel(ax, 'S (psu)'); ylabel(ax, 'T (°C)'); set(ax, 'FontSize', 11);
     title(ax, sprintf('T-S: blue interior \\rightarrow red offshore; |v_{tw}|/v_0 = %.2f', abs(R(k).vtw_sfc) / v0), 'FontSize', 10);
 end
-title(tl, sprintf(['Interior-water scenarios. Offshore = PT2E water (B2, T scaled 8.59); front X = %g km, W = %g km. ' ...
-    'Profiles 0-50 m; the shelf at y = %g km is %.0f m deep at X'], o.X, o.W, o.ysec, hX), 'FontSize', 13);
-f1 = fullfile(o.outdir, sprintf('interior_scenarios_profiles_W%g.png', o.W));
+title(tl, sprintf(['Interior-water scenarios. Offshore = %s; front X = %g km, W = %g km. ' ...
+    'Profiles 0-50 m; the shelf at y = %g km is %.0f m deep at X'], oname, o.X, o.W, o.ysec, hX), 'FontSize', 13);
+f1 = fullfile(o.outdir, sprintf('interior_scenarios_profiles_%s_W%g.png', o.offshore, o.W));
 exportgraphics(fig, f1, 'Resolution', 130); fprintf('Wrote %s\n', f1);
 
 % ---- figure 2: sections ----
@@ -152,8 +162,8 @@ for k = 1:3
     sec_(tl, 3 * (k - 1) + 3, xc, zc, R(k).v, R(k).sig, [-vm vm], cmocean('balance'), '(m s^{-1})', o.X, '', ...
          sprintf('thermal-wind v (min %.3f m/s; inflow v_0 = %.3f)', min(R(k).v(:)), v0));
 end
-title(tl, sprintf('Cross-shore sections at y = %g km (straight coast). Black: \\sigma every 0.5 kg m^{-3}', o.ysec), 'FontSize', 13);
-f2 = fullfile(o.outdir, sprintf('interior_scenarios_sections_W%g.png', o.W));
+title(tl, sprintf('Cross-shore sections at y = %g km (straight coast), offshore = %s. Black: \\sigma every 0.5 kg m^{-3}', o.ysec, oname), 'FontSize', 13);
+f2 = fullfile(o.outdir, sprintf('interior_scenarios_sections_%s_W%g.png', o.offshore, o.W));
 exportgraphics(fig, f2, 'Resolution', 130); fprintf('Wrote %s\n', f2);
 end
 
@@ -184,8 +194,17 @@ fprintf('%s CTD depths %s m; JJA T %s, S %s; annual T %s, S %s\n', upper(name), 
         mat2str(ob.Tjja, 4), mat2str(ob.Sjja, 4), mat2str(ob.Tann, 4), mat2str(ob.Sann, 4));
 end
 
-function v = pwl_(z, v1, v2, v3, s, z3)
-z1 = -5; z2 = -15; d = 2.5;
+function [v, bx] = tw_(b, wet, dx, f)
+% bottom-referenced thermal wind, dz = 1 m
+bx = [diff(b(:, 1:2), 1, 2), (b(:, 3:end) - b(:, 1:end-2)) / 2, diff(b(:, end-1:end), 1, 2)] / (dx * 1e3);
+bx(~wet) = 0;
+v = cumsum(bx, 1) / f;
+v(~wet) = 0;
+end
+
+function v = pwl_(z, v1, v2, v3, s, z3, z2)
+if nargin < 7, z2 = -15; end
+z1 = -5; d = 2.5;
 v2 = v1 + s * (v2 - v1); v3 = v1 + s * (v3 - v1);
 m12 = (v2 - v1) / (z2 - z1); m23 = (v3 - v2) / (z3 - z2);
 w = @(z0) 0.5 * (1 - tanh((z - z0) / d));
