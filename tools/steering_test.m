@@ -22,19 +22,30 @@ function T = steering_test(runs, varargin)
 %   Q_off(X)   offshore transport (mSv, > 0 offshore) through x = X, all
 %              depths, over the upstream flank y0 - b .. y0 (cape S zone of
 %              cape_transport, b the cape's half-base)
-%   Q_bot(X)   the part below z = -H_sh/2 (half the shelf depth): steering
-%              should be bottom-weighted (section 3.3)
+%   Q_bot(X)   the part in the lower half of each column (z < -h(x,y)/2):
+%              steering should be bottom-weighted (section 3.3); its own
+%              peak x_x,bot against the full-depth x_x, and against
+%              Q_up,bot(X), the lower half of the upstream inflow
 %   Q_up(X)    mean v integrated over depth and x = 0..X at the upstream row
 %              y_up (default 1 km past the south strip, straight coast)
 %   x_x, Q_s   where Q_off peaks and its value: the measured crossing point
 %              and steered transport
 %   h_ridge(x) shallowest depth over y0 - b .. y0 + b (0 on land), H(x) the
 %              depth at y_up, both from the wet mask (partial cells ignored)
-%   Q_net(X)   offshore transport through X along the whole coast between
-%              the strips (eq. 9: steering is a recirculation, net ~ 0)
+%   Q_io(X)    inflow minus outflow transport inshore of X, at the rows 1 km
+%              inside the south and north strips: in a steady state the net
+%              offshore transport through X along the whole coast. Eq. 9 is
+%              Q_io ~ 0 for all X only if the jet leaves with the profile it
+%              came in with; the summary is the offshore shift of the jet's
+%              transport centroid (x < 90 km), xc_out - xc_in
+%   shoal-only Q_off(X) of a shoal run minus that of the cape-only run of the
+%              same cluster; its peak (x_x,sh, Q_s,sh) is the shoal's own
+%              steering, past the cape's
+%   x_tip      the first x where the ridge is wet (the end of the cape's land):
+%              a predicted x_x at x_tip is pinned there, not a prediction
 % PREDICTED: x_x(eps) from (4) on the measured h_ridge and H, Q_s = Q_up(x_x).
 % eps is fitted to the measured x_x of the shoal runs (least squares over
-% eps = 0..0.6); cape-only runs are reported with the same eps.
+% eps = 0..0.99, flagged if at the edge); cape-only runs are reported with the same eps.
 %
 % runs: cell of run names (cluster/label, label, or folder), as ape_budget.
 %   steering_test({'preprod_test1_bathy/PT1B_Zs0_L20', 'preprod_test1_bathy/PT1B_Zs5_L20', ...})
@@ -86,7 +97,7 @@ nr = numel(R);
 iscape = cellfun(@(r) r.iscape, R);
 
 % ── fit eps on the shoal runs ────────────────────────────────────────────
-epsv = 0:0.005:0.6;
+epsv = 0:0.005:0.99;
 J = zeros(size(epsv));
 for e = 1:numel(epsv)
     for k = find(~iscape)
@@ -95,28 +106,56 @@ for e = 1:numel(epsv)
 end
 [~, ie] = min(J); eps_fit = epsv(ie);
 rms_x = sqrt(J(ie) / max(nnz(~iscape), 1));
+eps_edge = ie == numel(epsv) || ie == 1;
 
-rows = cell(nr, 13);
+% ── shoal-only steering: Q_off minus the cape twin's (same cluster) ──────
+for k = 1:nr
+    R{k}.dQ = nan(size(R{k}.Qoff)); R{k}.xx_sh = NaN; R{k}.Qs_sh = NaN; R{k}.twin = '';
+    if R{k}.iscape, continue; end
+    tw = find(iscape & cellfun(@(q) strcmp(q.cluster, R{k}.cluster), R), 1);
+    if isempty(tw) || numel(R{tw}.Qoff) ~= numel(R{k}.Qoff), continue; end
+    R{k}.twin = R{tw}.label;
+    R{k}.dQ = R{k}.Qoff - R{tw}.Qoff;
+    [R{k}.Qs_sh, im] = max(R{k}.dQ); R{k}.xx_sh = R{k}.xg(im);
+    if R{k}.Qs_sh <= 0, R{k}.Qs_sh = NaN; R{k}.xx_sh = NaN; end   % the shoal adds nothing past the cape
+end
+
+rows = cell(nr, 22);
 for k = 1:nr
     r = R{k};
     xp = xcross_(r, eps_fit);
     Qp = interp1(r.X, r.Qup, xp, 'linear', NaN);
     [~, ix] = min(abs(r.X - r.xx_meas));
-    rows(k, :) = {r.label, r.iscape, r.xe / 1e3, r.xx_meas / 1e3, xp / 1e3, r.Qs_meas, Qp, ...
-                  r.Qup(ix), r.Qbot(ix) / max(r.Qoff(ix), eps), r.Qnet(ix), r.H(ix), r.hr_xx, r.days(2)};
+    [~, ib] = min(abs(r.X - r.xx_bot));
+    rows(k, :) = {r.label, r.iscape, r.xtip / 1e3, r.xe / 1e3, r.xx_meas / 1e3, xp / 1e3, abs(xp - r.xtip) < 1, ...
+                  r.Qs_meas, Qp, r.Qup(ix), r.Qbot(ix) / max(r.Qoff(ix), eps), r.xx_bot / 1e3, r.Qbot(ib), r.Qupb(ib), ...
+                  r.xx_sh / 1e3, r.Qs_sh, r.Qin, r.Qout, r.xc_in / 1e3, r.xc_out / 1e3, r.H(ix), r.days(2)};
 end
-T = cell2table(rows, 'VariableNames', {'run', 'cape_only', 'x_end_km', 'xx_meas_km', 'xx_pred_km', 'Qs_meas_mSv', ...
-    'Qs_pred_mSv', 'Qup_at_xx_mSv', 'bottom_frac', 'Qnet_at_xx_mSv', 'H_at_xx_m', 'hridge_at_xx_m', 'day_end'});
+T = cell2table(rows, 'VariableNames', {'run', 'cape_only', 'x_tip_km', 'x_end_km', 'xx_meas_km', 'xx_pred_km', 'pinned_at_tip', ...
+    'Qs_meas_mSv', 'Qs_pred_mSv', 'Qup_at_xx_mSv', 'bottom_frac_at_xx', 'xx_bot_km', 'Qbot_peak_mSv', 'Qupbot_at_xxbot_mSv', ...
+    'xx_shoal_km', 'Qs_shoal_mSv', 'Qin_mSv', 'Qout_mSv', 'xc_in_km', 'xc_out_km', 'H_at_xx_m', 'day_end'});
 
-fprintf('\nGeometric steering test (time mean, last %g days). eps = gamma Ro_h fitted on %d shoal runs: %.3f (rms error in x_x %.2f km).\n', ...
-        o.last, nnz(~iscape), eps_fit, rms_x / 1e3);
-fprintf(['x_end: the ridge''s offshore end (last x where the ridge stands > 1 m above H). xx: crossing point, measured (peak of Q_off)\n' ...
-         'and predicted. Qs: steered transport (mSv). Qup(xx_meas): upstream transport inshore of the measured xx (eq. 8 says = Qs).\n' ...
-         'bottom: share of Q_off(xx) below half the shelf depth. Qnet: offshore transport through xx along the whole coast (eq. 9: ~0).\n']);
-fprintf('  %-22s %5s %7s %8s %8s %8s %8s %8s %7s %8s\n', 'run', 'cape', 'x_end', 'xx_meas', 'xx_pred', 'Qs_meas', 'Qs_pred', 'Qup(xx)', 'bottom', 'Qnet');
+fprintf('\nGeometric steering test (time mean, last %g days). eps = gamma Ro_h fitted on %d shoal runs: %.3f (rms error in x_x %.2f km)%s.\n', ...
+        o.last, nnz(~iscape), eps_fit, rms_x / 1e3, repmat(' -- AT THE EDGE OF THE SEARCH RANGE', 1, eps_edge));
+fprintf('Shoal runs whose prediction is not pinned at the cape tip: rms error %.2f km over %d runs.\n', ...
+        sqrt(mean((T.xx_pred_km(~iscape & ~T.pinned_at_tip) - T.xx_meas_km(~iscape & ~T.pinned_at_tip)).^2)), nnz(~iscape & ~T.pinned_at_tip));
+fprintf(['x_tip: end of the cape''s land; x_end: the ridge''s offshore end (last x where it stands > 1 m above H). xx: crossing point,\n' ...
+         'measured (peak of Q_off) and predicted (* = pinned at x_tip). Qs (mSv): steered transport; Qup(xx): upstream transport inshore\n' ...
+         'of the measured xx (eq. 8 says = Qs).\n']);
+fprintf('  %-18s %4s %6s %6s %7s %8s %8s %8s %8s\n', 'run', 'cape', 'x_tip', 'x_end', 'xx_meas', 'xx_pred', 'Qs_meas', 'Qs_pred', 'Qup(xx)');
 for k = 1:nr
-    fprintf('  %-22s %5d %7.1f %8.1f %8.1f %8.2f %8.2f %8.2f %7.2f %8.2f\n', T.run{k}, T.cape_only(k), T.x_end_km(k), ...
-            T.xx_meas_km(k), T.xx_pred_km(k), T.Qs_meas_mSv(k), T.Qs_pred_mSv(k), T.Qup_at_xx_mSv(k), T.bottom_frac(k), T.Qnet_at_xx_mSv(k));
+    fprintf('  %-18s %4d %6.1f %6.1f %7.1f %7.1f%s %8.2f %8.2f %8.2f\n', T.run{k}, T.cape_only(k), T.x_tip_km(k), T.x_end_km(k), ...
+            T.xx_meas_km(k), T.xx_pred_km(k), repmat('*', 1, T.pinned_at_tip(k)), T.Qs_meas_mSv(k) , T.Qs_pred_mSv(k), T.Qup_at_xx_mSv(k));
+end
+fprintf(['\nLower half of the column (z < -h/2): bot@xx, its share of Q_off(xx); xx_bot, Qbot: its own peak; Qupb: lower half of the\n' ...
+         'upstream inflow inshore of xx_bot (eq. 8 for the lower layer). Shoal-only: Q_off minus the cape twin''s, its peak x and value.\n' ...
+         'Qin, Qout: inflow and outflow transport (x < 90 km) at the south and north rows; xc: their transport centroids (km).\n']);
+fprintf('  %-18s %7s %7s %7s %7s %8s %8s %7s %7s %6s %6s %6s\n', 'run', 'bot@xx', 'xx_bot', 'Qbot', 'Qupb', 'xx_sh', 'Qs_sh', ...
+        'Qin', 'Qout', 'xc_in', 'xc_out', 'shift');
+for k = 1:nr
+    fprintf('  %-18s %7.2f %7.1f %7.2f %7.2f %8.1f %8.2f %7.1f %7.1f %6.1f %6.1f %+6.1f\n', T.run{k}, T.bottom_frac_at_xx(k), ...
+            T.xx_bot_km(k), T.Qbot_peak_mSv(k), T.Qupbot_at_xxbot_mSv(k), T.xx_shoal_km(k), T.Qs_shoal_mSv(k), ...
+            T.Qin_mSv(k), T.Qout_mSv(k), T.xc_in_km(k), T.xc_out_km(k), T.xc_out_km(k) - T.xc_in_km(k));
 end
 csv = fullfile(o.outdir, ['steering_test_' o.name '.csv']);
 writetable(T, csv); fprintf('Wrote %s\n', csv);
@@ -130,9 +169,14 @@ for k = 1:nr
     ax = nexttile(tl, (ceil(k / nc) - 1) * (nc + 2) + mod(k - 1, nc) + 1); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
     plot(ax, r.X / 1e3, r.Qup, 'k--', 'LineWidth', 1.3, 'DisplayName', 'Q_{up}(X), eq. 8');
     plot(ax, r.X / 1e3, r.Qoff, '-', 'Color', [0.85 0.3 0.1], 'LineWidth', 2, 'DisplayName', 'Q_{off}(X), upstream flank');
-    plot(ax, r.X / 1e3, r.Qbot, '-', 'Color', [0.15 0.35 0.85], 'LineWidth', 1.2, 'DisplayName', 'below H/2');
-    plot(ax, r.X / 1e3, r.Qnet, ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.2, 'DisplayName', 'net, whole coast');
+    plot(ax, r.X / 1e3, r.Qbot, '-', 'Color', [0.15 0.35 0.85], 'LineWidth', 1.2, 'DisplayName', 'Q_{off}, lower half');
+    plot(ax, r.X / 1e3, r.Qupb, '--', 'Color', [0.15 0.35 0.85], 'LineWidth', 0.9, 'DisplayName', 'Q_{up}, lower half');
+    if ~r.iscape && any(isfinite(r.dQ))
+        plot(ax, r.X / 1e3, r.dQ, '-', 'Color', [0.55 0.2 0.7], 'LineWidth', 1.4, 'DisplayName', 'shoal only (minus cape twin)');
+    end
+    plot(ax, r.X / 1e3, r.Qio, ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.2, 'DisplayName', 'inflow - outflow inshore of X');
     xline(ax, r.xx_meas / 1e3, '-', 'Color', [0.85 0.3 0.1], 'HandleVisibility', 'off');
+    xline(ax, r.xx_bot / 1e3, '-', 'Color', [0.15 0.35 0.85], 'HandleVisibility', 'off');
     xline(ax, xcross_(r, eps_fit) / 1e3, '--', 'Color', [0.1 0.6 0.3], 'LineWidth', 1.5, 'HandleVisibility', 'off');
     xlim(ax, [0 o.Xmax]); title(ax, strrep(r.label, '_', '\_'), 'FontSize', 10);
     if k == 1, legend(ax, 'Location', 'northwest', 'FontSize', 7); end
@@ -143,20 +187,23 @@ sh = ~iscape;
 ax = nexttile(tl, nc + 1, [nrow 1]); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
 plot(ax, T.xx_meas_km(sh), T.xx_pred_km(sh), 'o', 'MarkerFaceColor', [0.85 0.3 0.1], 'MarkerEdgeColor', 'k', 'MarkerSize', 8);
 plot(ax, T.xx_meas_km(~sh), T.xx_pred_km(~sh), 's', 'MarkerFaceColor', [0.6 0.6 0.6], 'MarkerEdgeColor', 'k', 'MarkerSize', 8);
+pin = T.pinned_at_tip;
+plot(ax, T.xx_meas_km(pin), T.xx_pred_km(pin), 'o', 'MarkerEdgeColor', [0.1 0.6 0.3], 'MarkerSize', 13, 'LineWidth', 1.2);
 lim = [min([T.xx_meas_km; T.xx_pred_km]) - 2, max([T.xx_meas_km; T.xx_pred_km]) + 2]; plot(ax, lim, lim, 'k-'); axis(ax, [lim lim]);
 for k = 1:nr, text(ax, T.xx_meas_km(k), T.xx_pred_km(k), ['  ' strrep(T.run{k}, '_', '\_')], 'FontSize', 7); end
 xlabel(ax, 'x_\times measured (km)'); ylabel(ax, 'x_\times predicted (km)');
-title(ax, sprintf('crossing point, \\epsilon = %.3f', eps_fit));
+title(ax, {sprintf('crossing point, \\epsilon = %.3f%s', eps_fit, repmat(' (edge)', 1, eps_edge)), 'green ring: pinned at the cape tip'}, 'FontSize', 10);
 ax = nexttile(tl, nc + 2, [nrow 1]); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
 plot(ax, T.Qs_meas_mSv(sh), T.Qs_pred_mSv(sh), 'o', 'MarkerFaceColor', [0.85 0.3 0.1], 'MarkerEdgeColor', 'k', 'MarkerSize', 8);
 plot(ax, T.Qs_meas_mSv(~sh), T.Qs_pred_mSv(~sh), 's', 'MarkerFaceColor', [0.6 0.6 0.6], 'MarkerEdgeColor', 'k', 'MarkerSize', 8);
 plot(ax, T.Qs_meas_mSv, T.Qup_at_xx_mSv, 'x', 'Color', [0.15 0.35 0.85], 'MarkerSize', 8, 'LineWidth', 1.5);
-lim = [0, max([T.Qs_meas_mSv; T.Qs_pred_mSv; T.Qup_at_xx_mSv]) * 1.1]; plot(ax, lim, lim, 'k-'); axis(ax, [lim lim]);
+qa = [T.Qs_meas_mSv; T.Qs_pred_mSv; T.Qup_at_xx_mSv];
+lim = [floor(min(qa)) - 2, ceil(max(qa)) + 2]; plot(ax, lim, lim, 'k-'); axis(ax, [lim lim]);
 for k = 1:nr, text(ax, T.Qs_meas_mSv(k), T.Qs_pred_mSv(k), ['  ' strrep(T.run{k}, '_', '\_')], 'FontSize', 7); end
 xlabel(ax, 'Q_s measured (mSv)'); ylabel(ax, 'Q_s predicted (mSv)');
 title(ax, {'steered transport', 'circles shoal, squares cape, x: Q_{up} at measured x_\times'}, 'FontSize', 10);
 title(tl, sprintf(['Geometric steering test: Q_{off}(X) on the upstream flank against Q_{up}(X). Orange line: measured x_\\times; ' ...
-    'green dashed: predicted, 1 - h_{ridge}/H = \\epsilon = %.3f. Last %g days.'], eps_fit, o.last), 'FontSize', 12);
+    'blue: lower-half peak; green dashed: predicted, 1 - h_{ridge}/H = \\epsilon = %.3f. Last %g days.'], eps_fit, o.last), 'FontSize', 12);
 png = fullfile(char(java.io.File(o.outdir).getCanonicalPath()), ['steering_test_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 110); close(f);
 fprintf('Wrote %s\n', png);
@@ -175,6 +222,7 @@ end
 function r = one_run_(d, o)
 [~, folder] = fileparts(d);
 r.label = regexprep(folder, '^sweep_\d+_', '');
+[~, r.cluster] = fileparts(fileparts(d));
 favg = dir(fullfile(d, 'time_avg_3d_*.nc')); fmeta = dir(fullfile(d, 'sweep_metadata_*.nc'));
 if isempty(favg) || isempty(fmeta), error('needs time_avg_3d_*.nc and sweep_metadata_*.nc'); end
 favg = fullfile(d, favg(1).name); fm = fullfile(d, fmeta(1).name);
@@ -197,14 +245,19 @@ nx = find(x <= o.Xmax * 1e3 + dx, 1, 'last'); nz = numel(z);
 jc = find(y >= y0 - bh & y <= y0 + bh);            % the cape and shoal, both flanks
 jf = find(y >= y0 - bh & y <= y0);                 % the upstream flank
 ja = find(y >= s & y <= Ly - s);                   % the whole coast between the strips
-[~, jup] = min(abs(y - (s + 1e3)));                % the upstream row
-jr = min([ja(:); jc(:); jup]) : max([ja(:); jc(:); jup]);
+[~, jup] = min(abs(y - (s + 1e3)));                % the upstream (inflow) row
+[~, jdn] = min(abs(y - (Ly - s - 1e3)));           % the outflow row
+jr = min([ja(:); jc(:); jup; jdn]) : max([ja(:); jc(:); jup; jdn]);
+nxa = find(x <= 90e3, 1, 'last');                  % in/out rows: the shelf, x < 90 km
 nu = pick_(favg, {'u_c', 'u'}); nv = pick_(favg, {'v_c', 'v'});
-U = zeros(nx, numel(jr), nz); V = zeros(nx, nz);
+U = zeros(nx, numel(jr), nz); Vi = zeros(nxa, nz); Vo = zeros(nxa, nz);
 for n = 1:numel(use)
     U = U + double(ncread(favg, nu, [1 jr(1) 1 use(n)], [nx numel(jr) nz 1])) / numel(use);
-    V = V + squeeze(double(ncread(favg, nv, [1 jup 1 use(n)], [nx 1 nz 1]))) / numel(use);
+    Vi = Vi + squeeze(double(ncread(favg, nv, [1 jup 1 use(n)], [nxa 1 nz 1]))) / numel(use);
+    Vo = Vo + squeeze(double(ncread(favg, nv, [1 jdn 1 use(n)], [nxa 1 nz 1]))) / numel(use);
 end
+Vi(squeeze(double(ncread(favg, 'T', [1 jup 1 use(end)], [nxa 1 nz 1]))) == 0) = 0;
+Vo(squeeze(double(ncread(favg, 'T', [1 jdn 1 use(end)], [nxa 1 nz 1]))) == 0) = 0;
 Tw = double(ncread(favg, 'T', [1 jr(1) 1 use(end)], [nx numel(jr) nz 1]));
 wet = Tw ~= 0;
 U(~wet) = 0;
@@ -221,18 +274,28 @@ iend = find(r.H - r.hr > 1, 1, 'last'); if isempty(iend), iend = 1; end
 r.xe = r.xg(iend);
 % gate transports (mSv): u integrated over z and over the flank's y
 Uz = sum(U .* dz3, 3);                              % (nx, ny) m^2/s
-Ub = sum(U .* dz3 .* reshape(z < Zsh / 2, 1, 1, []), 3);
+Ub = sum(U .* dz3 .* (reshape(z, 1, 1, []) < -hcol / 2), 3);   % lower half of each column
 r.X = r.xg;
 r.Qoff = sum(Uz(:, loc(jf)), 2) * dy / 1e3;
 r.Qbot = sum(Ub(:, loc(jf)), 2) * dy / 1e3;
 r.Qnet = sum(Uz(:, loc(ja)), 2) * dy / 1e3;
-Vup = V; Vup(~squeeze(wet(:, loc(jup), :))) = 0;
-r.Qup = cumsum(sum(Vup .* dz', 2)) * dx / 1e3;
-r.Qup = r.Qup - 0.5 * sum(Vup .* dz', 2) * dx / 1e3;  % to the cell centre
+% upstream transport inshore of X, to the cell centre (mSv); lower half too
+cq = @(q) (cumsum(q) - 0.5 * q) * dx / 1e3;
+qi = sum(Vi .* dz', 2); qo = sum(Vo .* dz', 2);
+r.Qup = cq(qi(1:nx));
+r.Qupb = cq(sum(Vi(1:nx, :) .* dz' .* (z' < -r.H / 2), 2));
+r.Qio = r.Qup - cq(qo(1:nx));
+r.Qin = sum(qi) * dx / 1e3; r.Qout = sum(qo) * dx / 1e3;
+xa = x(1:nxa); xa = xa(:);
+r.xc_in = sum(xa .* qi) / sum(qi); r.xc_out = sum(xa .* qo) / sum(qo);
+% the end of the cape's land: first x where the ridge is wet
+it = find(r.hr > 0, 1); if isempty(it), it = 1; end
+r.xtip = r.xg(it);
 % measured crossing point and steered transport: the peak of Q_off
 [r.Qs_meas, im] = max(r.Qoff);
 r.xx_meas = r.xg(im);
 r.hr_xx = r.hr(im);
+[~, ib] = max(r.Qbot); r.xx_bot = r.xg(ib);
 end
 
 function d = find_run_(name, root)
