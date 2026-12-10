@@ -94,13 +94,13 @@ for k = 1:numel(runs)
 end
 if isempty(R), error('steering_test: no runs read'); end
 nr = numel(R);
-iscape = cellfun(@(r) r.iscape, R);
+iscape = cellfun(@(r) r.iscape, R)';   % column, like the tables
 
 % ── fit eps on the shoal runs ────────────────────────────────────────────
 epsv = 0:0.005:0.99;
 J = zeros(size(epsv));
 for e = 1:numel(epsv)
-    for k = find(~iscape)
+    for k = find(~iscape)'
         J(e) = J(e) + (xcross_(R{k}, epsv(e)) - R{k}.xx_meas)^2;
     end
 end
@@ -112,7 +112,7 @@ eps_edge = ie == numel(epsv) || ie == 1;
 for k = 1:nr
     R{k}.dQ = nan(size(R{k}.Qoff)); R{k}.xx_sh = NaN; R{k}.Qs_sh = NaN; R{k}.twin = '';
     if R{k}.iscape, continue; end
-    tw = find(iscape & cellfun(@(q) strcmp(q.cluster, R{k}.cluster), R), 1);
+    tw = find(iscape & cellfun(@(q) strcmp(q.cluster, R{k}.cluster), R)', 1);
     if isempty(tw) || numel(R{tw}.Qoff) ~= numel(R{k}.Qoff), continue; end
     R{k}.twin = R{tw}.label;
     R{k}.dQ = R{k}.Qoff - R{tw}.Qoff;
