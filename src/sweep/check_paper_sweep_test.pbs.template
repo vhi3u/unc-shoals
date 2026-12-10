@@ -1,0 +1,20 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N psweep_check
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=2:mem=32gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# Quick health check of the test round (runs 1-2, PS_R and PS_Wp02):
+# tools/run_test_round_check.sh. Queued by src/sweep/submit_paper_sweep_test.sh
+# to start once the test array has finished (afterany). By hand, after the runs:
+#   qsub src/sweep/check_paper_sweep_test.pbs.template
+# Log: out/sweep/paper_sweep/check_test_round.log (ends ALL PASS or SOMETHING TO
+# LOOK AT); figures in plots/.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_sweep
+bash tools/run_test_round_check.sh > out/sweep/paper_sweep/check_test_round.log 2>&1
