@@ -9,7 +9,7 @@ function pf_bathymetry(varargin)
 %       filled in sand (flat at sea level; 'land_h' m raises it inland), the cut faces of the block in darker sand, and the
 %       shoal axis y = y0 (the transect of (b), drawn as a black line); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
-%       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, the tip depth, L_s, Z_sh, the shelf
+%       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, L_s, Z_sh, the shelf
 %       break and the deep depth marked
 % The plan view with the gates is its own figure, pf_plan_view.
 % Options: as ps_config, 'land_h' (m, default 0). Writes pf_bathymetry.png/.pdf.
@@ -78,10 +78,6 @@ else
     plot(ax, xc, pR.Zs, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 6, 'HandleVisibility', 'off');
     text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_s = %g m', pR.Zs), 'FontSize', S.fs_text, 'FontWeight', 'bold');
 end
-% tip depth at the end of the crest
-xt = pR.cape_length + pR.crest_length;
-plot(ax, xt, pR.tip_depth, 'kv', 'MarkerFaceColor', 'k', 'MarkerSize', 7, 'HandleVisibility', 'off');
-text(ax, xt + 1.3, pR.tip_depth + 1.6, 'tip depth', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 % L_s, from the cape tip, above the water
 Ls = pR.crest_length + 2.5;
 darrow_(ax, pR.cape_length + [0 Ls], [6 6], 'k');
