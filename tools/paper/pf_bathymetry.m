@@ -6,22 +6,21 @@ function pf_bathymetry(varargin)
 % no model output and can be made before the sweep runs.
 %   (a) 3-D view of the reference bottom, x <= Xmax, between the strips: the
 %       sea floor coloured by depth (cmocean 'deep'), the land and the cape
-%       filled in sand (raised 'land_h' m inland of the coast so the cape
-%       reads as land), the cut faces of the block in darker sand, and the
+%       filled in sand (flat at sea level; 'land_h' m raises it inland), the cut faces of the block in darker sand, and the
 %       shoal axis y = y0 (the transect of (b)); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
 %       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, the tip depth, L_s, Z_sh, the shelf
 %       break and the deep depth marked
 % The plan view with the gates is its own figure, pf_plan_view.
-% Options: as ps_config, 'land_h' (m, default 3). Writes pf_bathymetry.png/.pdf.
+% Options: as ps_config, 'land_h' (m, default 0). Writes pf_bathymetry.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'land_h', 3); parse(ip, varargin{:}); o = ip.Results;
+addParameter(ip, 'land_h', 0); parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 pR = ps_bottom(c, c.ref); pC = ps_bottom(c, c.ref_cape);
 Ly = pR.Ly; y0 = pR.y0; s = c.strip; hd = pR.h_deep;
 xl = pR.cape_length + pR.break_distance;          % shelf-break gate
-base = hd - 8;                                      % bottom of the drawn block
+base = hd;                                      % bottom of the drawn block
 
 f = figure('Color', 'w', 'Position', [40 40 1900 820], 'Visible', 'off');
 tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -50,7 +49,7 @@ light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); 
 hs.FaceLighting = 'gouraud';
 view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
 daspect(ax, [1 1 1.2]);                             % 50 m of depth ~ 42 km of plan
-xlim(ax, [x3(1) c.Xmax]); ylim(ax, [s Ly - s]); zlim(ax, [base o.land_h + 1]);
+xlim(ax, [x3(1) c.Xmax]); ylim(ax, [s Ly - s]); zlim(ax, [hd 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)', 'letter', 'a');
 zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 set(ax, 'ZTick', [-50 -25 0]);
@@ -97,9 +96,8 @@ text(ax, xz - 0.5, pR.Zsh / 2, 'Z_{sh}', 'FontSize', 14, 'FontWeight', 'bold', '
      'HorizontalAlignment', 'right');
 xd = 58; darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
 text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', 13, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
-xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd - 3 11]);
-ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'letter', 'b', ...
-        'title', sprintf('Along the shoal axis, y = %g km', y0));
+xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 10]);
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'letter', 'b');
 legend(ax, 'Location', 'southwest', 'FontSize', 12, 'Box', 'off');
 ps_save(f, c, 'pf_bathymetry', S);
 end
