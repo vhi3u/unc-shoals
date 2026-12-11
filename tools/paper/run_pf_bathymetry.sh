@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_pf_bathymetry.sh -- the idealized bathymetry; Z_s, L_s, Z_sh and the gates (needs no model output)
+# run_pf_bathymetry.sh -- the reference bathymetry: 3-D and the shoal-axis section (needs no model output)
 #
 #   bash tools/paper/run_pf_bathymetry.sh [cluster]       (default paper_sweep; Derecho/Casper login node)
 #

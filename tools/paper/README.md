@@ -27,7 +27,8 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 
 | script | what it shows |
 | --- | --- |
-| `pf_bathymetry` | 3-D bottom, plan view with the gates, and the Z_s and L_s sweeps along the shoal axis. It's drawn from the sweep table, so it needs no model output. |
+| `pf_bathymetry` | the reference bottom (PS_R): a 3-D view with land and the cape filled in sand, and the section along the shoal axis with Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
+| `pf_plan_view` | spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
 | `pf_reference_still` | `vishoals_still` on PS_R, last snapshot |
 | `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis |
 | `pf_cross_shelf_u` | depth-mean u for the Z_s, L_s, Z_sh sweeps; ∫u dz against y at the shelf break |
@@ -44,6 +45,7 @@ rebuilt over the whole span from the window means of uu and vv.
 ## Shared pieces
 
 - **`ps_config`:** the cluster, span, strips and `Xmax` (90 km), plus the sweep groups and their cape-only twins. Edit the sweep groups here.
+- **`ps_bottom`:** a run's bottom parameters from the sweep table, for `capeprofile_bottom`.
 - **`ps_run`:** finds a run and reads its parameters, from the metadata with the TOML as fallback.
 - **`ps_fields`:** reads a run's windows once and caches the maps, the shoal-axis section and the gate metrics.
 - **`ps_style`, `ps_axes`, `ps_map`, `ps_save`:** the look, matched to vishoals:
