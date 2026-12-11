@@ -1,0 +1,141 @@
+function F = ps_fields(c, label)
+% F = ps_fields(c, label)   the reduced time-mean fields of one run, cached
+%
+% Reads the run's time_avg_3d windows inside c.span ONCE (x <= c.Xmax) and
+% keeps what the figures need, in c.cache/<label>.mat (rebuilt when the
+% output file is newer, the span changes, or c.refresh). Means are over the
+% whole span: the mean of the window means. Second moments are rebuilt over
+% the span from the window means of uu, vv, so
+%     EKE = 1/2 [ (mean<uu> - (mean<u>)^2) + (mean<vv> - (mean<v>)^2) ]
+% holds every fluctuation shorter than the span, not just the 5-day window.
+%
+% Maps (nx x ny, x <= Xmax; NaN on land):
+%   h      wet depth (m, from the wet cells; partial cells ignored)
+%   U, V   depth-integrated u, v (m^2/s);  ubar = U / h
+%   psi    recirculation streamfunction int_0^x V dx' (m^3/s), 0 at the coast
+%   eke_s  surface EKE (m^2/s^2);  eke_bar  depth-mean EKE
+%   T_s    surface T;  dT_s  surface T minus the inflow row's at the same x
+% Shoal-axis section y = y0 (nx x nz): u_ax, w_ax, T_ax, wet_ax, Psi_ax the
+%   overturning -int_{-H}^{z} (u - U/h) dz' (m^2/s)
+% Gates (c.strip, x_line = jet_xs):
+%   Qsb_off, Qsb_on, Qsb_net   shelf-break export through x = x_line between
+%       the strips, all depths, from the offshore (u > 0) and onshore cells (mSv)
+%   X, Qoff(X), Qup(X)   the flank gates x = X over y0 - b .. y0, and the
+%       upstream inflow inshore of X at the inflow row (mSv, X <= 65 km)
+%   Qs, xx               steered transport: the peak of Qoff, and where
+%   leak                 Qup(xx) - Qoff(xx): what crosses the ridge inshore of xx
+%   Qin, Qout            inflow and outflow rows, x <= Xmax (mSv)
+% Scalars:
+%   eke_shelf    shelf-mean EKE (x < x_line, between the strips, volume mean)
+%   eke_win      the same per window (within-window EKE): steadiness
+%   ub           rms near-bottom speed over the ridge's upstream flank
+%                (x from the cape tip to the shoal's end, y0 - 2 sigma .. y0)
+%   Cd           (kappa / ln(z1/z0))^2, z1 half the bottom cell; 0 with free slip
+%   PsiE         bottom Ekman transport Cd ub^2 / f (m^2/s)
+%   QEk          Ekman transport tau L / (rho0 f) over the coast between the
+%                strips (mSv; > 0 offshore)
+
+r = ps_run(c, label);
+cf = fullfile(c.cache, [label '.mat']);
+if ~c.refresh && isfile(cf)
+    S = load(cf, 'F');
+    if isfield(S.F, 'stamp') && S.F.stamp == r.stamp && isequal(S.F.span, c.span) ...
+            && S.F.Xmax == c.Xmax && S.F.strip == c.strip
+        F = S.F; F.r = r; return;
+    end
+end
+fprintf('ps_fields: %s (days %g-%g, %d windows) ... ', label, c.span, numel(r.use)); t0 = tic;
+
+f = r.favg; nx = r.nx; ny = numel(r.y); nz = numel(r.z);
+nu = pick_(f, {'u_c', 'u'}); nv = pick_(f, {'v_c', 'v'}); nw = pick_(f, {'w_c', 'w'});
+rd = @(name, m) double(ncread(f, name, [1 1 1 m], [nx ny nz 1]));
+z3 = zeros(nx, ny, nz);
+u = z3; v = z3; w = z3; uu = z3; vv = z3; T = z3;
+dz3 = reshape(r.dz, 1, 1, []);
+nwin = numel(r.use); eke_win = nan(nwin, 1);
+for n = 1:nwin
+    m = r.use(n);
+    a.u = rd(nu, m); a.v = rd(nv, m); a.uu = rd('uu', m); a.vv = rd('vv', m); a.T = rd('T', m);
+    u = u + a.u / nwin; v = v + a.v / nwin; uu = uu + a.uu / nwin; vv = vv + a.vv / nwin; T = T + a.T / nwin;
+    w = w + rd(nw, m) / nwin;
+    e = 0.5 * max(a.uu - a.u .^ 2 + a.vv - a.v .^ 2, 0);
+    sh = shelf_(r, a.T ~= 0);
+    eke_win(n) = sum(e .* dz3 .* sh, 'all') / sum(dz3 .* sh, 'all');
+end
+wet = T ~= 0;
+u(~wet) = 0; v(~wet) = 0; w(~wet) = 0;
+
+F = struct('label', label, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'strip', c.strip);
+F.x = r.x(1:nx); F.y = r.y; F.z = r.z; F.dz = r.dz;
+F.h = sum(wet .* dz3, 3);
+land = F.h <= 0;
+F.U = sum(u .* dz3, 3); F.V = sum(v .* dz3, 3);
+F.ubar = F.U ./ F.h; F.ubar(land) = NaN;
+F.psi = cumsum(F.V, 1) * r.dx; F.psi(land) = NaN;
+E = 0.5 * max(uu - u .^ 2 + vv - v .^ 2, 0); E(~wet) = 0;
+F.eke_s = E(:, :, nz); F.eke_s(~wet(:, :, nz)) = NaN;
+F.eke_bar = sum(E .* dz3, 3) ./ F.h; F.eke_bar(land) = NaN;
+sh = shelf_(r, wet);
+F.eke_shelf = sum(E .* dz3 .* sh, 'all') / sum(dz3 .* sh, 'all');
+F.eke_win = eke_win;
+F.T_s = T(:, :, nz); F.T_s(~wet(:, :, nz)) = NaN;
+F.dT_s = F.T_s - F.T_s(:, r.jin);
+
+% shoal-axis section
+F.u_ax = squeeze(u(:, r.j0, :)); F.w_ax = squeeze(w(:, r.j0, :));
+F.T_ax = squeeze(T(:, r.j0, :)); F.wet_ax = squeeze(wet(:, r.j0, :));
+F.T_ax(~F.wet_ax) = NaN;
+up = F.u_ax - (F.U(:, r.j0) ./ max(F.h(:, r.j0), eps)) .* F.wet_ax;     % u minus its depth mean
+F.Psi_ax = -cumsum(up .* r.dz', 2); F.Psi_ax(~F.wet_ax) = NaN;
+
+% shelf-break export, cell by cell
+q = squeeze(u(r.ixl, r.ja, :)) .* r.dz' * r.dy;                      % (ny_a, nz) m^3/s
+F.Qsb_off = sum(q(q > 0)) / 1e3;  F.Qsb_on = sum(q(q < 0)) / 1e3;  F.Qsb_net = sum(q(:)) / 1e3;
+
+% flank gates and the upstream inflow
+jf = find(r.y >= r.y0 - r.b & r.y <= r.y0);
+iX = find(F.x <= 65e3);
+F.X = F.x(iX);
+F.Qoff = sum(F.U(iX, jf), 2) * r.dy / 1e3;
+qi = sum(squeeze(v(:, r.jin, :)) .* r.dz', 2) * r.dx;                % per column, m^3/s
+qo = sum(squeeze(v(:, r.jout, :)) .* r.dz', 2) * r.dx;
+cq = cumsum(qi) - 0.5 * qi;
+F.Qup = cq(iX) / 1e3;
+F.Qin = sum(qi) / 1e3; F.Qout = sum(qo) / 1e3;
+[F.Qs, im] = max(F.Qoff); F.xx = F.X(im);
+F.leak = F.Qup(im) - F.Qoff(im);
+
+% near-bottom speed over the ridge's upstream flank
+[~, kb] = max(wet, [], 3); kb(~any(wet, 3)) = 0;                    % bottom wet cell
+Ls = max(r.Ls_km, 15) * 1e3;
+reg = F.x >= r.cape_length & F.x <= r.cape_length + Ls;
+regy = r.y >= r.y0 - 2 * r.sigma & r.y <= r.y0;
+[I, J] = ndgrid(find(reg), find(regy));
+K = kb(sub2ind([nx ny], I(:), J(:))); ok = K > 0;
+ind = sub2ind([nx ny nz], I(ok), J(ok), K(ok));
+s2 = uu(ind) + vv(ind); dzb = r.dz(K(ok));
+F.ub = sqrt(mean(s2));
+if r.free_slip, F.Cd = 0; else, F.Cd = (c.kappa / log(0.5 * mean(dzb) / r.z0)) ^ 2; end
+F.PsiE = F.Cd * F.ub ^ 2 / c.f;
+F.QEk = r.tau * (r.Ly - 2 * c.strip * 1e3) / (c.rho0 * c.f) / 1e3;
+save(cf, 'F', '-v7.3');
+F.r = r;
+fprintf('%.0f s\n', toc(t0));
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function m = shelf_(r, wet)
+% the shelf box: x < x_line, between the strips, wet
+nx = size(wet, 1);
+mx = r.x(1:nx) < r.x_line;
+my = false(numel(r.y), 1); my(r.ja) = true;
+m = wet & mx & my';
+end
+
+function n = pick_(f, names)
+info = ncinfo(f); have = {info.Variables.Name};
+for k = 1:numel(names)
+    if any(strcmp(have, names{k})), n = names{k}; return; end
+end
+error('none of {%s} in %s', strjoin(names, ', '), f);
+end

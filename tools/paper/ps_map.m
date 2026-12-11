@@ -1,0 +1,40 @@
+function [ax, hp] = ps_map(ax, F, A, S, varargin)
+% [ax, hp] = ps_map(ax, F, A, S, ...)   one plan-view map panel of a run
+%
+% A: nx x ny on F's grid (x <= Xmax), NaN on land. Drawn between the strips
+% (y = strip .. Ly - strip), x 0 .. Xmax, equal axes, land gray, with
+% isobaths of the wet depth F.h.
+% Options:
+%   'cmap', 'clim'      colours
+%   'isobaths'          depths, m (default [5 10 20 30 40]); [] for none
+%   'x_line'            dashed gate at this x (km); [] for none
+%   'ylabels'           true: y tick labels and label (first column)
+%   'xlabels'           true: x tick labels and label (bottom row)
+%   'title', 'letter'   as ps_axes
+ip = inputParser;
+addParameter(ip, 'cmap', S.balance); addParameter(ip, 'clim', []);
+addParameter(ip, 'isobaths', [5 10 20 30 40]); addParameter(ip, 'x_line', []);
+addParameter(ip, 'ylabels', true); addParameter(ip, 'xlabels', true);
+addParameter(ip, 'title', ''); addParameter(ip, 'letter', '');
+addParameter(ip, 'strip', 20);
+parse(ip, varargin{:}); o = ip.Results;
+x = F.x / 1e3; y = F.y / 1e3;
+iy = y >= o.strip & y <= max(y) - o.strip + 0.5 * (y(2) - y(1));
+hold(ax, 'on');
+hp = pcolor(ax, x, y(iy), A(:, iy)');
+set(hp, 'EdgeColor', 'none');
+set(ax, 'Color', S.land);
+colormap(ax, o.cmap);
+if ~isempty(o.clim), clim(ax, o.clim); end
+if ~isempty(o.isobaths)
+    H = F.h(:, iy)'; H(H <= 0) = NaN;
+    [~, hc] = contour(ax, x, y(iy), H, o.isobaths, 'Color', S.iso, 'LineWidth', 0.6);
+    hc.HandleVisibility = 'off';
+end
+if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', 1.2); end
+axis(ax, 'equal'); xlim(ax, [0 max(x)]); ylim(ax, [min(y(iy)) max(y(iy))]);
+xl = ''; yl = '';
+if o.xlabels, xl = 'x (km)'; else, set(ax, 'XTickLabel', []); end
+if o.ylabels, yl = 'y (km)'; else, set(ax, 'YTickLabel', []); end
+ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', o.title, 'letter', o.letter);
+end

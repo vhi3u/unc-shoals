@@ -1,0 +1,67 @@
+function pf_vorticity_wind(varargin)
+% pf_vorticity_wind(...)   paper figure: surface vorticity and temperature across the wind sweep
+%
+% 'sign', 'up' (default) or 'down': upwelling-favourable (tau > 0, northward)
+% or downwelling-favourable (tau < 0) winds. Columns: no wind (PS_R), then
+% |tau| = 0.005, 0.01, 0.02 N/m^2. A daily SNAPSHOT (eddies are not in a
+% time mean), the last day by default ('day'):
+%   top     surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals
+%   bottom  surface temperature on one shared scale, cmocean 'thermal'
+% Isobaths 5-40 m; dashed: the shelf-break gate.
+% Writes pf_vorticity_upwelling.png/.pdf or pf_vorticity_downwelling.png/.pdf.
+% Options: as ps_config, 'sign', 'day' (Inf: the last snapshot), 'climRo'.
+
+ip = inputParser; ip.KeepUnmatched = true;
+addParameter(ip, 'sign', 'up'); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
+parse(ip, varargin{:}); o = ip.Results;
+c = ps_config(varargin{:}); S = ps_style();
+if strcmp(o.sign, 'up'), labs = {'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}; nm = 'upwelling';
+else, labs = {'PS_R', 'PS_Wm005', 'PS_Wm01', 'PS_Wm02'}; nm = 'downwelling'; end
+n = numel(labs); D = cell(1, n);
+for k = 1:n
+    try
+        F = ps_fields(c, labs{k});
+        D{k} = snap_(F, o.day);
+    catch err
+        fprintf('pf_vorticity_wind: %s skipped (%s)\n', labs{k}, err.message);
+    end
+end
+if all(cellfun(@isempty, D)), error('pf_vorticity_wind: no run could be read'); end
+Ta = cell2mat(cellfun(@(d) d.T(isfinite(d.T)), D(~cellfun(@isempty, D))', 'UniformOutput', false));
+Tl = prctile(Ta, [0.5 99.5]);
+
+f = figure('Color', 'w', 'Position', [40 40 360 * n + 160, 1060], 'Visible', 'off');   % two rows of 90 x 120 km maps
+tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
+for row = 1:2
+    for k = 1:n
+        ax = nexttile(tl, (row - 1) * n + k);
+        d = D{k};
+        if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center'); continue; end
+        [~, s] = ps_value(d.F.r, 'tau');
+        if row == 1
+            ps_map(ax, d.F, d.Ro, S, 'cmap', S.balance, 'clim', o.climRo, 'x_line', d.F.r.x_line / 1e3, ...
+                   'ylabels', k == 1, 'xlabels', false, 'title', sprintf('%s, day %.0f', s, d.day), ...
+                   'letter', char('a' + k - 1), 'strip', c.strip);
+        else
+            ps_map(ax, d.F, d.T, S, 'cmap', S.thermal, 'clim', Tl, 'x_line', d.F.r.x_line / 1e3, ...
+                   'ylabels', k == 1, 'xlabels', true, 'letter', char('a' + n + k - 1), 'strip', c.strip);
+        end
+    end
+    cb = colorbar(ax); cb.FontSize = S.fs_cb;
+    if row == 1, cb.Label.String = '\zeta / f'; else, cb.Label.String = 'surface T (°C)'; end
+    cb.Label.FontSize = S.fs_cb + 2;
+end
+ps_save(f, c, ['pf_vorticity_' nm], S);
+end
+
+function d = snap_(F, day)
+f = F.r.ftop;
+if isempty(f), error('no top_*.nc'); end
+t = double(ncread(f, 'time')) / 86400;
+if isinf(day), m = numel(t); else, [~, m] = min(abs(t - day)); end
+nx = numel(F.x); ny = numel(F.y);
+rd = @(v) squeeze(double(ncread(f, v, [1 1 1 m], [nx ny 1 1])));
+d.T = rd('T'); land = d.T == 0; d.T(land) = NaN;
+try, d.Ro = rd('Ro'); catch, d.Ro = nan(nx, ny); end
+d.Ro(land) = NaN; d.day = t(m); d.F = F;
+end

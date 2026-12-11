@@ -1,0 +1,59 @@
+# Paper figures (tools/paper)
+
+Figure scripts for the paper sweep (`src/sweep/params_paper_sweep.toml`). Each
+figure is its own MATLAB function and its own shell script. You can re-order,
+fix or rerun one without touching the others.
+
+## Running
+
+From the repo root on a Derecho or Casper login node:
+
+```bash
+bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default cluster: paper_sweep)
+bash tools/paper/run_pf_<name>.sh [cluster]        # one figure
+REFRESH=1 bash tools/paper/run_pf_<name>.sh        # rebuild the cached run fields first
+PF_ROOT=/some/sweep_output bash ...                # read output from somewhere other than scratch
+```
+
+Everything goes to `plots/<cluster>/`:
+- `pf_<name>.png` (300 dpi) and `.pdf`;
+- `logs/pf_<name>.log`, one per figure, and `logs/run_paper_figs.log`, the suite summary;
+- `cache/<run>.mat`, the reduced fields of each run;
+- `aux/`, helper output (vishoals_still, steering_test).
+
+The suite carries on past a failed figure. It ends with the list of figures to rerun.
+
+## Figures
+
+| script | what it shows |
+| --- | --- |
+| `pf_bathymetry` | 3-D bottom, plan view with the gates, and the Z_s and L_s sweeps along the shoal axis. It's drawn from the sweep table, so it needs no model output. |
+| `pf_reference_still` | `vishoals_still` on PS_R, last snapshot |
+| `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis |
+| `pf_cross_shelf_u` | depth-mean u for the Z_s, L_s, Z_sh sweeps; ∫u dz against y at the shelf break |
+| `pf_transport_eke` | Q_s, Q_sb,off, Q_sb,net and shelf EKE against every swept parameter (also writes a `.csv`) |
+| `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
+| `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales |
+| `pf_theory` | predicted against measured Q_s and x_× (ε held at 0.645); wind-driven export against Q_Ek; EKE against Q_Ek/Q_s |
+| `pf_upwelling` | surface ΔT against the inflow, and w with isotherms on the shoal axis |
+| `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
+
+Time means are over days 20–50 (`'span'`), the six 5-day windows. EKE is
+rebuilt over the whole span from the window means of uu and vv.
+
+## Shared pieces
+
+- **`ps_config`:** the cluster, span, strips and `Xmax` (90 km), plus the sweep groups and their cape-only twins. Edit the sweep groups here.
+- **`ps_run`:** finds a run and reads its parameters, from the metadata with the TOML as fallback.
+- **`ps_fields`:** reads a run's windows once and caches the maps, the shoal-axis section and the gate metrics.
+- **`ps_style`, `ps_axes`, `ps_map`, `ps_save`:** the look, matched to vishoals:
+  - cmocean colormaps: thermal (T), haline (S), balance (signed fields);
+  - pmkmp swtth for KE and EKE;
+  - fonts 14 (axes) and 16 bold (labels and titles);
+  - land grey.
+
+## Adding a figure
+
+1. Write `pf_<name>.m` taking `varargin`, passed to `ps_config`. Get fields from `ps_fields` and finish with `ps_save(f, c, 'pf_<name>', S)`.
+2. Copy any `run_pf_*.sh` to `run_pf_<name>.sh` and change the call.
+3. Add `pf_<name>` to `FIGS` in `run_paper_figs.sh`, at the place you want it in the order.
