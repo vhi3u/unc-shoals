@@ -7,7 +7,7 @@ function pf_bathymetry(varargin)
 %   (a) 3-D view of the reference bottom, x <= Xmax, between the strips: the
 %       sea floor coloured by depth (cmocean 'deep'), the land and the cape
 %       filled in sand (flat at sea level; 'land_h' m raises it inland), the cut faces of the block in darker sand, and the
-%       shoal axis y = y0 (the transect of (b)); viewed from offshore
+%       shoal axis y = y0 (the transect of (b), drawn as a black line); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
 %       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, the tip depth, L_s, Z_sh, the shelf
 %       break and the deep depth marked
@@ -44,13 +44,12 @@ patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze base * ones(size
 % the shoal axis, the transect of (b)
 xa = x3(x3 >= pR.cape_length);
 plot3(ax, xa, y0 * ones(size(xa)), capeprofile_bottom(xa, y0 * ones(size(xa)), pR) + 0.3, 'k-', 'LineWidth', 1.6);
-text(ax, c.Xmax + 4, y0 + 4, hd + 2, '(b)', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); material(ax, 'dull');
 hs.FaceLighting = 'none';
 view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
 daspect(ax, [1 1 1.2]);                             % 50 m of depth ~ 42 km of plan
 xlim(ax, [x3(1) c.Xmax]); ylim(ax, [s Ly - s]); zlim(ax, [hd 0]);
-ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)', 'letter', 'a');
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
 zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 set(ax, 'ZTick', [-50 -25 0]);
 colormap(ax, S.deep); clim(ax, [0 -hd]);
@@ -97,7 +96,7 @@ text(ax, xz - 0.5, pR.Zsh / 2, 'Z_{sh}', 'FontSize', S.fs_text, 'FontWeight', 'b
 xd = 58; darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
 text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
 xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 10]);
-ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'letter', 'b');
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)');
 legend(ax, 'Location', 'southwest', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_bathymetry', S);
 end
