@@ -46,7 +46,7 @@ xa = x3(x3 >= pR.cape_length);
 plot3(ax, xa, y0 * ones(size(xa)), capeprofile_bottom(xa, y0 * ones(size(xa)), pR) + 0.3, 'k-', 'LineWidth', 1.6);
 text(ax, c.Xmax + 1, y0, hd + 2, '(b)', 'FontSize', 13, 'FontWeight', 'bold');
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); material(ax, 'dull');
-hs.FaceLighting = 'gouraud';
+hs.FaceLighting = 'none';
 view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
 daspect(ax, [1 1 1.2]);                             % 50 m of depth ~ 42 km of plan
 xlim(ax, [x3(1) c.Xmax]); ylim(ax, [s Ly - s]); zlim(ax, [hd 0]);
