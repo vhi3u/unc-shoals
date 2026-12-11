@@ -63,7 +63,7 @@ for p = 1:2
     e = sqrt(mean((a(~pin) - b(~pin)) .^ 2, 'omitnan'));
     ps_axes(ax, S, 'xlabel', pan{p}{3}, 'ylabel', pan{p}{4}, 'letter', char('a' + p - 1), ...
             'title', sprintf('%s (rms %.2g)', pan{p}{5}, e));
-    if p == 1, legend(ax, 'Location', 'southeast', 'FontSize', 9, 'Box', 'off'); end
+    if p == 1, legend(ax, 'Location', 'southeast', 'FontSize', S.fs_small, 'Box', 'off'); end
 end
 
 % wind
@@ -97,7 +97,7 @@ plot(ax, NaN, NaN, 'o', 'Color', [0.10 0.35 0.75], 'MarkerFaceColor', [0.10 0.35
 plot(ax, NaN, NaN, 'o', 'Color', [0.3 0.3 0.3], 'DisplayName', 'cape only (open)');
 axis(ax, 'square');
 ps_axes(ax, S, 'xlabel', '|Q_{Ek}| (mSv)', 'ylabel', '\DeltaQ_{sb,off} (mSv)', 'letter', 'c', 'title', 'wind-driven export');
-legend(ax, 'Location', 'northwest', 'FontSize', 9, 'Box', 'off');
+legend(ax, 'Location', 'northwest', 'FontSize', S.fs_small, 'Box', 'off');
 yline(ax2, 1, ':', 'Color', [0.5 0.5 0.5]); xline(ax2, 0, ':', 'Color', [0.5 0.5 0.5]);
 set(ax2, 'YScale', 'log'); axis(ax2, 'square');
 ps_axes(ax2, S, 'xlabel', 'Q_{Ek} / Q_s(\tau = 0)', 'ylabel', 'EKE / EKE(\tau = 0)', 'letter', 'd', 'title', 'wind regime');

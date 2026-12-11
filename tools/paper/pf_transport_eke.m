@@ -46,7 +46,7 @@ for k = 1:ns
     ref_ring_(ax, sw, v, Q(:, 1), c, S);
     yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off');
     axes_(ax, sw, S, fs_x, '', k == 1, 'Q (mSv)', char('a' + k - 1));
-    if k == 1, legend(ax, 'Location', 'best', 'FontSize', 10, 'Box', 'off'); end
+    if k == 1, legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off'); end
     % EKE
     ax = nexttile(tl, ns + k); hold(ax, 'on');
     ok = isfinite(v) & isfinite(E);
@@ -61,7 +61,7 @@ for k = 1:ns
     ref_ring_(ax, sw, v, E, c, S);
     set(ax, 'YScale', 'log');
     axes_(ax, sw, S, fs_x, sprintf('%s (%s)', sw.sym, sw.unit), k == 1, 'shelf EKE (cm^2 s^{-2})', char('a' + ns + k - 1));
-    if k == 1, legend(ax, 'Location', 'best', 'FontSize', 10, 'Box', 'off'); end
+    if k == 1, legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off'); end
 end
 title(tl, sprintf('Offshore transport and shelf EKE, time mean days %g-%g', c.span), 'FontSize', S.fs_title, 'FontWeight', 'bold');
 ps_save(f, c, 'pf_transport_eke', S);

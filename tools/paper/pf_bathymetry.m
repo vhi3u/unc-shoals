@@ -44,7 +44,7 @@ patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze base * ones(size
 % the shoal axis, the transect of (b)
 xa = x3(x3 >= pR.cape_length);
 plot3(ax, xa, y0 * ones(size(xa)), capeprofile_bottom(xa, y0 * ones(size(xa)), pR) + 0.3, 'k-', 'LineWidth', 1.6);
-text(ax, c.Xmax + 1, y0, hd + 2, '(b)', 'FontSize', 13, 'FontWeight', 'bold');
+text(ax, c.Xmax + 4, y0 + 4, hd + 2, '(b)', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); material(ax, 'dull');
 hs.FaceLighting = 'none';
 view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
@@ -55,7 +55,7 @@ zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 set(ax, 'ZTick', [-50 -25 0]);
 colormap(ax, S.deep); clim(ax, [0 -hd]);
 cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
-cb.Label.String = 'depth (m)'; cb.Label.FontSize = S.fs_cb + 2;
+cb.Label.String = 'depth (m)'; cb.Label.FontSize = S.fs_cb;
 grid(ax, 'off'); box(ax, 'off');
 
 % (b) along the shoal axis
@@ -74,31 +74,31 @@ yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 
 xc = pR.cape_length + 0.4;
 if pR.Zs < -0.5
     darrow_(ax, [xc xc], [0 pR.Zs], 'k');
-    text(ax, xc + 0.5, pR.Zs / 2, 'Z_s', 'FontSize', 14, 'FontWeight', 'bold');
+    text(ax, xc + 0.5, pR.Zs / 2, 'Z_s', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 else
     plot(ax, xc, pR.Zs, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 6, 'HandleVisibility', 'off');
-    text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_s = %g m', pR.Zs), 'FontSize', 13, 'FontWeight', 'bold');
+    text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_s = %g m', pR.Zs), 'FontSize', S.fs_text, 'FontWeight', 'bold');
 end
 % tip depth at the end of the crest
 xt = pR.cape_length + pR.crest_length;
 plot(ax, xt, pR.tip_depth, 'kv', 'MarkerFaceColor', 'k', 'MarkerSize', 7, 'HandleVisibility', 'off');
-text(ax, xt + 0.8, pR.tip_depth + 1.2, 'tip depth', 'FontSize', 13, 'FontWeight', 'bold');
+text(ax, xt + 1.3, pR.tip_depth + 1.6, 'tip depth', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 % L_s, from the cape tip, above the water
 Ls = pR.crest_length + 2.5;
 darrow_(ax, pR.cape_length + [0 Ls], [6 6], 'k');
-text(ax, pR.cape_length + Ls / 2, 8.2, 'L_s', 'FontSize', 14, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
+text(ax, pR.cape_length + Ls / 2, 8.2, 'L_s', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
 xline(ax, pR.cape_length, ':', 'Color', [0.3 0.3 0.3], 'HandleVisibility', 'off');
-text(ax, pR.cape_length - 0.6, -3, 'cape tip', 'FontSize', 12, 'HorizontalAlignment', 'right');
+text(ax, pR.cape_length - 0.6, -3, 'cape tip', 'FontSize', S.fs_text, 'HorizontalAlignment', 'right');
 % Z_sh on the shelf inshore of the break, the deep depth offshore
 xz = xl - 4;
 darrow_(ax, [xz xz], [0 pR.Zsh], [0.1 0.35 0.75]);
-text(ax, xz - 0.5, pR.Zsh / 2, 'Z_{sh}', 'FontSize', 14, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75], ...
+text(ax, xz - 0.5, pR.Zsh / 2, 'Z_{sh}', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75], ...
      'HorizontalAlignment', 'right');
 xd = 58; darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
-text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', 13, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
+text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
 xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 10]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'letter', 'b');
-legend(ax, 'Location', 'southwest', 'FontSize', 12, 'Box', 'off');
+legend(ax, 'Location', 'southwest', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_bathymetry', S);
 end
 

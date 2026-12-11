@@ -35,7 +35,7 @@ for k = 1:3
     contour(ax, x, y, Q, lv(lv < 0), 'k--', 'LineWidth', 0.6);
     contour(ax, x, y, Q, [0 0], 'k-', 'LineWidth', 1.3);
     cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
-    cb.Label.String = sprintf('\\psi, days %g-%g (mSv)', c.span); cb.Label.FontSize = S.fs_cb + 2;
+    cb.Label.String = sprintf('\\psi, days %g-%g (mSv)', c.span); cb.Label.FontSize = S.fs_cb;
 end
 Tc = [A.T_ax(:); B.T_ax(:)]; Tl = prctile(Tc(isfinite(Tc)), [1 99]);
 Pm = max(abs([A.Psi_ax(:); B.Psi_ax(:)]), [], 'omitnan');
@@ -57,7 +57,7 @@ for k = 1:2
     xlim(ax, [F.r.cape_length / 1e3 - 2, 65]); ylim(ax, [F.r.h_deep 0]);
     ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''), 'letter', char('d' + k - 1), ...
             'title', sprintf('%s: overturning on the shoal axis%s', nm{k}, stp));
-    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'T (°C)'; cb.Label.FontSize = S.fs_cb + 2;
+    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'T (°C)'; cb.Label.FontSize = S.fs_cb;
 end
 ps_save(f, c, 'pf_streamfunction', S);
 end

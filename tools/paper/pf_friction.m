@@ -39,7 +39,7 @@ plot(ax, x, qa, 'o-', 'Color', S.ref, 'MarkerFaceColor', S.ref, 'LineWidth', S.l
 plot(ax, x, qb, 'o--', 'Color', S.cape, 'LineWidth', 1.4, 'MarkerSize', S.ms, 'DisplayName', 'cape only');
 plot(ax, x, qa - qb, 's-', 'Color', [0.5 0.2 0.7], 'MarkerFaceColor', [0.5 0.2 0.7], 'LineWidth', S.lw, 'MarkerSize', S.ms - 1, 'DisplayName', 'shoal part');
 rough_axis_(ax, x, fsx, S, 'Q_s (mSv)', 'a', 'steered transport');
-legend(ax, 'Location', 'best', 'FontSize', 10, 'Box', 'off');
+legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');
 % (b) leak against Psi_E L_s, every unforced shoal run with a twin
 ax = nexttile(tl); hold(ax, 'on');
 keys = {'Zs', 'Ls', 'Zsh', 'v0', 'z0'}; cols = lines(numel(keys)); mx = 0.1;
@@ -60,7 +60,7 @@ end
 plot(ax, [0 mx], [0 mx], '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off');
 axis(ax, 'square');
 ps_axes(ax, S, 'xlabel', 'C_d u_b^2 L_s / f (mSv)', 'ylabel', 'leak, shoal - cape (mSv)', 'letter', 'b', 'title', 'leak against bottom Ekman');
-legend(ax, 'Location', 'southeast', 'FontSize', 9, 'Box', 'off');
+legend(ax, 'Location', 'southeast', 'FontSize', S.fs_small, 'Box', 'off');
 % (c)
 ax = nexttile(tl); hold(ax, 'on');
 yyaxis(ax, 'left');
@@ -72,7 +72,7 @@ plot(ax, x, 1e3 * g(A, 'Cd'), 'd-', 'Color', [0.80 0.33 0.10], 'MarkerFaceColor'
 ylabel(ax, '10^3 C_d', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); set(ax, 'YColor', [0.80 0.33 0.10]);
 yyaxis(ax, 'left');
 rough_axis_(ax, x, fsx, S, '', 'c', 'near-bottom speed and drag');
-legend(ax, 'Location', 'best', 'FontSize', 10, 'Box', 'off');
+legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');
 % (d)
 ax = nexttile(tl); hold(ax, 'on');
 plot(ax, x, 1e4 * g(A, 'eke_shelf'), 'o-', 'Color', S.ref, 'MarkerFaceColor', S.ref, 'LineWidth', S.lw, 'MarkerSize', S.ms, 'DisplayName', 'cape + shoal');

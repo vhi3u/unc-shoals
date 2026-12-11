@@ -42,7 +42,7 @@ for k = 1:numel(sw)
         ps_map(ax, q, 100 * q.ubar, S, 'cmap', S.balance, 'clim', [-cl cl], 'x_line', xl, ...
                'ylabels', m == 1, 'xlabels', k == numel(sw), 'title', s, 'letter', char('a' + n - 1), 'strip', c.strip);
     end
-    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = sprintf('\\langleu\\rangle_z, days %g-%g (cm s^{-1})', c.span); cb.Label.FontSize = S.fs_cb + 2;
+    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = sprintf('\\langleu\\rangle_z, days %g-%g (cm s^{-1})', c.span); cb.Label.FontSize = S.fs_cb;
     % transport at x_line against y
     ax = nexttile(tl); hold(ax, 'on'); n = n + 1;
     tw_done = {};
@@ -66,7 +66,7 @@ for k = 1:numel(sw)
             'title', sprintf('x = %.1f km', xl));
     set(ax, 'YTickLabel', [], 'XAxisLocation', 'bottom');
     pbaspect(ax, [0.75 1 1]);
-    legend(ax, 'Location', 'northeast', 'FontSize', 10, 'Box', 'off');
+    legend(ax, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
 end
 ps_save(f, c, 'pf_cross_shelf_u', S);
 end

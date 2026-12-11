@@ -47,7 +47,7 @@ for k = 1:n
     a = q.dT_s(:, q.r.ja);
     fprintf('%-14s %12.2f %16.0f\n', q.label, min(a(:), [], 'omitnan'), nnz(a < -0.2) * q.r.dx * q.r.dy / 1e6);
 end
-cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = sprintf('\\DeltaT_s, days %g-%g (°C)', c.span); cb.Label.FontSize = S.fs_cb + 2;
+cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = sprintf('\\DeltaT_s, days %g-%g (°C)', c.span); cb.Label.FontSize = S.fs_cb;
 for k = 1:n
     q = F{k};
     ax = nexttile(tl, n + k); hold(ax, 'on');
@@ -58,13 +58,13 @@ for k = 1:n
     set(ax, 'Color', S.land); colormap(ax, S.balance); clim(ax, [-wm wm]);
     Tl = floor(min(q.T_ax(:)) / o.dT) * o.dT : o.dT : ceil(max(q.T_ax(:)) / o.dT) * o.dT;
     [C, h] = contour(ax, x, z, q.T_ax', Tl, 'k-', 'LineWidth', 0.6);
-    clabel(C, h, 'FontSize', 8, 'LabelSpacing', 500);
+    clabel(C, h, 'FontSize', S.fs_small, 'LabelSpacing', 500);
     xlim(ax, [q.r.cape_length / 1e3 - 2, 60]); ylim(ax, [max(q.r.h_deep, -50) 0]);
     ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''), 'letter', char('a' + n + k - 1), ...
             'title', sprintf('y = %g km', q.r.y0 / 1e3));
     if k > 1, set(ax, 'YTickLabel', []); end
 end
-cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'w (m day^{-1})'; cb.Label.FontSize = S.fs_cb + 2;
+cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'w (m day^{-1})'; cb.Label.FontSize = S.fs_cb;
 ps_save(f, c, 'pf_upwelling', S);
 end
 

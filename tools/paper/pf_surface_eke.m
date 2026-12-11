@@ -43,7 +43,7 @@ for k = 1:numel(sw)
         ps_map(ax, q, tr(q.eke_s * 1e4), S, 'cmap', S.ke, 'clim', cl, 'x_line', q.r.x_line / 1e3, ...
                'ylabels', m == 1, 'xlabels', k == numel(sw), 'title', s, 'letter', char('a' + n - 1), 'strip', c.strip);
     end
-    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.FontSize = S.fs_cb + 2;
+    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.FontSize = S.fs_cb;
     cb.Label.String = sprintf('surface EKE, days %g-%g (cm^2 s^{-2})', c.span);
     if islog
         tk = ceil(cl(1)):floor(cl(2)); cb.Ticks = tk;
@@ -69,7 +69,7 @@ for k = 1:numel(sw)
     ps_axes(ax, S, 'xlabel', ternary_(k == numel(sw), 'EKE, x < 47.5 km (cm^2 s^{-2})', ''), ...
             'letter', char('a' + n - 1), 'title', 'shelf mean');
     set(ax, 'YTickLabel', []); pbaspect(ax, [0.75 1 1]);
-    legend(ax, 'Location', 'northeast', 'FontSize', 10, 'Box', 'off');
+    legend(ax, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
 end
 ps_save(f, c, ['pf_surface_eke' ternary_(islog, '_log', '')], S);
 end

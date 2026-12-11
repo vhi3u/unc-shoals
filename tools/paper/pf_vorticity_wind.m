@@ -49,7 +49,7 @@ for row = 1:2
     end
     cb = colorbar(ax); cb.FontSize = S.fs_cb;
     if row == 1, cb.Label.String = '\zeta / f'; else, cb.Label.String = 'surface T (°C)'; end
-    cb.Label.FontSize = S.fs_cb + 2;
+    cb.Label.FontSize = S.fs_cb;
 end
 ps_save(f, c, ['pf_vorticity_' nm], S);
 end
