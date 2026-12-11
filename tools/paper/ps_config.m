@@ -12,6 +12,7 @@ function c = ps_config(varargin)
 %              east boundary's region and is left out)
 %   'eps'      geometric steering constant, held (default 0.645, the bathy fit)
 %   'refresh'  recompute the per-run cache (default false)
+%   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
 %
 % c.sweeps: the paper sweep's one-at-a-time sweeps about PS_R
 % (src/sweep/params_paper_sweep.toml), each with its cape-only twins
@@ -30,6 +31,7 @@ addParameter(ip, 'strip', 20);
 addParameter(ip, 'Xmax', 90);
 addParameter(ip, 'eps', 0.645);
 addParameter(ip, 'refresh', false);
+addParameter(ip, 'pdf', true);          % false: PNG only (quick drafts; PF_PDF=0)
 parse(ip, varargin{:});
 c = ip.Results;
 c.repo = char(java.io.File(repo).getCanonicalPath());

@@ -13,6 +13,7 @@ bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default clust
 bash tools/paper/run_pf_<name>.sh [cluster]        # one figure
 REFRESH=1 bash tools/paper/run_pf_<name>.sh        # rebuild the cached run fields first
 PF_ROOT=/some/sweep_output bash ...                # read output from somewhere other than scratch
+PF_PDF=0 bash tools/paper/run_pf_<name>.sh         # PNG only, for quick drafts
 ```
 
 Everything goes to `plots/<cluster>/`:
@@ -27,7 +28,7 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 
 | script | what it shows |
 | --- | --- |
-| `pf_bathymetry` | the reference bottom (PS_R): a 3-D view with land and the cape filled in sand, and the section along the shoal axis with Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
+| `pf_bathymetry` | the reference bottom (PS_R): a 3-D view from offshore with land and the cape in sand, and beside it the section along the shoal axis with the shoal hatched and Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
 | `pf_plan_view` | spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
 | `pf_reference_still` | `vishoals_still` on PS_R, last snapshot |
 | `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis |

@@ -8,9 +8,9 @@ function pf_bathymetry(varargin)
 %       sea floor coloured by depth (cmocean 'deep'), the land and the cape
 %       filled in sand (raised 'land_h' m inland of the coast so the cape
 %       reads as land), the cut faces of the block in darker sand, and the
-%       shoal axis y = y0 (the transect of (b))
+%       shoal axis y = y0 (the transect of (b)); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
-%       cape-only bottom dashed; Z_s, the tip depth, L_s, Z_sh, the shelf
+%       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, the tip depth, L_s, Z_sh, the shelf
 %       break and the deep depth marked
 % The plan view with the gates is its own figure, pf_plan_view.
 % Options: as ps_config, 'land_h' (m, default 3). Writes pf_bathymetry.png/.pdf.
@@ -23,8 +23,8 @@ Ly = pR.Ly; y0 = pR.y0; s = c.strip; hd = pR.h_deep;
 xl = pR.cape_length + pR.break_distance;          % shelf-break gate
 base = hd - 8;                                      % bottom of the drawn block
 
-f = figure('Color', 'w', 'Position', [40 40 1300 1250], 'Visible', 'off');
-tl = tiledlayout(f, 5, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+f = figure('Color', 'w', 'Position', [40 40 1900 820], 'Visible', 'off');
+tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 % (a) 3-D. One continuous surface, sea floor and land together, so the coast
 % is smooth (no cell-by-cell cut-out); land rises over 1 km inland of the coast.
@@ -32,7 +32,7 @@ tl = tiledlayout(f, 5, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 x3 = -6:0.5:c.Xmax; y3 = s:0.5:Ly - s;
 [X3, Y3] = ndgrid(x3, y3);
 Z = land_(X3, Y3, pR, o.land_h);
-ax = nexttile(tl, 1, [3 1]); hold(ax, 'on');
+ax = nexttile(tl, 1); hold(ax, 'on');
 hs = surf(ax, x3, y3, Z', rgb_(Z', S, hd), 'EdgeColor', 'none', 'FaceColor', 'interp');
 contour3(ax, x3, y3, Z', [-5 -10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.5);
 % cut faces: the south face (y = s) and the east face (x = Xmax)
@@ -45,32 +45,32 @@ patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze base * ones(size
 % the shoal axis, the transect of (b)
 xa = x3(x3 >= pR.cape_length);
 plot3(ax, xa, y0 * ones(size(xa)), capeprofile_bottom(xa, y0 * ones(size(xa)), pR) + 0.3, 'k-', 'LineWidth', 1.6);
-text(ax, c.Xmax + 1, y0, hd + 1, '(b)', 'FontSize', 13, 'FontWeight', 'bold');
+text(ax, c.Xmax + 1, y0, hd + 2, '(b)', 'FontSize', 13, 'FontWeight', 'bold');
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); material(ax, 'dull');
 hs.FaceLighting = 'gouraud';
-view(ax, -32, 38);
-daspect(ax, [1 1 2.2]);                             % 50 m of depth ~ 23 km of plan
+view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
+daspect(ax, [1 1 1.2]);                             % 50 m of depth ~ 42 km of plan
 xlim(ax, [x3(1) c.Xmax]); ylim(ax, [s Ly - s]); zlim(ax, [base o.land_h + 1]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)', 'letter', 'a');
 zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 set(ax, 'ZTick', [-50 -25 0]);
 colormap(ax, S.deep); clim(ax, [0 -hd]);
-cb = colorbar(ax, 'Location', 'eastoutside'); cb.FontSize = S.fs_cb;
-cb.Label.String = 'depth (m)'; cb.Label.FontSize = S.fs_cb + 2; cb.Direction = 'reverse';
+cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
+cb.Label.String = 'depth (m)'; cb.Label.FontSize = S.fs_cb + 2;
 grid(ax, 'off'); box(ax, 'off');
 
 % (b) along the shoal axis
-ax = nexttile(tl, 4, [2 1]); hold(ax, 'on');
+ax = nexttile(tl, 2); hold(ax, 'on');
 xs = (0:0.05:65)'; yy = y0 * ones(size(xs));
 zb = land_(xs, yy, pR, o.land_h);
 zc = capeprofile_bottom(xs, yy, pC); zc(xs < pC.cape_length) = NaN;
 fill(ax, [xs; flipud(xs)], [min(zb, 0); zeros(size(xs))], [0.88 0.94 0.99], 'EdgeColor', 'none', 'HandleVisibility', 'off');
 fill(ax, [xs; flipud(xs)], [zb; base * ones(size(xs))], S.sand, 'EdgeColor', 'none', 'HandleVisibility', 'off');
+hatch2_(ax, xs, zc, zb, S.shoal);
+patch(ax, NaN, NaN, 'w', 'EdgeColor', S.shoal, 'LineWidth', 1.5, 'DisplayName', 'shoal');   % legend entry
 plot(ax, xs, zc, '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', 'cape only');
 plot(ax, xs, zb, '-', 'Color', S.ref, 'LineWidth', 2.2, 'DisplayName', 'reference (PS\_R)');
 yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
-xline(ax, xl, '--', 'Color', S.gate, 'LineWidth', 1, 'HandleVisibility', 'off');
-text(ax, xl + 0.5, -4, 'shelf break', 'FontSize', 12);
 % Z_s at the start of the crest (an arrow when below the surface)
 xc = pR.cape_length + 0.4;
 if pR.Zs < -0.5
@@ -99,7 +99,7 @@ xd = 58; darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
 text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', 13, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
 xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd - 3 11]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'letter', 'b', ...
-        'title', sprintf('Reference bottom along the shoal axis, y = %g km', y0));
+        'title', sprintf('Along the shoal axis, y = %g km', y0));
 legend(ax, 'Location', 'southwest', 'FontSize', 12, 'Box', 'off');
 ps_save(f, c, 'pf_bathymetry', S);
 end
@@ -111,6 +111,19 @@ z = capeprofile_bottom(x, y, p);
 half_base = p.cape_length / tand(p.cape_angle);
 xi = x - max(0, p.cape_length * (1 - abs(y - p.y0) / half_base));
 on = xi < 0; z(on) = h * min(1, -xi(on) / 1);
+end
+
+function hatch2_(ax, xs, zlo, zhi, col)
+% diagonal hatching of the area between zlo (cape only) and zhi (with shoal)
+on = isfinite(zlo) & zhi - zlo > 0.3;
+if ~any(on), return; end
+x0 = min(xs(on)); x1 = max(xs(on)); sl = 2.2;                    % m per km
+for c0 = (x0 - 30):0.9:(x1 + 5)
+    xx = linspace(c0, c0 + 30, 600)'; zz = -sl * (xx - c0);
+    lo = interp1(xs, zlo, xx); hi = interp1(xs, zhi, xx);
+    in = zz > lo & zz < hi - 0.2; zz(~in) = NaN;
+    plot(ax, xx, zz, '-', 'Color', col, 'LineWidth', 0.9, 'HandleVisibility', 'off');
+end
 end
 
 function C = rgb_(Z, S, hd)

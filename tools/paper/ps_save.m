@@ -5,6 +5,7 @@ function ps_save(f, c, name, S)
 png = fullfile(c.outdir, [name '.png']);
 pdf = fullfile(c.outdir, [name '.pdf']);
 exportgraphics(f, png, 'Resolution', S.dpi);
+if isfield(c, 'pdf') && ~c.pdf, close(f); fprintf('Wrote %s (no PDF)\n', png); return; end
 hasmap = ~isempty(findobj(f, 'Type', 'surface')) || ~isempty(findobj(f, 'Type', 'image'));
 if hasmap
     exportgraphics(f, pdf, 'ContentType', 'image', 'Resolution', S.dpi);

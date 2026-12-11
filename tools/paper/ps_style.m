@@ -16,6 +16,7 @@ S.lw_box = 0.8; S.lw = 1.8; S.ms = 8;
 S.land = [0.9 0.9 0.9];
 S.sand = [0.87 0.78 0.60];         % land in the bathymetry figures
 S.sand_dark = [0.66 0.55 0.38];    % its cut faces
+S.shoal = [0.90 0.40 0.05];        % the shoal, hatched
 S.iso = [0.35 0.35 0.35];           % isobaths
 S.gate = [0.15 0.15 0.15];          % gates, dashed
 S.ref = [0 0 0];

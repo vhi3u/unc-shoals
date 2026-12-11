@@ -23,6 +23,7 @@ if [ -z "${PF_MATLAB_LOADED:-}" ]; then
 fi
 PF_OPTS="'cluster', '${CLUSTER}'"
 [ "${REFRESH:-0}" = 1 ] && PF_OPTS="${PF_OPTS}, 'refresh', true"
+[ "${PF_PDF:-1}" = 0 ] && PF_OPTS="${PF_OPTS}, 'pdf', false"     # PF_PDF=0: PNG only, for quick drafts
 [ -n "${PF_ROOT:-}" ] && PF_OPTS="${PF_OPTS}, 'root', '${PF_ROOT}'"
 
 pf_run() {
