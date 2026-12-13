@@ -41,7 +41,7 @@ writetable(T, fullfile(c.outdir, 'pf_theory.csv'));
 
 f = figure('Color', 'w', 'Position', [40 40 1700 470], 'Visible', 'off');
 tl = tiledlayout(f, 1, 4, 'TileSpacing', 'compact', 'Padding', 'compact');
-cols = lines(numel(keys));
+cols = lines(numel(sw));
 pan = {{'Qs_meas_mSv', 'Qs_pred_mSv', 'Q_s measured (mSv)', 'Q_s predicted (mSv)', 'steered transport'}, ...
        {'xx_meas_km', 'xx_pred_km', 'x_\times measured (km)', 'x_\times predicted (km)', 'crossing point'}};
 for p = 1:2
@@ -50,8 +50,8 @@ for p = 1:2
     lim = [0, max([a; b; 1], [], 'omitnan') * 1.1];
     if p == 2, lim(1) = min([a; b], [], 'omitnan') - 2; end
     plot(ax, lim, lim, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off');
-    for k = 1:numel(keys)
-        sel = strcmp(T.sweep, keys{k});
+    for k = 1:numel(sw)                               % the sweeps present (Z_sh is out)
+        sel = strcmp(T.sweep, sw(k).key);
         sh = sel & ~T.cape_only; cp = sel & T.cape_only;
         plot(ax, a(sh), b(sh), 'o', 'Color', cols(k, :), 'MarkerFaceColor', cols(k, :), 'MarkerSize', S.ms, ...
              'DisplayName', sw(k).name);
