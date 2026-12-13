@@ -24,7 +24,7 @@ log="out/sweep/paper_fix_test2/ft2_${PBS_ARRAY_INDEX}.log"
     printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
 } >> "$log" 2>&1
 
-# The eight 20-day runs of params_paper_fix_test2.toml (wide offshore strip and
+# The ten 20-day runs of params_paper_fix_test2.toml (wide offshore strip and
 # stronger nu4 tests), all at once on gpudev (8 GPUs per user). 20 days take ~25-30
 # min at 250 m; 2 h leaves room. Submitted by src/sweep/submit_paper_fix_test2.sh.
 # Output to sweep_output/paper_fix_test2/, logs to out/sweep/paper_fix_test2/.

@@ -9,7 +9,7 @@
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# The animations of the eight paper_fix_test2 runs (tools/vis_sweep.sh, four at
+# The animations of the ten paper_fix_test2 runs (tools/vis_sweep.sh, four at
 # a time) on a shared CPU node of develop. Queued by
 # src/sweep/submit_paper_fix_test2.sh to start once the runs have finished
 # (afterany). Log: out/sweep/paper_fix_test2/vis_sweep.log.
