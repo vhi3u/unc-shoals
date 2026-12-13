@@ -155,6 +155,17 @@ const EAST_ETA_GEO = get(ENV, "SWEEP_EAST_ETA_GEO", "false") == "true"
 # 1 / EAST_SPONGE_DAYS at x = Lx. See the sponge block.
 const EAST_SPONGE_WIDTH = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_WIDTH", "0.0"))
 const EAST_SPONGE_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_DAYS", "1.0"))
+# Whether the east strip also nudges u -> 0 (true: every run before
+# 2026-12-13). false nudges only v, T and S, so the strip leaves the cross-shore
+# Ekman flow alone: under a downwelling wind it must come IN at the surface.
+const EAST_SPONGE_U = get(ENV, "SWEEP_EAST_SPONGE_U", "true") == "true"
+# Inflow relaxation time of u at the open east boundary, days (1: every run
+# before 2026-12-13). On inflow the radiation scheme relaxes the boundary u
+# toward its exterior value 0 in this time, which throttles a surface Ekman
+# INFLOW (downwelling wind): the water upwells at the boundary instead and
+# builds a front there (PS_Wm02, 2026-12-13). T and S keep 1 day, so what does
+# come in carries the inflow water mass.
+const EAST_U_INFLOW_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_U_INFLOW_DAYS", "1.0"))
 # Open east: an oblique radiation condition on v, the tangential velocity, at
 # x = Lx, toward v∞(Lx) (false: no condition, so the boundary is free slip for
 # v, every run before 2026-12-09). The y boundaries treat u, their tangential
@@ -944,11 +955,13 @@ if true
         east_strip = PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
         east_rate = 1 / (EAST_SPONGE_DAYS * days)
         astuple(a) = a isa Tuple ? a : (a,)
-        u_sponge_inflow = (astuple(u_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=0.0))
+        EAST_SPONGE_U &&
+            (u_sponge_inflow = (astuple(u_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=0.0)))
         v_sponge_inflow = (astuple(v_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=v_target_inflow))
         T_sponge_inflow = (astuple(T_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=T_target))
         S_sponge_inflow = (astuple(S_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=S_target))
-        @info @sprintf("East nudging strip: x > %.1f km, rate up to 1/%.2f d", (params.Lx - EAST_SPONGE_WIDTH) / 1e3, EAST_SPONGE_DAYS)
+        @info @sprintf("East nudging strip: x > %.1f km, rate up to 1/%.2f d, on %s", (params.Lx - EAST_SPONGE_WIDTH) / 1e3,
+                       EAST_SPONGE_DAYS, EAST_SPONGE_U ? "u, v, T, S" : "v, T, S (u free)")
     end
 
     # With open_east the east sponges are NOT applied. A sponge relaxing u -> 0
@@ -1079,6 +1092,12 @@ if open_east
     east_radiation = NormalRadiation(outflow_timescale=30days,
         inflow_timescale=1days,
         target_transport=0)
+    # u alone may take a longer inflow time (EAST_U_INFLOW_DAYS, see its
+    # definition); T and S keep east_radiation's 1 day.
+    east_radiation_u = NormalRadiation(outflow_timescale=30days,
+        inflow_timescale=EAST_U_INFLOW_DAYS * days,
+        target_transport=0)
+    EAST_U_INFLOW_DAYS != 1 && @info @sprintf("East boundary: u inflow relaxation %.1f d (T, S: 1 d)", EAST_U_INFLOW_DAYS)
 
     # Exterior T/S on the inflow branch. Must vary with depth, or the deep
     # return flow imports surface properties and destroys the stratification at
@@ -1097,7 +1116,7 @@ if open_east
     T_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(T_east_bc; scheme=east_radiation, discrete_form=true), Ty...)
     S_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(S_east_bc; scheme=east_radiation, discrete_form=true), Sy...)
     u_bcs = FieldBoundaryConditions(; immersed=immersed_drag_u, bottom=domain_bottom_drag, top=wind_bc_u,
-        east=NormalFlowBoundaryCondition(0; scheme=east_radiation), uy...)
+        east=NormalFlowBoundaryCondition(0; scheme=east_radiation_u), uy...)
     # v is tangential at the east boundary; with open_y it also carries the
     # south/north conditions.
     # EAST_V_RADIATION: radiate v at x = Lx toward the far field there, as the
@@ -1550,6 +1569,8 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
     ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
+    ds.attrib["east_sponge_u"] = Int(EAST_SPONGE_U)
+    ds.attrib["east_u_inflow_days"] = EAST_U_INFLOW_DAYS
     ds.attrib["east_v_radiation"] = Int(open_east && EAST_V_RADIATION)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
     # as a fixed reference for g'_h, and the tail below the last breakpoint
@@ -1623,7 +1644,8 @@ end
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
- east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d" : "none")
+ east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d$(EAST_SPONGE_U ? "" : ", u free")" : "none")
+ east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)

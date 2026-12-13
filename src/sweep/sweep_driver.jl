@@ -177,6 +177,10 @@ run_east_sponge_days = Float64(get(this_run, "east_sponge_days", 1.0))
 # Oblique radiation on v at the open east boundary (default false: free slip,
 # every earlier run). See EAST_V_RADIATION.
 run_east_v_radiation = Bool(get(this_run, "east_v_radiation", false))
+# The east strip on u too (true, as before 2026-12-13) or on v, T, S only;
+# the u inflow relaxation time at the east boundary (days, 1 as before).
+run_east_sponge_u = Bool(get(this_run, "east_sponge_u", true))
+run_east_u_inflow_days = Float64(get(this_run, "east_u_inflow_days", 1.0))
 # Bathymetry: "param" (default, every earlier run) or "diamond" (src/dshoal_diamond.jl)
 # and the diamond-only keys; defaults are the GEBCO 2026 Diamond Shoals values.
 run_bathy = String(get(this_run, "bathy", "param"))
@@ -210,7 +214,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
  y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") : "")
- east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d" : "")$(run_east_v_radiation ? ", radiation on v" : "")
+ east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d$(run_east_sponge_u ? "" : " (u free)")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_v_radiation ? ", radiation on v" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
  inflow_noise:    $(run_inflow_noise) x v0
@@ -319,6 +323,8 @@ ENV["SWEEP_EAST_ETA_GEO"] = string(run_east_eta_geo)
 ENV["SWEEP_EAST_SPONGE_WIDTH"] = string(run_east_sponge_width)
 ENV["SWEEP_EAST_SPONGE_DAYS"] = string(run_east_sponge_days)
 ENV["SWEEP_EAST_V_RADIATION"] = string(run_east_v_radiation)
+ENV["SWEEP_EAST_SPONGE_U"] = string(run_east_sponge_u)
+ENV["SWEEP_EAST_U_INFLOW_DAYS"] = string(run_east_u_inflow_days)
 ENV["SWEEP_BATHY"] = run_bathy
 ENV["SWEEP_TIP_DEPTH"] = string(run_tip_depth)
 ENV["SWEEP_TAPER_LENGTH"] = string(run_taper_length)
