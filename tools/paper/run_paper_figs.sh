@@ -19,7 +19,7 @@
 # Left out (2026-12-13): pf_bathymetry and pf_plan_view (done; run their own
 # scripts if the bottom changes) and pf_upwelling (not used in the paper).
 FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
-      pf_transport_dye pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
+      pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
       pf_sections_energy pf_theory pf_friction)
 CLUSTER="${1:-paper_sweep}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
