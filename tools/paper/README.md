@@ -32,7 +32,7 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_plan_view` | spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
 | `pf_reference_still` | `vishoals_still` on PS_R, last snapshot |
 | `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis |
-| `pf_cross_shelf_u` | depth-mean u for the Z_s, L_s, Z_sh sweeps; ∫u dz against y at the shelf break |
+| `pf_cross_shelf_u` | depth-mean u for the Z_s and L_s sweeps; ∫u dz against y at the shelf break |
 | `pf_transport_eke` | Q_s, Q_sb,off, Q_sb,net and shelf EKE against every swept parameter (also writes a `.csv`) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
 | `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales |
@@ -45,7 +45,7 @@ rebuilt over the whole span from the window means of uu and vv.
 
 ## Shared pieces
 
-- **`ps_config`:** the cluster, span, strips and `Xmax` (90 km), plus the sweep groups and their cape-only twins. Edit the sweep groups here.
+- **`ps_config`:** the cluster, span, strips and `Xmax` (90 km), plus the sweep groups and their cape-only twins. Edit the sweep groups here. The Z_sh runs are not in any sweep (Z_sh is fixed in the paper), and `'exclude'` leaves out the downwelling wind runs until they are redone.
 - **`ps_bottom`:** a run's bottom parameters from the sweep table, for `capeprofile_bottom`.
 - **`ps_run`:** finds a run and reads its parameters, from the metadata with the TOML as fallback.
 - **`ps_fields`:** reads a run's windows once and caches the maps, the shoal-axis section and the gate metrics.

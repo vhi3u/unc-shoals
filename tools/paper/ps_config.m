@@ -13,6 +13,8 @@ function c = ps_config(varargin)
 %   'eps'      geometric steering constant, held (default 0.645, the bathy fit)
 %   'refresh'  recompute the per-run cache (default false)
 %   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
+%   'exclude'  runs left out of every sweep (default: the downwelling wind runs,
+%              whose east boundary upwells a front, 2026-12-13; {} keeps all)
 %
 % c.sweeps: the paper sweep's one-at-a-time sweeps about PS_R
 % (src/sweep/params_paper_sweep.toml), each with its cape-only twins
@@ -32,6 +34,7 @@ addParameter(ip, 'Xmax', 90);
 addParameter(ip, 'eps', 0.645);
 addParameter(ip, 'refresh', false);
 addParameter(ip, 'pdf', true);          % false: PNG only (quick drafts; PF_PDF=0)
+addParameter(ip, 'exclude', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'});
 parse(ip, varargin{:});
 c = ip.Results;
 c.repo = char(java.io.File(repo).getCanonicalPath());
@@ -48,9 +51,17 @@ sw = @(key, name, sym, unit, scale, labels, twins) struct('key', key, 'name', na
 c.sweeps = [ ...
     sw('Zs',  'crest depth',  'Z_s',    'm',        'linear', {'PS_R', 'PS_Zs5', 'PS_Zs10'}, {'PS_cape', 'PS_cape', 'PS_cape'}), ...
     sw('Ls',  'shoal length', 'L_s',    'km',       'linear', {'PS_L10', 'PS_R', 'PS_L20'},  {'PS_cape', 'PS_cape', 'PS_cape'}), ...
-    sw('Zsh', 'shelf depth',  'Z_{sh}', 'm',        'linear', {'PS_Zsh15', 'PS_R', 'PS_Zsh40'}, {'PS_Zsh15_cape', 'PS_cape', 'PS_Zsh40_cape'}), ...
     sw('v0',  'inflow',       'v_0',    'm s^{-1}', 'linear', {'PS_v004', 'PS_R', 'PS_v015'}, {'PS_v004_cape', 'PS_cape', 'PS_v015_cape'}), ...
     sw('z0',  'roughness',    'z_0',    'm',        'log',    {'PS_fs', 'PS_R', 'PS_z3', 'PS_z2'}, {'PS_fs_cape', 'PS_cape', 'PS_z3_cape', 'PS_z2_cape'}), ...
     sw('tau', 'wind stress',  '\tau',   'N m^{-2}', 'linear', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}, ...
                                                               {'PS_Wm02_cape', '', '', 'PS_cape', '', '', 'PS_Wp02_cape'})];
+% The Z_sh runs (PS_Zsh15, PS_Zsh40 and twins) are in the table but not in the
+% paper: Z_sh is held at -26.3 m. Their h_deep also moved with Z_sh.
+% Excluded runs leave their sweep, and so does their twin.
+for k = 1:numel(c.sweeps)
+    keep = ~ismember(c.sweeps(k).labels, c.exclude);
+    c.sweeps(k).labels = c.sweeps(k).labels(keep);
+    c.sweeps(k).twins = c.sweeps(k).twins(keep);
+    c.sweeps(k).twins(ismember(c.sweeps(k).twins, c.exclude)) = {''};
+end
 end

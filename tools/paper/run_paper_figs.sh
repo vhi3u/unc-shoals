@@ -12,9 +12,10 @@
 # The first figure to need a run reads its time_avg_3d windows once into
 # plots/<cluster>/cache/<run>.mat; later figures reuse it (rebuilt only if the
 # model output is newer). The first pass over all 28 runs takes a while.
-# To add or reorder figures: edit FIGS.
+# To add or reorder figures: edit FIGS. pf_vorticity_downwelling is out until
+# the downwelling runs are redone (east-boundary front, 2026-12-13).
 FIGS=(pf_bathymetry pf_plan_view pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
-      pf_vorticity_upwelling pf_vorticity_downwelling pf_surface_eke pf_surface_eke_log
+      pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
       pf_theory pf_upwelling pf_friction)
 CLUSTER="${1:-paper_sweep}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

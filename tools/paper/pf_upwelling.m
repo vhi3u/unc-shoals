@@ -21,7 +21,7 @@ addParameter(ip, 'runs', {'PS_cape', 'PS_R', 'PS_z2', 'PS_Wp02', 'PS_Wm02'});
 addParameter(ip, 'dT', 0.5); addParameter(ip, 'zoom', [0 70 30 110]);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
-labs = o.runs; n = numel(labs); F = cell(1, n);
+labs = o.runs(~ismember(o.runs, c.exclude)); n = numel(labs); F = cell(1, n);
 for k = 1:n
     try, F{k} = ps_fields(c, labs{k}); catch err, fprintf('pf_upwelling: %s skipped (%s)\n', labs{k}, err.message); end
 end

@@ -45,6 +45,7 @@ ax = nexttile(tl); hold(ax, 'on');
 keys = {'Zs', 'Ls', 'Zsh', 'v0', 'z0'}; cols = lines(numel(keys)); mx = 0.1;
 for kk = 1:numel(keys)
     s = c.sweeps(strcmp({c.sweeps.key}, keys{kk})); first = true;
+    if isempty(s), continue; end                      % a sweep left out (Z_sh)
     for m = 1:numel(s.labels)
         if isempty(s.twins{m}), continue; end
         a = try_(c, s.labels{m}); b = try_(c, s.twins{m});
