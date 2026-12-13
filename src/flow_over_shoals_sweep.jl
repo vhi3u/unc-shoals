@@ -173,6 +173,15 @@ const EAST_U_INFLOW_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_U_INFLOW_DAYS", "
 # (the 0.3-0.4 m/s northward jet of 2026-11-29 that the nudging strip was
 # added to remove); this is the test of removing it at the boundary instead.
 const EAST_V_RADIATION = get(ENV, "SWEEP_EAST_V_RADIATION", "false") == "true"
+# East boundary: open (radiation, true: every run before 2026-12-14) or a
+# closed wall (false): no normal flow, no tracer flux. With a wall the east
+# nudging strip (EAST_SPONGE_WIDTH > 0) is what absorbs the offshore signal;
+# without one the old 50 km, 6 h sponge (east_mask) is used, as before open_east.
+const OPEN_EAST = get(ENV, "SWEEP_OPEN_EAST", "true") == "true"
+# Relaxation time of the SOUTH inflow strip (u, v, T, S, dye), hours (6: every
+# run before 2026-12-14). The north outflow strip and the old east sponge keep
+# params.τ = 6 h.
+const INFLOW_TAU_HOURS = parse(Float64, get(ENV, "SWEEP_INFLOW_TAU_HOURS", "6.0"))
 # Which bathymetry: "param" (dshoal_vn_param.jl, every run before 2026-11-27)
 # or "diamond" (dshoal_diamond.jl: Diamond Shoals' measured shape, optionally
 # with a land cape) or "capeprofile" (dshoal_capeprofile_bottom in
@@ -290,7 +299,7 @@ is_coriolis = true
 checkpointing = false
 shoal_bath = true
 ramp_wind = true             # ramp τ over ~2 inertial periods
-open_east = true             # radiative east boundary instead of wall + sponge
+open_east = OPEN_EAST        # radiative east boundary (SWEEP_OPEN_EAST) or wall + strip
 
 # Vertical mixing closure. :catke is the recommended production choice;
 # :ribased and :constant exist so the wind run can be repeated against the
@@ -431,6 +440,7 @@ params = (; params...,
     Le=50e3,
     Lw=10e3,
     τ=6hours,
+    τ_in=INFLOW_TAU_HOURS * hours,
     T_north_v1=T_north_v1,
     T_south_v1=T_south_v1,
     S_north_v1=S_north_v1,
@@ -893,18 +903,18 @@ INFLOW_NOISE > 0 && @info "Inflow noise: RMS $(INFLOW_NOISE) x v0 in the south s
 # km): without the strip, test_open_boundaries.jl grew a 0.34 m/s
 # recirculation along the inflow boundary. The analysis excludes the strip.
 if true
-    u_sponge_inflow = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask,
+    u_sponge_inflow = Relaxation(; rate=1 / global_params.τ_in, mask=inflow_mask,
                                  target=INFLOW_NOISE > 0 ? u_target_noisy : 0.0)
     u_sponge_e = Relaxation(; rate=1 / global_params.τ, mask=east_mask, target=0.0)
 
-    v_sponge_inflow = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask,
+    v_sponge_inflow = Relaxation(; rate=1 / global_params.τ_in, mask=inflow_mask,
                                  target=INFLOW_NOISE > 0 ? v_target_noisy : v_target_inflow)
     v_sponge_e = Relaxation(; rate=1 / global_params.τ, mask=east_mask, target=0.0)
 
-    T_sponge_inflow = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask, target=T_target)
+    T_sponge_inflow = Relaxation(; rate=1 / global_params.τ_in, mask=inflow_mask, target=T_target)
     T_sponge_e = Relaxation(; rate=1 / global_params.τ, mask=east_mask, target=T_target)
 
-    S_sponge_inflow = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask, target=S_target)
+    S_sponge_inflow = Relaxation(; rate=1 / global_params.τ_in, mask=inflow_mask, target=S_target)
     S_sponge_e = Relaxation(; rate=1 / global_params.τ, mask=east_mask, target=S_target)
 
     # Open y: a weak TRACER-only sponge at the outflow end (1 day, 20 km).
@@ -951,7 +961,7 @@ if true
     # boundary's zero target transport; v -> v∞(x), which is 0 offshore
     # unless a front is imposed. Exclude x > Lx - EAST_SPONGE_WIDTH in the
     # analysis.
-    if open_east && EAST_SPONGE_WIDTH > 0
+    if EAST_SPONGE_WIDTH > 0                    # open east, or the wall (OPEN_EAST = false)
         east_strip = PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
         east_rate = 1 / (EAST_SPONGE_DAYS * days)
         astuple(a) = a isa Tuple ? a : (a,)
@@ -967,8 +977,10 @@ if true
     # With open_east the east sponges are NOT applied. A sponge relaxing u -> 0
     # at an open boundary fights the radiation condition directly, and the T/S
     # sponge is redundant because the open BC prescribes the exterior on inflow.
+    # A wall with the nudging strip uses the strip alone, like the open boundary.
+    strip_only = open_east || EAST_SPONGE_WIDTH > 0
     if mass_flux
-        forcings = open_east ?
+        forcings = strip_only ?
                    (u=u_sponge_inflow, v=v_sponge_inflow,
                     T=T_sponge_inflow, S=S_sponge_inflow) :
                    (u=(u_sponge_inflow, u_sponge_e),
@@ -976,7 +988,7 @@ if true
                     T=(T_sponge_inflow, T_sponge_e),
                     S=(S_sponge_inflow, S_sponge_e))
     else
-        forcings = open_east ?
+        forcings = strip_only ?
                    (T=T_sponge_inflow, S=S_sponge_inflow) :
                    (T=(T_sponge_inflow, T_sponge_e), S=(S_sponge_inflow, S_sponge_e))
     end
@@ -1231,16 +1243,17 @@ else
 end
 
 if CAPE_DYE
-    CAPE_BATHY && open_y && open_east ||
-        error("The cape dye experiment needs diamond or capeprofile bathymetry and open y/east boundaries.")
+    CAPE_BATHY && open_y ||
+        error("The cape dye experiment needs diamond or capeprofile bathymetry and open y boundaries.")
     # Label water supplied inshore of the jet edge. Start with zero dye in
     # the domain and zero in the offshore and downstream reservoirs.
     @inline dye_supply(x, z, t) = sigmoidal_s2(x)
     @inline dye_target(x, y, z, t) = dye_supply(x, z, t)
     Cy = (south=ValueBoundaryCondition(dye_supply; scheme=reservoir),
           north=ValueBoundaryCondition(0.0; scheme=reservoir))
-    dye_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(0.0; scheme=reservoir), Cy...)
-    dye_nudging = Relaxation(; rate=1 / global_params.τ, mask=inflow_mask, target=dye_target)
+    dye_bcs = open_east ? FieldBoundaryConditions(; east=ValueBoundaryCondition(0.0; scheme=reservoir), Cy...) :
+                          FieldBoundaryConditions(; Cy...)          # wall: no dye flux
+    dye_nudging = Relaxation(; rate=1 / global_params.τ_in, mask=inflow_mask, target=dye_target)
     bcs = (; bcs..., dye=dye_bcs)
     forcings = (; forcings..., dye=dye_nudging)
     tracers = (tracers..., :dye)
@@ -1567,7 +1580,9 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["gs_x"] = GS_X
     ds.attrib["gs_w"] = GS_W
     ds.attrib["east_eta_geo"] = Int(open_east && open_y && EAST_ETA_GEO)
-    ds.attrib["east_sponge_width"] = open_east ? EAST_SPONGE_WIDTH : 0.0
+    ds.attrib["open_east"] = Int(open_east)
+    ds.attrib["inflow_tau_hours"] = INFLOW_TAU_HOURS
+    ds.attrib["east_sponge_width"] = EAST_SPONGE_WIDTH
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
     ds.attrib["east_sponge_u"] = Int(EAST_SPONGE_U)
     ds.attrib["east_u_inflow_days"] = EAST_U_INFLOW_DAYS
@@ -1625,7 +1640,7 @@ end
  Grid:            $(params.Nx) x $(params.Ny) x $(params.Nz)  (Δx = Δy = $(params.Lx/params.Nx) m, Δz = $(params.Lz/params.Nz) m)
  max_Δt:          $(max_Δt) s  (scaled from 600 s at Δh = 500 m)
  EOS:             $(eos_choice) (ρ_ref = $(ρ₀))
- east boundary:   $(open_east ? "radiative (NormalRadiation, target_transport=0)" : "wall + sponge")
+ east boundary:   $(open_east ? "radiative (NormalRadiation, target_transport=0)" : (EAST_SPONGE_WIDTH > 0 ? "wall + nudging strip" : "wall + 50 km sponge"))
  snapshot every:  $(snapshot_interval/3600) h  (inertial period 20.74 h)
 
  ── Sweep Parameters ──
@@ -1644,7 +1659,7 @@ end
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
- east_sponge:     $(open_east && EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d$(EAST_SPONGE_U ? "" : ", u free")" : "none")
+ east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d$(EAST_SPONGE_U ? "" : ", u free")" : "none")
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)

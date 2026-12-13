@@ -1,0 +1,20 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N pfixtest3_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of the five paper_fix_test3 runs (tools/vis_sweep.sh, four at
+# a time) on a shared CPU node of develop. Queued by
+# src/sweep/submit_paper_fix_test3.sh to start once the runs have finished
+# (afterany). Log: out/sweep/paper_fix_test3/vis_sweep.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_fix_test3
+export VIS_PARALLEL=4
+bash tools/vis_sweep.sh params_paper_fix_test3.toml paper_fix_test3 \
+    >> out/sweep/paper_fix_test3/vis_sweep.log 2>&1

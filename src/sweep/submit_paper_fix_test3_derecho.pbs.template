@@ -1,0 +1,42 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N pfixtest3
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -J 1-3
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_fix_test3
+log="out/sweep/paper_fix_test3/ft3_${PBS_ARRAY_INDEX}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+    printf 'Launching sweep run %s at %s\n' "$PBS_ARRAY_INDEX" "$(date)"
+} >> "$log" 2>&1
+
+# The five 20-day runs of params_paper_fix_test3.toml (tau = -+0.05 with the
+# 40 km east strip, open and walled; v0 = 0.15 with a weaker south inflow
+# strip), as arrays of at most 4 on develop. tau = 0.05 may shorten the time
+# step: 3 h rather than fix_test2's 2. Submitted by src/sweep/submit_paper_fix_test3.sh.
+# Output to sweep_output/paper_fix_test3/, logs to out/sweep/paper_fix_test3/.
+export SWEEP_PARAMS=params_paper_fix_test3.toml
+export SWEEP_CLUSTER=paper_fix_test3
+# No animation on the GPU node: one CPU job draws them all once the runs are
+# done (src/sweep/vis_paper_fix_test3.pbs.template).
+export AUTO_VIS=0
+
+peak_memusage julia --project=. src/sweep/sweep_driver.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
+
+# The run succeeded (set -eo pipefail stops here otherwise): queue its
+# animation on this node, tools/run_vishoals.sh sweep_<label>. AUTO_VIS=0 to skip.
+bash tools/after_sweep_run.sh "$PBS_ARRAY_INDEX" "$SWEEP_PARAMS" >> "$log" 2>&1 || true
