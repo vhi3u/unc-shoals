@@ -155,9 +155,10 @@ end
 function cbstyle_(cb, S, ttl, l, k)
 cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;
 d = diff(l); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
-if any(k == [3 4 5]), m = floor(0.98 * l(2) / e) * e; t = [-m 0 m];
+if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m 0 m];     % Ro [-1 1]: m = 1, not 0
 else, t = unique([r(l(1) + 0.05 * d), r(mean(l)), r(l(2) - 0.05 * d)]); end
-cb.Ticks = t(t >= l(1) & t <= l(2));
+t = unique(t(t >= l(1) - 1e-12 & t <= l(2) + 1e-12));
+if numel(t) >= 2, cb.Ticks = t; end
 end
 
 function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end

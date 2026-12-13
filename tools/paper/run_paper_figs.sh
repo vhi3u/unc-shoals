@@ -3,6 +3,8 @@
 #
 #   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep)
 #   REFRESH=1 bash tools/paper/run_paper_figs.sh          rebuild the cached run fields
+#   PF_SPAN="45 50" bash tools/paper/run_paper_figs.sh    time means over days 45-50 (the last
+#                                                         5-day window), into plots/<cluster>/span45-50/
 #
 # Runs each tools/paper/run_pf_*.sh in the order below, each in its own MATLAB
 # session with its own log (plots/<cluster>/logs/<name>.log), and carries on
@@ -19,15 +21,17 @@ FIGS=(pf_bathymetry pf_plan_view pf_reference_still pf_streamfunction pf_cross_s
       pf_theory pf_upwelling pf_friction)
 CLUSTER="${1:-paper_sweep}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOGDIR="$(dirname "$(dirname "$HERE")")/plots/${CLUSTER}/logs"
+LOGDIR="$(dirname "$(dirname "$HERE")")/plots/${CLUSTER}"
+if [ -n "${PF_SPAN:-}" ]; then read -r S0 S1 <<< "${PF_SPAN}"; LOGDIR="${LOGDIR}/span${S0}-${S1}"; fi
+LOGDIR="${LOGDIR}/logs"
 mkdir -p "$LOGDIR"
 {
 echo "run_paper_figs: ${#FIGS[@]} figures for ${CLUSTER} on $(hostname) at $(date)"
 ok=(); bad=()
 for f in "${FIGS[@]}"; do
     if bash "${HERE}/run_${f}.sh" "$CLUSTER" > /dev/null 2>&1; then ok+=("$f"); echo "ok      $f"
-    else bad+=("$f"); echo "FAILED  $f   (plots/${CLUSTER}/logs/${f}.log)"; fi
+    else bad+=("$f"); echo "FAILED  $f   (${LOGDIR}/${f}.log)"; fi
 done
-echo "run_paper_figs: ${#ok[@]} ok, ${#bad[@]} failed, $(date). Figures in plots/${CLUSTER}/"
-for f in "${bad[@]}"; do echo "  rerun: bash tools/paper/run_${f}.sh ${CLUSTER}"; done
+echo "run_paper_figs: ${#ok[@]} ok, ${#bad[@]} failed, $(date). Figures in $(dirname "$LOGDIR")/"
+for f in "${bad[@]}"; do echo "  rerun: ${PF_SPAN:+PF_SPAN=\"${PF_SPAN}\" }bash tools/paper/run_${f}.sh ${CLUSTER}"; done
 } 2>&1 | tee "${LOGDIR}/run_paper_figs.log"
