@@ -37,7 +37,7 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
 | `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales (`ps_sweep_maps` layout) |
-| `pf_theory` | predicted against measured Q_s and x_× (ε held at 0.645); wind-driven export against Q_Ek; EKE against Q_Ek/Q_s |
+| `pf_theory`, `pf_theory_measured`, `pf_theory_eq8` | model against theory as Zhao et al.: √EKE and Q_sb,off, one figure per APE (steering scaling, measured, Eq. 8); numbers from `ps_theory` (printed in the log) |
 | `pf_upwelling` | not in the suite (not used); surface ΔT against the inflow, and w with isotherms on the shoal axis |
 | `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
 
