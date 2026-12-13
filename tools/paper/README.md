@@ -35,6 +35,8 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis over σ₀ (cmocean dense) |
 | `pf_cross_shelf_u` | depth-mean u for the Z_s and L_s sweeps; ∫u dz against y at the shelf break (the old Fig. 3 layout, `ps_sweep_maps`) |
 | `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`) |
+| `pf_transport_dye` | as Zhao et al.'s cross-shore transport figure: Q_sb,off (blue) and the net shelf-water (dye) flux through the same gate (red, in place of their freshwater flux) against each swept parameter; fluxes from `ps_dye` (cape_shelf.nc), printed in the log |
+| `pf_sections_energy` | as Zhao et al. Fig. 9, for the reference, upwelling, downwelling (while excluded, left out) and cape-only runs: band-mean (y 60–140 km) v with σ₀ contours, and below the depth-integrated C_BT (horizontal Reynolds stress × mean shear) and C_BC (⟨w′b′⟩) against x; from `ps_energy` (cached) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
 | `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales (`ps_sweep_maps` layout) |
 | `pf_theory`, `pf_theory_measured`, `pf_theory_eq8` | model against theory as Zhao et al.: √EKE and Q_sb,off, one figure per APE (steering scaling, measured, Eq. 8); numbers from `ps_theory` (printed in the log) |
