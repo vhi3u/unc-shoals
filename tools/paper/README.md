@@ -30,12 +30,12 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | --- | --- |
 | `pf_bathymetry` | the reference bottom (PS_R): a 3-D view from offshore with land and the cape in sand, and beside it the section along the shoal axis with the shoal hatched and Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
 | `pf_plan_view` | spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
-| `pf_reference_still` | `vishoals_still` on PS_R, last snapshot |
-| `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis |
-| `pf_cross_shelf_u` | depth-mean u for the Z_s and L_s sweeps; ∫u dz against y at the shelf break |
-| `pf_transport_eke` | Q_s, Q_sb,off, Q_sb,net and shelf EKE against every swept parameter (also writes a `.csv`) |
+| `pf_reference_still` | PS_R, last daily snapshot: surface over the x-z transect, T, S, u, v, Ro, KE (vishoals' full panel at paper fonts), a few σ₀ isopycnals |
+| `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis over σ₀ (cmocean dense) |
+| `pf_cross_shelf_u` | depth-mean u for the Z_s and L_s sweeps; ∫u dz against y at the shelf break (the old Fig. 3 layout, `ps_sweep_maps`) |
+| `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`; also writes a `.csv` of every gate) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
-| `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales |
+| `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales (`ps_sweep_maps` layout) |
 | `pf_theory` | predicted against measured Q_s and x_× (ε held at 0.645); wind-driven export against Q_Ek; EKE against Q_Ek/Q_s |
 | `pf_upwelling` | surface ΔT against the inflow, and w with isotherms on the shoal axis |
 | `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
@@ -60,3 +60,5 @@ rebuilt over the whole span from the window means of uu and vv.
 1. Write `pf_<name>.m` taking `varargin`, passed to `ps_config`. Get fields from `ps_fields` and finish with `ps_save(f, c, 'pf_<name>', S)`.
 2. Copy any `run_pf_*.sh` to `run_pf_<name>.sh` and change the call.
 3. Add `pf_<name>` to `FIGS` in `run_paper_figs.sh`, at the place you want it in the order.
+
+Panel letters are not drawn: they are added by hand (`ps_axes` ignores `'letter'`).

@@ -1,7 +1,7 @@
 function pf_surface_eke(varargin)
 % pf_surface_eke(...)   paper figure: surface EKE for the bathymetry sweeps
 %
-% Layout as pf_cross_shelf_u: one row per bathymetry sweep (Z_s, L_s, Z_sh),
+% Layout as pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep (Z_s, L_s),
 % one map per run, of the surface EKE rebuilt over c.span,
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
 % at the top level (cm^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared
@@ -30,47 +30,13 @@ top = prctile(allE, 99.5);
 if islog, cl = [log10(top) - o.decades, log10(top)]; else, cl = [0 top]; end
 tr = @(E) ternary_(islog, log10(max(E, 10 ^ cl(1))), E);
 
-f = figure('Color', 'w', 'Position', [40 40 1500 1550], 'Visible', 'off');
-tl = tiledlayout(f, numel(sw), 4, 'TileSpacing', 'compact', 'Padding', 'compact');
-n = 0;
-for k = 1:numel(sw)
-    col = S.seq(3);
-    for m = 1:3
-        ax = nexttile(tl); n = n + 1;
-        q = F{k, m};
-        if isempty(q), axis(ax, 'off'); text(ax, 0.5, 0.5, [sw(k).labels{m} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center'); continue; end
-        [~, s] = ps_value(q.r, sw(k).key);
-        ps_map(ax, q, tr(q.eke_s * 1e4), S, 'cmap', S.ke, 'clim', cl, 'x_line', q.r.x_line / 1e3, ...
-               'ylabels', m == 1, 'xlabels', k == numel(sw), 'title', s, 'letter', char('a' + n - 1), 'strip', c.strip);
-    end
-    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.FontSize = S.fs_cb;
-    cb.Label.String = sprintf('surface EKE, days %g-%g (cm^2 s^{-2})', c.span);
-    if islog
-        tk = ceil(cl(1)):floor(cl(2)); cb.Ticks = tk;
-        cb.TickLabels = arrayfun(@(e) sprintf('10^{%d}', e), tk, 'UniformOutput', false);
-    end
-    ax = nexttile(tl); hold(ax, 'on'); n = n + 1;
-    tw_done = {};
-    for m = 1:3
-        q = F{k, m}; if isempty(q), continue; end
-        cc = col(m, :); lw = S.lw; if strcmp(q.label, c.ref), cc = S.ref; lw = 2.4; end
-        [~, s] = ps_value(q.r, sw(k).key);
-        plot(ax, prof_(q), q.y / 1e3, '-', 'Color', cc, 'LineWidth', lw, 'DisplayName', s);
-        t = TW{k, m};
-        if ~isempty(t) && ~ismember(t.label, tw_done)
-            tw_done{end + 1} = t.label; %#ok<AGROW>
-            plot(ax, prof_(t), t.y / 1e3, '--', 'Color', S.cape, 'LineWidth', 1.4, ...
-                 'DisplayName', strrep(strrep(t.label, 'PS_', ''), '_', ' '));
-        end
-    end
-    if islog, set(ax, 'XScale', 'log'); end
-    yline(ax, q.r.y0 / 1e3, ':', 'Color', [0.4 0.4 0.4], 'HandleVisibility', 'off');
-    ylim(ax, [c.strip, q.r.Ly / 1e3 - c.strip]);
-    ps_axes(ax, S, 'xlabel', ternary_(k == numel(sw), 'EKE, x < 47.5 km (cm^2 s^{-2})', ''), ...
-            'letter', char('a' + n - 1), 'title', 'shelf mean');
-    set(ax, 'YTickLabel', []); pbaspect(ax, [0.75 1 1]);
-    legend(ax, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
+o = struct('map', @(q) tr(q.eke_s * 1e4), 'cmap', S.ke, 'clim', cl, 'cbtitle', '(cm^2 s^{-2})', ...
+           'prof', @prof_, 'ylabel', 'shelf EKE (cm^2 s^{-2})', 'title', 'shelf mean', 'logy', islog);
+if islog
+    tk = ceil(cl(1)):floor(cl(2)); o.cbticks = tk;
+    o.cbticklabels = arrayfun(@(e) sprintf('10^{%d}', e), tk, 'UniformOutput', false);
 end
+f = ps_sweep_maps(c, S, sw, F, TW, o);
 ps_save(f, c, ['pf_surface_eke' ternary_(islog, '_log', '')], S);
 end
 

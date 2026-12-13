@@ -25,9 +25,17 @@ S.iso = [0.35 0.35 0.35];           % isobaths
 S.gate = [0.15 0.15 0.15];          % gates, dashed
 S.ref = [0 0 0];
 S.cape = [0.45 0.45 0.45];
+% One set of line colours for every figure: a run with the shoal black, solid,
+% filled; its cape-only twin S.cape, dashed, open; the shoal's own part (run
+% minus twin) S.shoal, squares. Transport S.col_Q (blue), EKE S.col_eke (red),
+% as the earlier sweep summaries. Sweeps, wherever they share an axis:
+% S.sweep_col.(key).
+S.col_Q = [0 0 0.7]; S.col_eke = [0.7 0 0];
+S.sweep_col = struct('Zs', [0.00 0.45 0.74], 'Ls', [0.85 0.33 0.10], 'Zsh', [0.47 0.67 0.19], ...
+                     'v0', [0.49 0.18 0.56], 'z0', [0.30 0.65 0.30], 'tau', [0.64 0.08 0.18]);
 S.dpi = 300;
 S.thermal = cmap_('thermal'); S.haline = cmap_('haline'); S.balance = cmap_('balance');
-S.ke = cmap_('ke'); S.deep = cmap_('deep');
+S.ke = cmap_('ke'); S.deep = cmap_('deep'); S.dense = cmap_('dense');
 S.seq = @(n) seq_(n);
 end
 
@@ -50,6 +58,7 @@ catch
         case 'balance', m = diverging_();
         case 'ke', m = turbo(256);
         case 'deep', m = flipud(parula(256));
+        case 'dense', m = flipud(bone(256));
     end
 end
 end

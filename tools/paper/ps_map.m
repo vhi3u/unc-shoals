@@ -11,12 +11,14 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 %   'ylabels'           true: y tick labels and label (first column)
 %   'xlabels'           true: x tick labels and label (bottom row)
 %   'title', 'letter'   as ps_axes
+%   'equal'             true (default): equal axes; false: the panel fills its
+%                       tile (the sweep map figures size the figure instead)
 ip = inputParser;
 addParameter(ip, 'cmap', S.balance); addParameter(ip, 'clim', []);
 addParameter(ip, 'isobaths', [5 10 20 30 40]); addParameter(ip, 'x_line', []);
 addParameter(ip, 'ylabels', true); addParameter(ip, 'xlabels', true);
 addParameter(ip, 'title', ''); addParameter(ip, 'letter', '');
-addParameter(ip, 'strip', 20);
+addParameter(ip, 'strip', 20); addParameter(ip, 'equal', true);
 parse(ip, varargin{:}); o = ip.Results;
 x = F.x / 1e3; y = F.y / 1e3;
 iy = y >= o.strip & y <= max(y) - o.strip + 0.5 * (y(2) - y(1));
@@ -32,7 +34,8 @@ if ~isempty(o.isobaths)
     hc.HandleVisibility = 'off';
 end
 if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', 1.2); end
-axis(ax, 'equal'); xlim(ax, [0 max(x)]); ylim(ax, [min(y(iy)) max(y(iy))]);
+if o.equal, axis(ax, 'equal'); end
+xlim(ax, [0 max(x)]); ylim(ax, [min(y(iy)) max(y(iy))]);
 xl = ''; yl = '';
 if o.xlabels, xl = 'x (km)'; else, set(ax, 'XTickLabel', []); end
 if o.ylabels, yl = 'y (km)'; else, set(ax, 'YTickLabel', []); end

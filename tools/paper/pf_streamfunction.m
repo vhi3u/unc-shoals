@@ -11,7 +11,8 @@ function pf_streamfunction(varargin)
 %   (d, e) overturning along the shoal axis y = y0,
 %         Psi(x, z) = -int_{-H}^{z} (u - U/H) dz'  (m^2/s per metre of coast),
 %         the cross-shelf exchange with the net transport removed (that part
-%         is in psi), over the time-mean temperature; PS_R and PS_cape.
+%         is in psi), over the time-mean density sigma_0 (cmocean 'dense');
+%         PS_R and PS_cape.
 %         Solid: Psi > 0 (offshore above, onshore below); dashed: Psi < 0.
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
@@ -28,8 +29,8 @@ for k = 1:3
     ax = nexttile(tl, 1 + 2 * (k - 1), [2 2]);
     m = pm; if k == 3, m = dm; end
     ps_map(ax, A, P{k}, S, 'cmap', S.balance, 'clim', [-m m], 'x_line', A.r.x_line / 1e3, ...
-           'ylabels', k == 1, 'title', ttl{k}, 'letter', char('a' + k - 1), 'strip', c.strip, 'isobaths', []);
-    lv = nice_levels_(m, 10);
+           'ylabels', k == 1, 'title', ttl{k}, 'strip', c.strip, 'isobaths', []);
+    lv = nice_levels_(m, 20);
     x = A.x / 1e3; y = A.y(iy) / 1e3; Q = P{k}(:, iy)';
     contour(ax, x, y, Q, lv(lv > 0), 'k-', 'LineWidth', 0.6);
     contour(ax, x, y, Q, lv(lv < 0), 'k--', 'LineWidth', 0.6);
@@ -37,16 +38,16 @@ for k = 1:3
     cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
     cb.Label.String = sprintf('\\psi, days %g-%g (mSv)', c.span); cb.Label.FontSize = S.fs_cb;
 end
-Tc = [A.T_ax(:); B.T_ax(:)]; Tl = prctile(Tc(isfinite(Tc)), [1 99]);
+Tc = [A.sig_ax(:); B.sig_ax(:)]; Tl = prctile(Tc(isfinite(Tc)), [1 99]);
 Pm = max(abs([A.Psi_ax(:); B.Psi_ax(:)]), [], 'omitnan');
 G = {A, B}; nm = {'PS\_R', 'PS\_cape'};
 for k = 1:2
     F = G{k};
     ax = nexttile(tl, 13 + 3 * (k - 1), [1 3]); hold(ax, 'on');
     x = F.x / 1e3; z = F.z;
-    hp = pcolor(ax, x, z, F.T_ax'); set(hp, 'EdgeColor', 'none');
-    set(ax, 'Color', S.land); colormap(ax, S.thermal); clim(ax, Tl);
-    lv = nice_levels_(Pm, 8);
+    hp = pcolor(ax, x, z, F.sig_ax'); set(hp, 'EdgeColor', 'none');
+    set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, Tl);
+    lv = nice_levels_(Pm, 16);
     if ~(Pm > 1e-6), lv = []; end
     if ~isempty(lv)
         contour(ax, x, z, F.Psi_ax', lv(lv > 0), 'k-', 'LineWidth', 0.8);
@@ -55,9 +56,9 @@ for k = 1:2
     else, stp = ' (none)'; end
     xline(ax, F.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
     xlim(ax, [F.r.cape_length / 1e3 - 2, 65]); ylim(ax, [F.r.h_deep 0]);
-    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''), 'letter', char('d' + k - 1), ...
+    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''), ...
             'title', sprintf('%s: overturning on the shoal axis%s', nm{k}, stp));
-    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'T (°C)'; cb.Label.FontSize = S.fs_cb;
+    cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
 end
 ps_save(f, c, 'pf_streamfunction', S);
 end

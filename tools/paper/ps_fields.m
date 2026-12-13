@@ -15,7 +15,8 @@ function F = ps_fields(c, label)
 %   psi    recirculation streamfunction int_0^x V dx' (m^3/s), 0 at the coast
 %   eke_s  surface EKE (m^2/s^2);  eke_bar  depth-mean EKE
 %   T_s    surface T;  dT_s  surface T minus the inflow row's at the same x
-% Shoal-axis section y = y0 (nx x nz): u_ax, w_ax, T_ax, wet_ax, Psi_ax the
+% Shoal-axis section y = y0 (nx x nz): u_ax, w_ax, T_ax, sig_ax (sigma_0,
+%   kg/m^3, as vishoals_still: S as SP, T in situ, TEOS-10), wet_ax, Psi_ax the
 %   overturning -int_{-H}^{z} (u - U/h) dz' (m^2/s)
 % Gates (c.strip, x_line = jet_xs):
 %   Qsb_off, Qsb_on, Qsb_net   shelf-break export through x = x_line between
@@ -41,7 +42,11 @@ if ~c.refresh && isfile(cf)
     S = load(cf, 'F');
     if isfield(S.F, 'stamp') && S.F.stamp == r.stamp && isequal(S.F.span, c.span) ...
             && S.F.Xmax == c.Xmax && S.F.strip == c.strip
-        F = S.F; F.r = r; return;
+        F = S.F;
+        if ~isfield(F, 'sig_ax')                    % older cache: add the density section
+            F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
+        end
+        F.r = r; return;
     end
 end
 fprintf('ps_fields: %s (days %g-%g, %d windows) ... ', label, c.span, numel(r.use)); t0 = tic;
@@ -118,6 +123,7 @@ F.ub = sqrt(mean(s2));
 if r.free_slip, F.Cd = 0; else, F.Cd = (c.kappa / log(0.5 * mean(dzb) / r.z0)) ^ 2; end
 F.PsiE = F.Cd * F.ub ^ 2 / c.f;
 F.QEk = r.tau * (r.Ly - 2 * c.strip * 1e3) / (c.rho0 * c.f) / 1e3;
+F = sig_ax_(F, r);
 save(cf, 'F', '-v7.3');
 F.r = r;
 fprintf('%.0f s\n', toc(t0));
@@ -138,4 +144,23 @@ for k = 1:numel(names)
     if any(strcmp(have, names{k})), n = names{k}; return; end
 end
 error('none of {%s} in %s', strjoin(names, ', '), f);
+end
+
+function F = sig_ax_(F, r)
+% time-mean salinity on the shoal axis over the span's windows, then sigma_0
+% as vishoals_still draws its isopycnals (S practical, T in situ, TEOS-10,
+% lat 35.248 N); a linear EOS where GSW is not on the path
+nx = numel(F.x); nz = numel(F.z); Sx = zeros(nx, nz);
+for m = r.use(:)'
+    Sx = Sx + squeeze(double(ncread(r.favg, 'S', [1 r.j0 1 m], [nx 1 nz 1]))) / numel(r.use);
+end
+T = F.T_ax; Sx(~F.wet_ax) = NaN;
+if exist('gsw_sigma0', 'file')
+    lat = 35.248; p = repmat(gsw_p_from_z(F.z(:)', lat), nx, 1);
+    SA = gsw_SA_from_SP(Sx, p, 0, lat); CT = gsw_CT_from_t(SA, T, p);
+    F.sig_ax = gsw_sigma0(SA, CT);
+else
+    F.sig_ax = 1027 * (1 - 1.7e-4 * (T - 10) + 7.6e-4 * (Sx - 35)) - 1000;
+end
+F.sig_ax(~F.wet_ax) = NaN;
 end

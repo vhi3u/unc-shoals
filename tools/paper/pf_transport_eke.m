@@ -1,69 +1,59 @@
 function pf_transport_eke(varargin)
-% pf_transport_eke(...)   paper figure: offshore transport and shelf EKE against each swept parameter
+% pf_transport_eke(...)   paper figure: offshore transport and shelf EKE across the sweeps
 %
-% One column per sweep (Z_s, L_s, Z_sh, v_0, z_0, tau; c.sweeps), over c.span:
-%   top     transport (mSv):
-%             Q_s       steered transport, the peak over X of the offshore
-%                       transport through the flank gates x = X, y0 - b .. y0
-%                       (filled circles, solid)
-%             Q_sb,off  shelf-break export, offshore cells through x = 47.5 km
-%                       between the strips (triangles)
-%             Q_sb,net  net transport through the same gate (squares, dotted)
-%           cape-only twins open, gray, dashed (Q_s only)
-%   bottom  shelf-mean EKE (cm^2/s^2; x < 47.5 km, between the strips, volume
-%           mean), EKE rebuilt over the span; the bar spans the six
-%           within-window values (steadiness, advisor's note F4). Log axis.
-% PS_R is ringed. Free slip sits at the left of the z_0 axis, labelled f.s.
-% Also writes pf_transport_eke.csv: every number plotted, per run.
-% Options: as ps_config.
+% As the earlier tools/plot_full_scatter_sweeps.m: one square panel per sweep
+% (crest depth, shoal length, inflow, roughness, wind; c.sweeps), each with
+% ONE transport on the left axis (blue, circles) and the shelf-mean EKE on
+% the right (red, squares), time means over c.span. Each panel has its own
+% padded limits, so the change with the parameter is what shows.
+%   'Q'  which transport (default 'Qsb_off'):
+%        'Qsb_off'  offshore export through the shelf-break gate x = 47.5 km
+%                   between the strips (offshore cells, all depths), mSv
+%        'Qs'       steered transport, the peak offshore transport through
+%                   the flank gates (the theory's Q_s), mSv
+%   EKE: shelf mean (x < 47.5 km, between the strips, volume mean), cm^2/s^2.
+% Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
+% Free slip sits at the left of the z_0 axis, labelled f.s.
+% Also writes pf_transport_eke.csv: every gate number, per run.
+% Options: as ps_config, 'Q'.
 
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off'); parse(ip, varargin{:});
+qf = ip.Results.Q;
+qlab = struct('Qsb_off', 'Q_{sb,off} (mSv)', 'Qs', 'Q_s (mSv)');
 c = ps_config(varargin{:}); S = ps_style();
 ns = numel(c.sweeps);
-f = figure('Color', 'w', 'Position', [40 40 1900 820], 'Visible', 'off');
-tl = tiledlayout(f, 2, ns, 'TileSpacing', 'compact', 'Padding', 'compact');
+f = figure('Color', 'w', 'Position', [40 40 1500 1000], 'Visible', 'off');
+tl = tiledlayout(f, 2, 3, 'TileSpacing', 'normal', 'Padding', 'compact');
 rows = {};
 for k = 1:ns
     sw = c.sweeps(k);
-    [v, Q, E, Ew, R] = collect_(c, sw, sw.labels, rows);
-    [~, Qt, Et] = collect_(c, sw, sw.twins, {});
+    [v, Q, E, R] = collect_(c, sw, sw.labels, qf);
     rows = [rows; R]; %#ok<AGROW>
-    fs_x = fs_pos_(sw, v, []);
+    fs_x = fs_pos_(sw, v);
     v(isnan(v)) = fs_x;
-    vt = v;                       % a twin sits at its shoal run's value (its own Z_s, L_s mean nothing)
-    % transport
-    ax = nexttile(tl, k); hold(ax, 'on');
-    ok = isfinite(v) & isfinite(Q(:, 1));
-    plot(ax, v(ok), Q(ok, 1), 'o-', 'Color', S.ref, 'MarkerFaceColor', S.ref, 'LineWidth', S.lw, 'MarkerSize', S.ms, 'DisplayName', 'Q_s');
-    plot(ax, v(ok), Q(ok, 2), '^-', 'Color', [0.80 0.33 0.10], 'MarkerFaceColor', [0.80 0.33 0.10], 'LineWidth', S.lw, ...
-         'MarkerSize', S.ms, 'DisplayName', 'Q_{sb,off}');
-    plot(ax, v(ok), Q(ok, 3), 's:', 'Color', [0.10 0.35 0.70], 'MarkerFaceColor', [0.10 0.35 0.70], 'LineWidth', S.lw, ...
-         'MarkerSize', S.ms - 1, 'DisplayName', 'Q_{sb,net}');
-    okt = isfinite(vt) & isfinite(Qt(:, 1));
-    if any(okt)
-        [~, o] = unique(vt(okt)); vv = vt(okt); qq = Qt(okt, 1);
-        plot(ax, vv(o), qq(o), 'o--', 'Color', S.cape, 'LineWidth', 1.3, 'MarkerSize', S.ms, 'DisplayName', 'Q_s cape only');
-    end
-    ref_ring_(ax, sw, v, Q(:, 1), c, S);
-    yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off');
-    axes_(ax, sw, S, fs_x, '', k == 1, 'Q (mSv)', char('a' + k - 1));
-    if k == 1, legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off'); end
-    % EKE
-    ax = nexttile(tl, ns + k); hold(ax, 'on');
-    ok = isfinite(v) & isfinite(E);
-    lo = cellfun(@(w) min([w; NaN]), Ew); hi = cellfun(@(w) max([w; NaN]), Ew);
-    errorbar(ax, v(ok), E(ok), E(ok) - lo(ok), hi(ok) - E(ok), 'o-', 'Color', S.ref, 'MarkerFaceColor', S.ref, ...
-             'LineWidth', S.lw, 'MarkerSize', S.ms, 'CapSize', 6, 'DisplayName', 'shoal');
-    okt = isfinite(vt) & isfinite(Et);
-    if any(okt)
-        [~, o] = unique(vt(okt)); vv = vt(okt); ee = Et(okt);
-        plot(ax, vv(o), ee(o), 'o--', 'Color', S.cape, 'LineWidth', 1.3, 'MarkerSize', S.ms, 'DisplayName', 'cape only');
-    end
-    ref_ring_(ax, sw, v, E, c, S);
-    set(ax, 'YScale', 'log');
-    axes_(ax, sw, S, fs_x, sprintf('%s (%s)', sw.sym, sw.unit), k == 1, 'shelf EKE (cm^2 s^{-2})', char('a' + ns + k - 1));
-    if k == 1, legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off'); end
+    ok = isfinite(v);
+    ax = nexttile(tl); hold(ax, 'on');
+    yyaxis(ax, 'left');
+    plot(ax, v(ok), Q(ok), '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'MarkerEdgeColor', 'none', ...
+         'LineWidth', S.lw, 'MarkerSize', S.ms);
+    ylim(ax, pad_(Q(ok))); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
+    if mod(k, 3) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
+    yyaxis(ax, 'right');
+    plot(ax, v(ok), E(ok), '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'MarkerEdgeColor', 'none', ...
+         'LineWidth', S.lw, 'MarkerSize', S.ms);
+    ylim(ax, pad_(E(ok))); ax.YAxis(2).Color = S.col_eke;
+    if mod(k, 3) == 0 || k == ns, ylabel(ax, 'shelf EKE (cm^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
+    ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', sw.name);
+    ax.YAxis(1).Color = S.col_Q; ax.YAxis(2).Color = S.col_eke;
+    xaxis_(ax, sw, v(ok), fs_x);
+    grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
+    pbaspect(ax, [1 1 1]);
 end
-title(tl, sprintf('Offshore transport and shelf EKE, time mean days %g-%g', c.span), 'FontSize', S.fs_title, 'FontWeight', 'bold');
+% legend in the free tile
+ax = nexttile(tl); axis(ax, 'off'); hold(ax, 'on');
+h1 = plot(ax, NaN, NaN, '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'LineWidth', S.lw, 'MarkerSize', S.ms);
+h2 = plot(ax, NaN, NaN, '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'LineWidth', S.lw, 'MarkerSize', S.ms);
+legend(ax, [h1 h2], {qlab.(qf), 'shelf EKE (cm^2 s^{-2})'}, 'Location', 'west', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_transport_eke', S);
 if ~isempty(rows)
     T = cell2table(rows, 'VariableNames', {'sweep', 'run', 'value', 'Qs_mSv', 'xx_km', 'Qsb_off_mSv', 'Qsb_on_mSv', ...
@@ -74,8 +64,8 @@ end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function [v, Q, E, Ew, rows] = collect_(c, sw, labels, ~)
-n = numel(labels); v = nan(n, 1); Q = nan(n, 3); E = nan(n, 1); Ew = repmat({[]}, n, 1); rows = {};
+function [v, Q, E, rows] = collect_(c, sw, labels, qf)
+n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1); rows = {};
 for m = 1:n
     if isempty(labels{m}), continue; end
     try
@@ -85,36 +75,36 @@ for m = 1:n
     end
     v(m) = ps_value(F.r, sw.key);
     if F.r.free_slip && strcmp(sw.key, 'z0'), v(m) = NaN; end
-    Q(m, :) = [F.Qs, F.Qsb_off, F.Qsb_net];
-    E(m) = F.eke_shelf * 1e4; Ew{m} = F.eke_win * 1e4;
+    Q(m) = F.(qf); E(m) = F.eke_shelf * 1e4; w = F.eke_win * 1e4;
     rows(end + 1, :) = {sw.key, F.label, v(m), F.Qs, F.xx / 1e3, F.Qsb_off, F.Qsb_on, F.Qsb_net, F.leak, ...
-                        F.Qin, F.Qout, F.QEk, E(m), min(Ew{m}), max(Ew{m}), 100 * F.ub, F.Cd}; %#ok<AGROW>
+                        F.Qin, F.Qout, F.QEk, E(m), min(w), max(w), 100 * F.ub, F.Cd}; %#ok<AGROW>
 end
 end
 
-function x = fs_pos_(sw, v, vt)
+function x = fs_pos_(sw, v)
 x = NaN;
 if strcmp(sw.key, 'z0')
-    w = [v; vt]; w = w(isfinite(w) & w > 0);
+    w = v(isfinite(v) & v > 0);
     if isempty(w), x = 1e-5; else, x = min(w) / 10; end
 end
 end
 
-function ref_ring_(ax, sw, v, y, c, S)
-k = find(strcmp(sw.labels, c.ref), 1);
-if ~isempty(k) && isfinite(v(k)) && isfinite(y(k))
-    plot(ax, v(k), y(k), 'o', 'Color', [0.85 0.1 0.1], 'MarkerSize', S.ms + 7, 'LineWidth', 1.6, 'HandleVisibility', 'off');
-end
+function l = pad_(y)
+y = y(isfinite(y));
+if isempty(y), l = [0 1]; return; end
+d = max(y) - min(y); if d == 0, d = max(abs(y(1)) * 0.1, 1e-3); end
+l = [min(y) - 0.15 * d, max(y) + 0.15 * d];
 end
 
-function axes_(ax, sw, S, fs_x, xl, first, yl, letter)
+function xaxis_(ax, sw, v, fs_x)
 if strcmp(sw.scale, 'log'), set(ax, 'XScale', 'log'); end
-if ~first, yl = ''; end
-ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', sw.name, 'letter', letter);
 if isfinite(fs_x)
-    t = [fs_x, 10 .^ (ceil(log10(fs_x * 5)):0)]; t = t(t <= 0.1);
-    set(ax, 'XTick', t, 'XTickLabel', [{'f.s.'}, arrayfun(@(q) sprintf('10^{%d}', round(log10(q))), t(2:end), 'UniformOutput', false)]);
-    xlim(ax, [fs_x / 2, 0.1]);
+    t = unique([fs_x; v(v > fs_x)])';
+    set(ax, 'XTick', t, 'XTickLabel', [{'f.s.'}, arrayfun(@(q) sprintf('%g', q * 1e3), t(2:end), 'UniformOutput', false)]);
+    xlim(ax, [fs_x / 2, max(v) * 2]); set(ax, 'XTickLabelRotation', 0);
+    xlabel(ax, 'z_0 (mm)', 'FontSize', get(ax.XLabel, 'FontSize'), 'FontWeight', 'bold');
+else
+    d = max(v) - min(v); if d == 0, d = 1; end
+    xlim(ax, [min(v) - 0.1 * d, max(v) + 0.1 * d]);
 end
-grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);
 end
