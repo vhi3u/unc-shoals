@@ -18,7 +18,8 @@ function c = ps_config(varargin)
 %
 % c.sweeps: the paper sweep's one-at-a-time sweeps about PS_R
 % (src/sweep/params_paper_sweep.toml), each with its cape-only twins
-% ('' = none). c.cache: per-run .mat files of the reduced fields (ps_fields).
+% ('' = none). c.cache: per-run .mat files of the reduced fields (ps_fields),
+% kept out of the figure folder, in <root>/../paper_cache/<cluster>/span<from>-<to>.
 
 ip = inputParser; ip.KeepUnmatched = true;
 here = fileparts(mfilename('fullpath'));
@@ -33,6 +34,7 @@ addParameter(ip, 'strip', 20);
 addParameter(ip, 'Xmax', 90);
 addParameter(ip, 'eps', 0.645);
 addParameter(ip, 'refresh', false);
+addParameter(ip, 'cache', '');          % per-run cache folder ('' = beside sweep_output)
 addParameter(ip, 'pdf', true);          % false: PNG only (quick drafts; PF_PDF=0)
 addParameter(ip, 'exclude', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'});
 parse(ip, varargin{:});
@@ -40,7 +42,11 @@ c = ip.Results;
 c.repo = char(java.io.File(repo).getCanonicalPath());
 if isempty(c.outdir), c.outdir = fullfile(c.repo, 'plots', c.cluster); end
 if ~isfolder(c.outdir), mkdir(c.outdir); end
-c.cache = fullfile(c.outdir, 'cache');
+% the per-run cache lives beside sweep_output (scratch on Derecho), not with
+% the figures: <root>/../paper_cache/<cluster>/span<from>-<to>
+if isempty(c.cache)
+    c.cache = fullfile(fileparts(c.root), 'paper_cache', c.cluster, sprintf('span%g-%g', c.span));
+end
 if ~isfolder(c.cache), mkdir(c.cache); end
 c.toml = fullfile(c.repo, 'src', 'sweep', ['params_' c.cluster '.toml']);
 c.ref = 'PS_R'; c.ref_cape = 'PS_cape';

@@ -8,7 +8,7 @@
 # which runs the call in MATLAB from tools/ with cmocean, pmkmp, GSW and
 # tools/paper on the path, and logs to LOGDIR/<name>.log (also shown on screen).
 # Returns MATLAB's exit status, so a failed figure is reported as failed.
-# REFRESH=1 in the environment rebuilds the per-run cache (plots/<cluster>/cache);
+# REFRESH=1 in the environment rebuilds the per-run cache (sweep_output/../paper_cache);
 # PF_ROOT=<dir> reads sweep_output from <dir> instead of Derecho scratch.
 # PF_SPAN="<from> <to>" (days) averages over that span; output in plots/<cluster>/span<from>-<to>.
 CLUSTER="${1:-paper_sweep}"
@@ -16,8 +16,7 @@ PAPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLDIR="$(dirname "$PAPER_DIR")"
 REPO="$(dirname "$TOOLDIR")"
 # PF_SPAN="45 50": average over those days instead of the default 20-50; the
-# figures (and their cache) then go to plots/<cluster>/span45-50, beside the
-# default ones.
+# figures then go to plots/<cluster>/span45-50, beside the default ones.
 OUTDIR="${REPO}/plots/${CLUSTER}"
 if [ -n "${PF_SPAN:-}" ]; then
     read -r PF_S0 PF_S1 <<< "${PF_SPAN}"

@@ -17,12 +17,12 @@ function pf_theory(varargin)
 %        Q_Ek / Q_s(tau = 0), the Ekman transport against the geometric
 %        steering of the same geometry (in place of Zhao's Q_Ek / Q_eddy:
 %        the unforced exchange here is the steering, not eddies).
-% Writes pf_theory.png/.pdf and pf_theory.csv; steering_test's own figure and
-% table go to <outdir>/aux.
+% Writes pf_theory.png/.pdf; steering_test's own figure and
+% table go to the cache folder (c.cache/steering_test).
 % Options: as ps_config.
 
 c = ps_config(varargin{:}); S = ps_style();
-aux = fullfile(c.outdir, 'aux'); if ~isfolder(aux), mkdir(aux); end
+aux = fullfile(c.cache, 'steering_test'); if ~isfolder(aux), mkdir(aux); end   % scratch, not the figure folder
 keys = {'Zs', 'Ls', 'Zsh', 'v0', 'z0'};
 sw = c.sweeps(ismember({c.sweeps.key}, keys));
 labs = {}; grp = {};
@@ -37,7 +37,6 @@ T.sweep = repmat({''}, height(T), 1);
 for k = 1:height(T)
     j = find(strcmp(labs, T.run{k}), 1); if ~isempty(j), T.sweep{k} = grp{j}; end
 end
-writetable(T, fullfile(c.outdir, 'pf_theory.csv'));
 
 f = figure('Color', 'w', 'Position', [40 40 1700 470], 'Visible', 'off');
 tl = tiledlayout(f, 1, 4, 'TileSpacing', 'compact', 'Padding', 'compact');

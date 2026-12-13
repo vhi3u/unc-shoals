@@ -19,8 +19,9 @@ PF_PDF=0 bash tools/paper/run_pf_<name>.sh         # PNG only, for quick drafts
 Everything goes to `plots/<cluster>/`:
 - `pf_<name>.png` (300 dpi) and `.pdf`;
 - `logs/pf_<name>.log`, one per figure, and `logs/run_paper_figs.log`, the suite summary;
-- `cache/<run>.mat`, the reduced fields of each run;
-- `aux/`, helper output (vishoals_still, steering_test).
+- nothing else: the per-run cache (and steering_test's helper output) is kept in
+  `sweep_output/../paper_cache/<cluster>/span<from>-<to>/` on scratch.
+  `PF_SPAN="45 50"` puts the figures in `plots/<cluster>/span45-50/`.
 
 The suite carries on past a failed figure. It ends with the list of figures to rerun.
 
@@ -28,16 +29,16 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 
 | script | what it shows |
 | --- | --- |
-| `pf_bathymetry` | the reference bottom (PS_R): a 3-D view from offshore with land and the cape in sand, and beside it the section along the shoal axis with the shoal hatched and Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
-| `pf_plan_view` | spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
+| `pf_bathymetry` | not in the suite (done); the reference bottom (PS_R): a 3-D view from offshore with land and the cape in sand, and beside it the section along the shoal axis with the shoal hatched and Z_s, the tip depth, L_s and Z_sh marked. It's drawn from the sweep table, so it needs no model output. |
+| `pf_plan_view` | not in the suite (done); spare: plan view of the reference bottom with the strips and every gate (needs no model output) |
 | `pf_reference_still` | PS_R, last daily snapshot: surface over the x-z transect, T, S, u, v, Ro, KE (vishoals' full panel at paper fonts), a few σ₀ isopycnals |
 | `pf_streamfunction` | PS_R and PS_cape: the recirculation ψ(x, y) and their difference; overturning Ψ(x, z) on the shoal axis over σ₀ (cmocean dense) |
 | `pf_cross_shelf_u` | depth-mean u for the Z_s and L_s sweeps; ∫u dz against y at the shelf break (the old Fig. 3 layout, `ps_sweep_maps`) |
-| `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`; also writes a `.csv` of every gate) |
+| `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
 | `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales (`ps_sweep_maps` layout) |
 | `pf_theory` | predicted against measured Q_s and x_× (ε held at 0.645); wind-driven export against Q_Ek; EKE against Q_Ek/Q_s |
-| `pf_upwelling` | surface ΔT against the inflow, and w with isotherms on the shoal axis |
+| `pf_upwelling` | not in the suite (not used); surface ΔT against the inflow, and w with isotherms on the shoal axis |
 | `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
 
 Time means are over days 20–50 (`'span'`), the six 5-day windows. EKE is

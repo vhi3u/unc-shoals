@@ -14,7 +14,6 @@ function pf_transport_eke(varargin)
 %   EKE: shelf mean (x < 47.5 km, between the strips, volume mean), cm^2/s^2.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
-% Also writes pf_transport_eke.csv: every gate number, per run.
 % Options: as ps_config, 'Q'.
 
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off'); parse(ip, varargin{:});
@@ -24,11 +23,9 @@ c = ps_config(varargin{:}); S = ps_style();
 ns = numel(c.sweeps);
 f = figure('Color', 'w', 'Position', [40 40 1500 1000], 'Visible', 'off');
 tl = tiledlayout(f, 2, 3, 'TileSpacing', 'normal', 'Padding', 'compact');
-rows = {};
 for k = 1:ns
     sw = c.sweeps(k);
-    [v, Q, E, R] = collect_(c, sw, sw.labels, qf);
-    rows = [rows; R]; %#ok<AGROW>
+    [v, Q, E] = collect_(c, sw, sw.labels, qf);
     fs_x = fs_pos_(sw, v);
     v(isnan(v)) = fs_x;
     ok = isfinite(v);
@@ -55,17 +52,11 @@ h1 = plot(ax, NaN, NaN, '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'Lin
 h2 = plot(ax, NaN, NaN, '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'LineWidth', S.lw, 'MarkerSize', S.ms);
 legend(ax, [h1 h2], {qlab.(qf), 'shelf EKE (cm^2 s^{-2})'}, 'Location', 'west', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_transport_eke', S);
-if ~isempty(rows)
-    T = cell2table(rows, 'VariableNames', {'sweep', 'run', 'value', 'Qs_mSv', 'xx_km', 'Qsb_off_mSv', 'Qsb_on_mSv', ...
-        'Qsb_net_mSv', 'leak_mSv', 'Qin_mSv', 'Qout_mSv', 'QEk_mSv', 'eke_shelf_cm2s2', 'eke_win_min', 'eke_win_max', 'ub_cms', 'Cd'});
-    writetable(T, fullfile(c.outdir, 'pf_transport_eke.csv'));
-    disp(T);
-end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function [v, Q, E, rows] = collect_(c, sw, labels, qf)
-n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1); rows = {};
+function [v, Q, E] = collect_(c, sw, labels, qf)
+n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1);
 for m = 1:n
     if isempty(labels{m}), continue; end
     try
@@ -75,9 +66,7 @@ for m = 1:n
     end
     v(m) = ps_value(F.r, sw.key);
     if F.r.free_slip && strcmp(sw.key, 'z0'), v(m) = NaN; end
-    Q(m) = F.(qf); E(m) = F.eke_shelf * 1e4; w = F.eke_win * 1e4;
-    rows(end + 1, :) = {sw.key, F.label, v(m), F.Qs, F.xx / 1e3, F.Qsb_off, F.Qsb_on, F.Qsb_net, F.leak, ...
-                        F.Qin, F.Qout, F.QEk, E(m), min(w), max(w), 100 * F.ub, F.Cd}; %#ok<AGROW>
+    Q(m) = F.(qf); E(m) = F.eke_shelf * 1e4;
 end
 end
 
