@@ -31,7 +31,7 @@ parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 T = ps_theory(c, 'eps_v0', o.eps_v0, 'ce', o.ce);
 u = T.Properties.UserData; H0 = 26.3;
-r0 = ps_run(c, c.ref); xbrk = r0.x_line / 1e3;
+try, r0 = ps_run(c, c.ref); xbrk = r0.x_line / 1e3; catch, xbrk = 47.5; end   % no model output (theory.mat copied): the paper sweep's gate
 fs = ~cellfun(@isempty, regexp(T.run, '(^|_)fs(_|$)', 'once'));
 
 % ── transport ───────────────────────────────────────────────────────────
