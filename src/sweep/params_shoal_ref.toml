@@ -1,0 +1,76 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SHOAL_REF: the old reference shoal under the paper sweep's rules
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# One run (2026-12-14). The old parametric bathymetry's reference shoal
+# (cluster_Fnnie_1_19/Zs5_Ls40k: attached to the coast, crest at -5 m, 40 km
+# long, alongshore Gaussian sigma 8 km, shelf -25 m, shelf break at 63.5 km),
+# with everything that is not bathymetry taken from paper_sweep2's PS_R:
+#   drag     partial cells (min_frac 0.5), log-law drag per bottom cell,
+#            z0 = 2.5e-4, offshore free slip (drag on the shelf only)
+#   numerics dx = 250 m, dz = 1 m, nu4 = 9e4, bounded tracers
+#   water    summer stratification (strat_scale_T 8.59, as PS_R)
+#   bounds   open south/north (Flather, transport pinned at Q_in; inflow strip
+#            12 h; north strip u, T, S with v free), open east with the 40 km
+#            nudging strip (x > 80 km here)
+# and v0 = 0.10 m/s (PS_R 0.075; the old runs 0.2 set, ~0.065 delivered by the
+# periodic strip).
+#
+# WHY. The old periodic runs filled with lee eddies and the open twin at 500 m
+# (width_obc B_narrow_open_500) stayed steady; the cape runs, open, have eddies.
+# The open/periodic pair differed only in open_y, but the open run also had
+# coarse resolution, no nu4, drag on the offshore floor and a fast (0.2 m/s)
+# pinned flow. This is the old shoal with the cape runs' settings, so it reads
+# directly against PS_R and the paper sweep.
+#
+# DOMAIN. Lx = 120 km (the old 150 km is not needed with the east strip: 16.5
+# km of deep water between the break and the strip, PS_R has 7.5), Ly = 160 km
+# with the shoal at y = 60 km, as PS_R: 40 km of inflow before the shoal's
+# Gaussian, 80 km of wake before the north strip. The shoal's taper ends 0.6 km
+# short of the shelf break, as in the old reference (a warning is logged).
+# No cape dye: it needs the cape bathymetry.
+#
+# Submit:  bash src/sweep/submit_shoal_ref.sh   (run, then its animation)
+# Output:  sweep_output/shoal_ref/; logs out/sweep/shoal_ref/.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "SR_Zs5_Ls40k_v010"
+bathy = "param"
+Zs = -5.0
+shoal_length = 40000.0
+sigma = 8000.0
+Zsh = -25.0
+shelf_break_end = 12000.0
+rise_mid = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 120000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 40000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 90000.0
+kappa4 = 0.0
