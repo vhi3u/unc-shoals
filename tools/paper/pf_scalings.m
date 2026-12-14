@@ -5,13 +5,14 @@ function pf_scalings(varargin)
 %   (a) flank gate: model Q_s against the steering prediction Q_s,pred (no
 %       Ekman term: Q_s is depth-integrated, the Ekman transport is not in it)
 %   (b) the share of the steered water that leaves at the shelf break,
-%       Q_sb,off / Q_s, against the gap from the obstacle's offshore end to the
-%       shelf break in deformation radii, (x_break - x_tip) / Ld_0. Fit
-%           Q_sb,off / Q_s = A exp(-k gap / Ld_0)
-%       over the no-wind, no-slip runs (log-linear least squares). Wind and
-%       free-slip runs are drawn but not fitted. Semi-log y, so the fit is a line.
-%   (c) shelf break: model Q_sb,off against the chain Q_s,pred A exp(-k gap / Ld_0):
-%       geometry, inflow and the initial stratification only (2 fitted constants)
+%       Q_sb,off / Q_s, against the gap from the ridge's offshore end x_end
+%       (ps_steering) to the shelf break in deformation radii, d = (x_break -
+%       x_end) / Ld_0. One constant: share = exp(-k d), 1 when the ridge reaches
+%       the break (a free fit gave A = 1.02); k by least squares in log over the
+%       no-wind, no-slip runs. Semi-log y, so the fit is a line.
+%   (c) shelf break: model Q_sb,off against Q_s,pred exp(-k d) + Q_Ek,b, the
+%       Ekman transport over the flank length b (the wind runs' excess over the
+%       share was 0.97-1.06 Q_Ek,b for the shoal runs, no constant fitted)
 % pf_scaling_energy (1 x 2):
 %   (a) baroclinic C_BC against barotropic C_BT (mW/m^2, log-log, 1:1): which
 %       conversion feeds the eddies, run by run
@@ -35,36 +36,38 @@ try, r0 = ps_run(c, c.ref); xbrk = r0.x_line / 1e3; catch, xbrk = 47.5; end   % 
 fs = ~cellfun(@isempty, regexp(T.run, '(^|_)fs(_|$)', 'once'));
 
 % ── transport ───────────────────────────────────────────────────────────
-gap = xbrk - T.x_tip_km;                         % km
-xg = gap * 1e3 ./ T.Ld0;                         % gap / Ld_0
+G = ps_steering(c, T.run);
+gap = xbrk - G.x_end;                            % km
+xg = gap * 1e3 ./ T.Ld0;                         % d = gap / Ld_0
 fr = T.Q ./ T.Qs;
 fit = T.tau == 0 & ~fs & isfinite(xg) & fr > 0 & isfinite(fr);
-p = polyfit(xg(fit), log(fr(fit)), 1); k = -p(1); A = exp(p(2));
-Qsb_pred = T.Qs_pred .* A .* exp(-k * xg);
-fprintf('pf_scalings: shelf-break share Q_sb,off/Q_s = %.3g exp(-%.3g gap/Ld_0), fitted on %d runs (no wind, no slip);\n', A, k, nnz(fit));
-fprintf('  e-folding gap %.2f Ld_0 = %.1f km (median Ld_0 %.1f km); x_break %.1f km\n', 1 / k, median(T.Ld0(fit)) / 1e3 / k, ...
-        median(T.Ld0(fit)) / 1e3, xbrk);
-fprintf('  rms log10 error: Q_s vs Q_s,pred %.2f (no wind %.2f); share vs fit %.2f; Q_sb,off vs chain %.2f (no wind %.2f)\n', ...
-        rmsl_(T.Qs_pred, T.Qs), rmsl_(T.Qs_pred(T.tau == 0), T.Qs(T.tau == 0)), rmsl_(A * exp(-k * xg(fit)), fr(fit)), ...
-        rmsl_(Qsb_pred, T.Q), rmsl_(Qsb_pred(T.tau == 0), T.Q(T.tau == 0)));
-fprintf('\n  %-14s %6s %5s %6s %6s %6s %6s | %7s %7s | %7s %7s\n', 'run', 'tau', 'fit', 'gap', 'gap/Ld', 'off/s', 'fit', ...
-        'Q_s', 'Qs_prd', 'Qsb_off', 'chain');
+k = -(xg(fit) \ log(fr(fit)));                  % share = exp(-k d), through 1 at d = 0
+pf = polyfit(xg(fit), log(fr(fit)), 1);
+Qsb_pred = T.Qs_pred .* exp(-k * xg) + T.QEk_b;
+fprintf('pf_scalings: shelf-break share Q_sb,off/Q_s = exp(-%.3g d), d = (x_break - x_end)/Ld_0, on %d runs (no wind, no slip)\n', k, nnz(fit));
+fprintf('  e-folding %.2f Ld_0 = %.1f km (median Ld_0 %.1f km); x_break %.1f km. Free fit: %.3g exp(-%.3g d)\n', 1 / k, ...
+        median(T.Ld0(fit)) / 1e3 / k, median(T.Ld0(fit)) / 1e3, xbrk, exp(pf(2)), -pf(1));
+fprintf('  rms log10 error: Q_s vs Q_s,pred %.3f (no wind %.3f); share vs exp(-k d) %.3f; Q_sb,off vs chain %.3f (no wind %.3f, wind %.3f)\n', ...
+        rmsl_(T.Qs_pred, T.Qs), rmsl_(T.Qs_pred(T.tau == 0), T.Qs(T.tau == 0)), rmsl_(exp(-k * xg(fit)), fr(fit)), ...
+        rmsl_(Qsb_pred, T.Q), rmsl_(Qsb_pred(T.tau == 0), T.Q(T.tau == 0)), rmsl_(Qsb_pred(T.tau ~= 0), T.Q(T.tau ~= 0)));
+fprintf('\n  %-14s %6s %5s %6s %6s %6s %6s | %7s %7s | %7s %7s %7s\n', 'run', 'tau', 'fit', 'gap', 'd', 'off/s', 'exp', ...
+        'Q_s', 'Qs_prd', 'Qsb_off', 'QEk_b', 'chain');
 for j = 1:height(T)
-    fprintf('  %-14s %6.3f %5d %6.1f %6.2f %6.2f %6.2f | %7.1f %7.1f | %7.1f %7.1f\n', T.run{j}, T.tau(j), fit(j), gap(j), xg(j), ...
-            fr(j), A * exp(-k * xg(j)), T.Qs(j), T.Qs_pred(j), T.Q(j), Qsb_pred(j));
+    fprintf('  %-14s %6.3f %5d %6.1f %6.2f %6.2f %6.2f | %7.1f %7.1f | %7.1f %7.1f %7.1f\n', T.run{j}, T.tau(j), fit(j), gap(j), xg(j), ...
+            fr(j), exp(-k * xg(j)), T.Qs(j), T.Qs_pred(j), T.Q(j), T.QEk_b(j), Qsb_pred(j));
 end
 
 f = figure('Color', 'w', 'Position', [40 40 1850 600], 'Visible', 'off');
 tl = tiledlayout(f, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 ps_scatter(nexttile(tl), T, T.Qs_pred, T.Qs, S, c, 'Q_{s,pred} (mSv)', 'Q_s, model (mSv)', 'Flank gate', 'legend', true);
 ax = nexttile(tl);
-ps_scatter(ax, T, xg, fr, S, c, '(x_{break} - x_{tip}) / L_d', 'Q_{sb,off} / Q_s', 'Share leaving the shelf', 'oneone', false);
+ps_scatter(ax, T, xg, fr, S, c, '(x_{break} - x_{end}) / L_d', 'Q_{sb,off} / Q_s', 'Share leaving the shelf', 'oneone', false);
 xs = linspace(0, max(xg(isfinite(xg))) * 1.1, 100);
-plot(ax, xs, A * exp(-k * xs), 'k--', 'LineWidth', 1.4, 'HandleVisibility', 'off');
+plot(ax, xs, exp(-k * xs), 'k--', 'LineWidth', 1.4, 'HandleVisibility', 'off');
 set(ax, 'YScale', 'log'); xlim(ax, [0 xs(end)]); axis(ax, 'square');
-text(ax, 0.97, 0.95, sprintf('%.2f exp(-%.2f gap/L_d)', A, k), 'Units', 'normalized', 'HorizontalAlignment', 'right', ...
+text(ax, 0.97, 0.95, sprintf('exp(-%.2f d)', k), 'Units', 'normalized', 'HorizontalAlignment', 'right', ...
      'VerticalAlignment', 'top', 'FontSize', S.fs_text);
-ps_scatter(nexttile(tl), T, Qsb_pred, T.Q, S, c, 'Q_{s,pred} A e^{-k gap/L_d} (mSv)', 'Q_{sb,off}, model (mSv)', 'Shelf break');
+ps_scatter(nexttile(tl), T, Qsb_pred, T.Q, S, c, 'Q_{s,pred} e^{-k d} + Q_{Ek,b} (mSv)', 'Q_{sb,off}, model (mSv)', 'Shelf break');
 ps_save(f, c, 'pf_scaling_transport', S);
 
 % ── energy ──────────────────────────────────────────────────────────────

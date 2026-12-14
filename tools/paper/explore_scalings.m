@@ -1,22 +1,23 @@
 function explore_scalings(varargin)
-% explore_scalings(...)   try scaling variants for the shelf-break export, the
-% steering under wind and the EKE, all from the caches (ps_theory, steering_test
-% CSVs, ps_fields): nothing is recomputed. Not a paper figure: a log to choose from.
+% explore_scalings(...)   round 2: try scaling variants from the caches (ps_theory,
+% steering_test CSVs, ps_fields); nothing from the model output is re-read.
+% Not a paper figure: a log to choose from.
 %
-% A  shelf-break share Q_sb,off / Q_s = A exp(-k d): d from the tip or the
-%    ridge end to the shelf break, in km or in Ld_0; fitted on the no-wind,
-%    no-slip runs. The wind runs' excess over the fit, against tau and Q_Ek.
-% B  steering: Q_s against Q_up at the MEASURED crossing point (does steering
-%    hold under wind once the crossing point is right?), and how far the
-%    predicted crossing point is off, against tau and v0.
-% C  EKE: candidates with fitted constants, rms log10 error of sqrt(EKE):
-%      const     one value for all runs
-%      shear     C v0^2 delta
-%      flush     rho0 H0 EKE = C P L / v0           (P = C_BT + C_BC)
-%      drag      rho0 C_d EKE^(3/2) = C P
-%      both      P / rho0 = a H0 EKE v0 / L + b C_d EKE^(3/2)   (a, b fitted)
-%      free      log EKE = c0 + c1 log P + c2 log v0 + c3 log C_d (no-slip runs)
-% Figure plots/<cluster>/explore/explore_scalings{,_wake}.png, 2 x 3.
+% Round 1 (2026-12-14) found: share = Q_sb,off / Q_s ~ exp(-d / 0.83 Ld) with d
+% from the ridge END (A = 1.02); wind excess ~ Q_Ek,b; EKE best by flushing
+% (rho0 H0 EKE = C P L / v0), drag a 2 % sink; steering under wind overpredicts
+% even at the measured crossing point.
+%
+% A  share: exp(-k d) with A = 1, d from the ridge end, the crossing point, or
+%    end and crossing point together; residuals against v0, C_d, tau. Wind
+%    excess / Q_Ek,b.
+% B  steering: the eps each run needs, eps_req = 1 - h_ridge/H at the measured
+%    crossing point (the rule steering_test uses), against v0 and tau, and the
+%    share of Q_up(xx_meas) that is steered, Q_s / Q_up(xx_meas).
+% C  EKE: flushing with v0, and with the box-mean alongshore speed Vbar
+%    (the speed that actually carries the eddies out); P / v0 and P / Vbar per
+%    run (constant = the production scales with the flow, EKE set by geometry).
+% Figure plots/<cluster>/explore/explore2{,_wake}.png, 2 x 3.
 % Options: as ps_config, and 'eke' ('shelf' or 'wake').
 
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'eke', 'shelf'); parse(ip, varargin{:}); o = ip.Results;
@@ -26,137 +27,128 @@ u = T.Properties.UserData; H0 = 26.3; L = u.Lbox; n = height(T);
 try, r0 = ps_run(c, c.ref); xbrk = r0.x_line / 1e3; catch, xbrk = 47.5; end
 fs = ~cellfun(@isempty, regexp(T.run, '(^|_)fs(_|$)', 'once'));
 if strcmp(o.eke, 'wake'), em = T.eke_wake; sfx = '_wake'; else, em = T.eke; sfx = ''; end
+G = ps_steering(c, T.run);
 
-% ── steering CSVs and per-run fields ────────────────────────────────────
-[xend, xxm, qupm, pin] = deal(nan(n, 1));
-D = dir(fullfile(c.cache, 'steering_test', sprintf('steering_test_%s_v*.csv', c.cluster)));
-for d = D'
-    R = readtable(fullfile(d.folder, d.name), 'TextType', 'char');
-    for j = 1:height(R)
-        rj = R.run{j};
-        k = find(cellfun(@(t) strcmp(rj, t) || endsWith(rj, ['/' t]) || endsWith(rj, ['_' t]), T.run), 1);
-        if isempty(k), continue; end
-        xend(k) = R.x_end_km(j); xxm(k) = R.xx_meas_km(j); qupm(k) = R.Qup_at_xx_mSv(j);
-        p = R.pinned_at_tip(j); if iscell(p), p = strcmpi(p{1}, 'true'); end; pin(k) = double(p);
-    end
-end
-fprintf('explore_scalings: %d steering CSVs; %d runs matched\n', numel(D), nnz(isfinite(xxm)));
-Cd = nan(n, 1);
+% per run: C_d, box-mean alongshore speed, eps_req
+[Cd, Vb, ereq] = deal(nan(n, 1));
 for k = 1:n
-    try, q = ps_fields(c, T.run{k}); Cd(k) = q.Cd; catch, end
+    try
+        q = ps_fields(c, T.run{k}); r = q.r; Cd(k) = q.Cd;
+        ix = q.x < r.x_line; jy = q.y >= c.strip * 1e3 & q.y <= r.Ly - c.strip * 1e3;
+        V = q.V(ix, jy); h = q.h(ix, jy); ok = isfinite(V) & h > 0;
+        Vb(k) = sum(V(ok)) / sum(h(ok));
+    catch err, fprintf('  %s: no fields (%s)\n', T.run{k}, err.message);
+    end
+    try, ereq(k) = eps_at_(ps_bottom(c, T.run{k}), c, G.xx_meas(k)); catch err, fprintf('  %s: no eps_req (%s)\n', T.run{k}, err.message); end
 end
 
-% ── A: shelf-break share ────────────────────────────────────────────────
+% ── A: share ────────────────────────────────────────────────────────────
 fr = T.Q ./ T.Qs;
 fit = T.tau == 0 & ~fs & fr > 0 & isfinite(fr);
-dist = {'tip, km', xbrk - T.x_tip_km; 'tip, Ld', (xbrk - T.x_tip_km) * 1e3 ./ T.Ld0; ...
-        'end, km', xbrk - xend; 'end, Ld', (xbrk - xend) * 1e3 ./ T.Ld0};
-fprintf('\nA. SHARE Q_sb,off/Q_s = A exp(-k d), fitted on %d no-wind no-slip runs\n', nnz(fit));
-fprintf('  %-9s %6s %7s %9s %7s %7s\n', 'd', 'A', 'k', 'e-fold', 'rms', 'R^2');
-best = 1; bestr = Inf; P_ = cell(4, 1);
-for v = 1:4
-    x = dist{v, 2}; ok = fit & isfinite(x);
-    if nnz(ok) < 3 || numel(unique(x(ok))) < 2, fprintf('  %-9s too few runs\n', dist{v, 1}); P_{v} = [NaN NaN]; continue; end
-    p = polyfit(x(ok), log(fr(ok)), 1); P_{v} = p;
-    res = log(fr(ok)) - polyval(p, x(ok)); R2 = 1 - sum(res .^ 2) / sum((log(fr(ok)) - mean(log(fr(ok)))) .^ 2);
-    e = sqrt(mean((res / log(10)) .^ 2));
-    fprintf('  %-9s %6.3f %7.3f %9.2f %7.3f %7.2f\n', dist{v, 1}, exp(p(2)), -p(1), -1 / p(1), e, R2);
-    if e < bestr, bestr = e; best = v; end
+D = {'end', (xbrk - G.x_end) * 1e3 ./ T.Ld0; 'xx', (xbrk - G.xx_meas) * 1e3 ./ T.Ld0; ...
+     'end+xx/2', ((xbrk - G.x_end) + 0.5 * (G.x_end - G.xx_meas)) * 1e3 ./ T.Ld0};
+fprintf('\nA. SHARE Q_sb,off/Q_s = exp(-k d), d in Ld_0, fitted on %d no-wind no-slip runs\n', nnz(fit));
+fprintf('  %-9s %7s %9s %7s %7s | free: %6s %7s %7s\n', 'd from', 'k', 'e-fold', 'rms', 'R^2', 'A', 'k', 'rms');
+K = nan(3, 1);
+for v = 1:3
+    x = D{v, 2}; ok = fit & isfinite(x);
+    K(v) = -(x(ok) \ log(fr(ok)));
+    res = log(fr(ok)) + K(v) * x(ok); R2 = 1 - sum(res .^ 2) / sum((log(fr(ok)) - mean(log(fr(ok)))) .^ 2);
+    p = polyfit(x(ok), log(fr(ok)), 1); rf = log(fr(ok)) - polyval(p, x(ok));
+    fprintf('  %-9s %7.3f %9.2f %7.3f %7.2f | %12.3f %7.3f %7.3f\n', D{v, 1}, K(v), 1 / K(v), rmsl_(exp(-K(v) * x(ok)), fr(ok)), R2, ...
+            exp(p(2)), -p(1), sqrt(mean((rf / log(10)) .^ 2)));
 end
-xb = dist{best, 2}; pb = P_{best};
-frf = exp(polyval(pb, xb));
-exc = T.Q - frf .* T.Qs;                          % mSv above the fit
-fprintf('  best: d = %s. Every run (excess = Q_sb,off - fit x Q_s, mSv):\n', dist{best, 1});
-fprintf('  %-14s %6s %3s %6s %6s %6s %6s | %7s %7s %7s\n', 'run', 'tau', 'fs', 'd_tip', 'd_end', 'off/s', 'fit', 'excess', 'QEk', 'QEk_b');
+d = D{1, 2}; shf = exp(-K(1) * d); res = log10(fr ./ shf);
+fprintf('  d from the end. Residual log10(share / fit) against v0, C_d, tau; excess Q_sb,off - fit Q_s against Q_Ek,b:\n');
+fprintf('  %-14s %6s %6s %6s %6s %6s %6s %7s | %7s %7s %6s\n', 'run', 'tau', 'v0', 'C_d', 'd', 'share', 'fit', 'resid', 'excess', 'QEk_b', 'ratio');
 for k = 1:n
-    fprintf('  %-14s %6.3f %3d %6.1f %6.1f %6.2f %6.2f | %7.2f %7.2f %7.2f\n', T.run{k}, T.tau(k), fs(k), xbrk - T.x_tip_km(k), ...
-            xbrk - xend(k), fr(k), frf(k), exc(k), T.QEk(k), T.QEk_b(k));
+    ex = T.Q(k) - shf(k) * T.Qs(k);
+    fprintf('  %-14s %6.3f %6.3f %6.4f %6.2f %6.2f %6.2f %7.3f | %7.2f %7.2f %6.2f\n', T.run{k}, T.tau(k), T.v0(k), Cd(k), d(k), ...
+            fr(k), shf(k), res(k), ex, T.QEk_b(k), ex / T.QEk_b(k));
 end
-w = T.tau ~= 0 & isfinite(exc);
-if nnz(w) >= 2
-    bt = T.tau(w) \ exc(w);
-    fprintf('  wind excess ~ %.3g x tau mSv/(N/m^2) (through 0); excess / QEk: %s\n', bt, sprintf('%.2g ', exc(w) ./ T.QEk(w)));
-end
+for vv = unique(T.v0(fit))', s = fit & T.v0 == vv; fprintf('  v0 = %.3f: mean residual %+.3f (%d runs)\n', vv, mean(res(s)), nnz(s)); end
+fprintf('  free slip: mean residual %+.3f\n', mean(res(fs & T.tau == 0), 'omitnan'));
 
 % ── B: steering ─────────────────────────────────────────────────────────
-fprintf('\nB. STEERING. Q_s against Q_up at the measured crossing point xx_meas (steering holds if equal)\n');
-fprintf('  %-14s %6s %6s %4s %6s %6s %6s | %7s %7s %7s\n', 'run', 'tau', 'v0', 'pin', 'x_tip', 'xx_me', 'xx_pr', 'Q_s', 'Qup(me)', 'Qs_prd');
+eu = min(c.eps * T.v0 / 0.075, 0.99);
+fprintf('\nB. STEERING. eps_req = 1 - h_ridge/H at the measured crossing point; eps used = %.3f v0/0.075 (cap 0.99)\n', c.eps);
+fprintf('  %-14s %6s %6s %4s %7s %7s %7s | %7s %7s %7s\n', 'run', 'tau', 'v0', 'pin', 'xx_me', 'eps_req', 'eps_use', 'Q_s', 'Qup(me)', 'steered');
 for k = 1:n
-    fprintf('  %-14s %6.3f %6.3f %4d %6.1f %6.1f %6.1f | %7.1f %7.1f %7.1f\n', T.run{k}, T.tau(k), T.v0(k), pin(k), T.x_tip_km(k), ...
-            xxm(k), T.xx_pred_km(k), T.Qs(k), qupm(k), T.Qs_pred(k));
+    fprintf('  %-14s %6.3f %6.3f %4d %7.1f %7.3f %7.3f | %7.1f %7.1f %7.2f\n', T.run{k}, T.tau(k), T.v0(k), G.pinned(k), G.xx_meas(k), ...
+            ereq(k), eu(k), T.Qs(k), G.Qup_me(k), T.Qs(k) / G.Qup_me(k));
 end
-nw = T.tau == 0; wd = T.tau ~= 0;
-fprintf('  rms log10: Q_s vs Qup(xx_meas) no wind %.3f, wind %.3f; Q_s vs Qs_pred no wind %.3f, wind %.3f\n', ...
-        rmsl_(qupm(nw), T.Qs(nw)), rmsl_(qupm(wd), T.Qs(wd)), rmsl_(T.Qs_pred(nw), T.Qs(nw)), rmsl_(T.Qs_pred(wd), T.Qs(wd)));
-fprintf('  xx_pred - xx_meas (km): no wind mean %.2f (sd %.2f); wind %s\n', mean(T.xx_pred_km(nw) - xxm(nw), 'omitnan'), ...
-        std(T.xx_pred_km(nw) - xxm(nw), 'omitnan'), sprintf('%.1f ', T.xx_pred_km(wd) - xxm(wd)));
+sh = ~T.cape_only & T.tau == 0 & ~fs; ca = T.cape_only & T.tau == 0 & ~fs;
+for vv = unique(T.v0)'
+    fprintf('  v0 = %.3f: eps_req shoal %.3f, cape %.3f (no wind, no slip; means)\n', vv, mean(ereq(sh & T.v0 == vv), 'omitnan'), ...
+            mean(ereq(ca & T.v0 == vv), 'omitnan'));
+end
+okp = sh & ereq > 0;
+if nnz(okp) >= 2, p = polyfit(log(T.v0(okp)), log(ereq(okp)), 1); else, p = [NaN NaN]; end
+fprintf('  shoal runs: eps_req ~ v0^%.2f; Q_s / Q_up(xx_meas) no wind %.3f +- %.3f, wind %s\n', p(1), ...
+        mean(T.Qs(T.tau == 0) ./ G.Qup_me(T.tau == 0), 'omitnan'), std(T.Qs(T.tau == 0) ./ G.Qup_me(T.tau == 0), 'omitnan'), ...
+        sprintf('%.3f ', T.Qs(T.tau ~= 0) ./ G.Qup_me(T.tau ~= 0)));
 
 % ── C: EKE ──────────────────────────────────────────────────────────────
 P = (T.CBT + T.CBC) / c.rho0;                    % m^3/s^3
 ok = em > 0 & isfinite(em);
-names = {'const', 'shear', 'flush', 'drag'}; pred = cell(1, 4);
+names = {'const', 'flush v0', 'flush Vbar', 'free'}; pred = cell(1, 4);
 pred{1} = exp(mean(log(em(ok)))) * ones(n, 1);
-pred{2} = fit1_(T.v0 .^ 2 .* T.delta, em, ok & T.tau == 0);
-pred{3} = fit1_(P * L ./ (H0 * T.v0), em, ok);
-g = (P ./ Cd) .^ (2 / 3); g(~(Cd > 0)) = NaN; pred{4} = fit1_(g, em, ok);
-% both sinks: P = a H0 v0 / L EKE + b Cd EKE^1.5, a and b by least squares in log EKE
-solve = @(ab, k) fzero(@(E) ab(1) * H0 * T.v0(k) / L * E + ab(2) * max(Cd(k), 0) * E ^ 1.5 - P(k), [1e-12 1]);
-okb = ok & P > 0 & isfinite(Cd);
-J = @(lab) jb_(exp(lab), okb, em, solve);
-lab = fminsearch(J, log([1 1]), optimset('Display', 'off'));
-ab = exp(lab); eb = nan(n, 1); for k = find(okb)', try, eb(k) = solve(ab, k); catch, end, end
-names{end + 1} = 'both'; pred{end + 1} = eb;
-% free power law on the no-slip runs
-okf = ok & P > 0 & Cd > 0;
-X = [ones(nnz(okf), 1), log(P(okf)), log(T.v0(okf)), log(Cd(okf))];
-cf = X \ log(em(okf)); ef = nan(n, 1); ef(okf) = exp(X * cf);
-names{end + 1} = 'free'; pred{end + 1} = ef;
-fprintf('\nC. EKE (%s). rms log10 error of sqrt(EKE), all runs / no slip / no wind; 0.5 x the EKE error\n', o.eke);
+pred{2} = fit1_(P * L ./ (H0 * T.v0), em, ok);
+pred{3} = fit1_(P * L ./ (H0 * abs(Vb)), em, ok);
+okf = ok & P > 0 & Vb ~= 0 & isfinite(Vb);
+X = [ones(nnz(okf), 1), log(P(okf)), log(abs(Vb(okf)))];
+cf = X \ log(em(okf)); ef = nan(n, 1); ef(okf) = exp(X * cf); pred{4} = ef;
+fprintf('\nC. EKE (%s). rms log10 error of sqrt(EKE): all / no slip / no wind / wind\n', o.eke);
 for v = 1:numel(names)
-    e = pred{v};
-    fprintf('  %-6s %6.3f %6.3f %6.3f\n', names{v}, 0.5 * rmsl_(e, em), 0.5 * rmsl_(e(~fs), em(~fs)), 0.5 * rmsl_(e(T.tau == 0), em(T.tau == 0)));
+    e = pred{v}; w = T.tau ~= 0;
+    fprintf('  %-10s %6.3f %6.3f %6.3f %6.3f\n', names{v}, 0.5 * rmsl_(e, em), 0.5 * rmsl_(e(~fs), em(~fs)), ...
+            0.5 * rmsl_(e(~w), em(~w)), 0.5 * rmsl_(e(w), em(w)));
 end
-fprintf('  both: a = %.3g (flushing), b = %.3g (drag); share of P to drag per run: %s\n', ab, ...
-        sprintf('%.2f ', ab(2) * Cd(okb) .* eb(okb) .^ 1.5 ./ P(okb)));
-fprintf('  free: EKE ~ P^%.2f v0^%.2f C_d^%.2f (no-slip runs, %d)\n', cf(2:4), nnz(okf));
-fprintf('\n  %-14s %6s %6s %8s %8s | %6s', 'run', 'v0', 'C_d', 'P', 'C_BT/BC', 'EKE'); fprintf(' %6s', names{:}); fprintf('\n');
+fprintf('  free: EKE ~ P^%.2f Vbar^%.2f (%d runs)\n', cf(2:3), nnz(okf));
+fprintf('\n  %-14s %6s %6s %7s %6s | %8s %8s %8s | %6s', 'run', 'tau', 'v0', 'Vbar', 'V/v0', 'P', 'P/v0', 'P/Vbar', 'EKE'); fprintf(' %10s', names{:}); fprintf('\n');
 for k = 1:n
-    fprintf('  %-14s %6.3f %6.4f %8.2e %8.2f | %6.2f', T.run{k}, T.v0(k), Cd(k), P(k), T.CBT(k) / T.CBC(k), 1e4 * em(k));
-    for v = 1:numel(names), fprintf(' %6.2f', 1e4 * pred{v}(k)); end
+    fprintf('  %-14s %6.3f %6.3f %7.4f %6.2f | %8.2e %8.2e %8.2e | %6.2f', T.run{k}, T.tau(k), T.v0(k), Vb(k), Vb(k) / T.v0(k), ...
+            P(k), P(k) / T.v0(k), P(k) / abs(Vb(k)), 1e4 * em(k));
+    for v = 1:numel(names), fprintf(' %10.2f', 1e4 * pred{v}(k)); end
     fprintf('\n');
 end
-fprintf('  (EKE cm^2/s^2; P m^3/s^3)\n');
+fprintf('  (Vbar m/s, box mean, > 0 along the inflow; P m^3/s^3; P/v0 m^2/s^2; EKE cm^2/s^2)\n');
+nw = T.tau == 0 & ~fs & ~T.cape_only;
+fprintf('  P/v0 over the no-wind no-slip shoal runs: %.2e +- %.0f %%; P/Vbar: %.2e +- %.0f %%\n', ...
+        mean(P(nw) ./ T.v0(nw)), 100 * std(P(nw) ./ T.v0(nw)) / mean(P(nw) ./ T.v0(nw)), ...
+        mean(P(nw) ./ abs(Vb(nw)), 'omitnan'), 100 * std(P(nw) ./ abs(Vb(nw)), 'omitnan') / mean(P(nw) ./ abs(Vb(nw)), 'omitnan'));
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
 f = figure('Color', 'w', 'Position', [40 40 1850 1200], 'Visible', 'off');
 tl = tiledlayout(f, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
-for v = [2 4]
-    ax = nexttile(tl); x = dist{v, 2};
-    ps_scatter(ax, T, x, fr, S, c, ['d (' dist{v, 1} ')'], 'Q_{sb,off} / Q_s', sprintf('Share, d from the %s', strtok(dist{v, 1}, ',')), ...
-               'oneone', false, 'legend', v == 2);
-    xs = linspace(0, max(x(isfinite(x))) * 1.1, 50); plot(ax, xs, exp(polyval(P_{v}, xs)), 'k--', 'HandleVisibility', 'off');
-    set(ax, 'YScale', 'log'); xlim(ax, [0 xs(end)]);
-end
-ps_scatter(nexttile(tl), T, T.tau, exc, S, c, '\tau (N m^{-2})', 'Q_{sb,off} - fit Q_s (mSv)', 'Excess over the fit', 'oneone', false);
-ps_scatter(nexttile(tl), T, qupm, T.Qs, S, c, 'Q_{up}(x_{x,meas}) (mSv)', 'Q_s, model (mSv)', 'Steering at the measured x_x');
-[~, ib] = min(cellfun(@(e) 0.5 * rmsl_(e, em), pred(2:end - 1))); ib = ib + 1;   % best of the physical ones (not 'free')
-ps_scatter(nexttile(tl), T, 100 * sqrt(pred{3}), 100 * sqrt(em), S, c, '\surd EKE, flush (cm s^{-1})', '\surd EKE, model (cm s^{-1})', 'flush');
-ps_scatter(nexttile(tl), T, 100 * sqrt(pred{ib}), 100 * sqrt(em), S, c, ['\surd EKE, ' names{ib} ' (cm s^{-1})'], '\surd EKE, model (cm s^{-1})', ...
-           ['best: ' names{ib}]);
-ps_save(f, c, ['explore_scalings' sfx], S);
+ax = nexttile(tl);
+ps_scatter(ax, T, d, fr, S, c, '(x_{break} - x_{end}) / L_d', 'Q_{sb,off} / Q_s', 'Share, d from the end', 'oneone', false, 'legend', true);
+xs = linspace(0, max(d(isfinite(d))) * 1.1, 50); plot(ax, xs, exp(-K(1) * xs), 'k--', 'HandleVisibility', 'off');
+set(ax, 'YScale', 'log'); xlim(ax, [0 xs(end)]);
+ps_scatter(nexttile(tl), T, T.v0, res, S, c, 'v_0 (m s^{-1})', 'log_{10}(share / fit)', 'Share residual', 'oneone', false);
+ps_scatter(nexttile(tl), T, T.v0, ereq, S, c, 'v_0 (m s^{-1})', '\epsilon_{req}', '\epsilon at the measured x_x', 'oneone', false);
+ps_scatter(nexttile(tl), T, G.Qup_me, T.Qs, S, c, 'Q_{up}(x_{x,meas}) (mSv)', 'Q_s (mSv)', 'Steered share');
+ps_scatter(nexttile(tl), T, 100 * sqrt(pred{2}), 100 * sqrt(em), S, c, '\surd EKE, flush v_0 (cm s^{-1})', '\surd EKE, model (cm s^{-1})', 'flush v_0');
+ps_scatter(nexttile(tl), T, 100 * sqrt(pred{3}), 100 * sqrt(em), S, c, '\surd EKE, flush V (cm s^{-1})', '\surd EKE, model (cm s^{-1})', 'flush V_{bar}');
+ps_save(f, c, ['explore2' sfx], S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
+function e = eps_at_(p, c, xx)
+% 1 - h_ridge / H at x = xx (km): H at the inflow row, h_ridge the shallowest
+% depth over y0 -+ b (0 on land), as ps_theory's steering APE
+if ~isfinite(xx), e = NaN; return; end
+H = max(-capeprofile_bottom(xx, c.strip + 1, p), 0);
+b = p.cape_length / tand(p.cape_angle);
+ys = linspace(p.y0 - b, p.y0 + b, 401);
+hr = min(max(-capeprofile_bottom(xx * ones(size(ys)), ys, p), 0));
+e = 1 - hr / max(H, 1e-3);
+end
+
 function e = fit1_(g, em, ok)
 ok = ok & g > 0 & isfinite(g);
 e = exp(mean(log(em(ok) ./ g(ok)))) * g; e(~(g > 0)) = NaN;
-end
-
-function j = jb_(ab, ok, em, solve)
-r = [];
-for k = find(ok)', try, r(end + 1) = log(solve(ab, k) / em(k)); catch, r(end + 1) = 10; end, end %#ok<AGROW>
-j = mean(r .^ 2);
 end
 
 function e = rmsl_(t, m)
