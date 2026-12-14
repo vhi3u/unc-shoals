@@ -47,7 +47,9 @@ for k = 1:n
     fprintf('  %-20s %8.1f %8.2f %8.2f %8.2f | %8.3f %8.3f\n', m.label, sm(m.MKE), sm(m.EKE), sm(m.MAPE), ...
             sm(m.EAPE), 1e3 * sm(m.CBT), 1e3 * sm(m.CBC));
 end
-fprintf('  (J/m^2; conversions mW/m^2. EAPE NaN: the run has no b, bb averages)\n');
+fprintf('  (J/m^2; conversions mW/m^2)\n');
+nob = cellfun(@(m) ~m.hasb, M);
+if any(nob), fprintf('  EAPE NaN (no b, bb averages: runs before 2026-12-14): %s\n', strjoin(cellfun(@(m) m.label, M(nob), 'UniformOutput', false), ', ')); end
 
 % ── reservoirs ───────────────────────────────────────────────────────────
 rows = {'MKE', 'EKE', 'MAPE'};
