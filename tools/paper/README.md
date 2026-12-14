@@ -17,7 +17,7 @@ PF_PDF=0 bash tools/paper/run_pf_<name>.sh         # PNG only, for quick drafts
 ```
 
 Everything goes to `plots/<cluster>/`:
-- `pf_<name>.png` (300 dpi) and `.pdf`;
+- `pf_<name>.png` (300 dpi), and `pdfs/pf_<name>.pdf`;
 - `logs/pf_<name>.log`, one per figure, and `logs/run_paper_figs.log`, the suite summary;
 - nothing else: the per-run cache (and steering_test's helper output) is kept in
   `sweep_output/../paper_cache/<cluster>/span<from>-<to>/` on scratch.
