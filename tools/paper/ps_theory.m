@@ -38,7 +38,7 @@ function T = ps_theory(c, varargin)
 
 ip = inputParser; addParameter(ip, 'eps_v0', true); addParameter(ip, 'ce', 1.1); parse(ip, varargin{:}); o = ip.Results;
 cf = fullfile(c.cache, 'theory.mat');
-key = struct('span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);
+key = struct('ver', 2, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
 if ~c.refresh && isfile(cf)
     L = load(cf); if isequal(L.key, key), T = L.T; return; end
 end
@@ -106,8 +106,14 @@ for k = 1:n
     if tau(k) > 0, coef(k, :) = [0.490, -1, 2, 0]; else, coef(k, :) = [0.086, 1, 8, 0]; end
 end
 ape = acc.APE_sorted; unf = tau == 0 & isfinite(ape) & ape > 0;
-C8 = exp(mean(log(ape(unf) ./ raw_8(unf)), 'omitnan'));
-Cst = exp(mean(log(ape(unf) ./ raw_st(unf)), 'omitnan'));
+% fit over the unforced runs where the scaling is non-zero: a run whose
+% predicted crossing point is not offshore of the tip has steering APE 0
+% (no blocking predicted), and would make the fit infinite
+u8 = unf & raw_8 > 0; ust = unf & raw_st > 0;
+C8 = exp(mean(log(ape(u8) ./ raw_8(u8)), 'omitnan'));
+Cst = exp(mean(log(ape(ust) ./ raw_st(ust)), 'omitnan'));
+zst = labs(unf & ~(raw_st > 0));
+if ~isempty(zst), fprintf('ps_theory: steering APE 0 (crossing point not offshore of the tip), left out of the fit: %s\n', strjoin(zst, ', ')); end
 eq7 = @(base) coef(:, 1)' .* (1 + coef(:, 3)' .* s_) .^ coef(:, 2)' .* base ./ (1 + coef(:, 4)' .* R_);
 E.meas = eq7(ape ./ acc.A_box); E.eq8 = eq7(C8 * raw_8 ./ acc.A_box); E.steer = eq7(Cst * raw_st ./ acc.A_box);
 gph = acc.g_prime_h; Ldh = sqrt(gph * H0) / f;

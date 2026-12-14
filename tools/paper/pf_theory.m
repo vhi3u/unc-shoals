@@ -57,7 +57,8 @@ sel = strcmp(T.run, c.ref);
 if any(sel), hl(end + 1) = plot(ax, xt(sel), ym(sel), 'p', 'Color', 'k', 'MarkerFaceColor', 'k', 'MarkerSize', S.ms + 8); nm{end + 1} = 'reference'; end
 sel = T.cape_only;
 if any(sel), hl(end + 1) = plot(ax, xt(sel), ym(sel), 'o', 'Color', S.cape, 'MarkerFaceColor', 'w', 'LineWidth', 1.4, 'MarkerSize', S.ms + 2); nm{end + 1} = 'cape only'; end
-m = max([xt; ym; 1e-6], [], 'omitnan') * 1.1;
+a = [xt(:); ym(:)]; a = a(isfinite(a));
+m = max([a; 1e-6]) * 1.1;
 hl(end + 1) = plot(ax, [0 m], [0 m], 'k--', 'LineWidth', 1.4); nm{end + 1} = '1:1';
 xlim(ax, [0 m]); ylim(ax, [0 m]); axis(ax, 'square');
 ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', ttl);
