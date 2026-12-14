@@ -38,7 +38,7 @@ function T = ps_theory(c, varargin)
 
 ip = inputParser; addParameter(ip, 'eps_v0', true); addParameter(ip, 'ce', 1.1); parse(ip, varargin{:}); o = ip.Results;
 cf = fullfile(c.cache, 'theory.mat');
-key = struct('ver', 2, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
+key = struct('ver', 3, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
 if ~c.refresh && isfile(cf)
     L = load(cf); if isequal(L.key, key), T = L.T; return; end
 end
@@ -114,7 +114,10 @@ C8 = exp(mean(log(ape(u8) ./ raw_8(u8)), 'omitnan'));
 Cst = exp(mean(log(ape(ust) ./ raw_st(ust)), 'omitnan'));
 zst = labs(unf & ~(raw_st > 0));
 if ~isempty(zst), fprintf('ps_theory: steering APE 0 (crossing point not offshore of the tip), left out of the fit: %s\n', strjoin(zst, ', ')); end
-eq7 = @(base) coef(:, 1)' .* (1 + coef(:, 3)' .* s_) .^ coef(:, 2)' .* base ./ (1 + coef(:, 4)' .* R_);
+% (rows first: in MATLAB .^ and ' share one precedence, left to right, so
+% x .^ coef(:, 2)' would be (x .^ coef(:, 2))', an n x n matrix)
+ca = coef(:, 1)'; cn = coef(:, 2)'; cc = coef(:, 3)'; cb = coef(:, 4)';
+eq7 = @(base) ca .* (1 + cc .* s_) .^ cn .* base ./ (1 + cb .* R_);
 E.meas = eq7(ape ./ acc.A_box); E.eq8 = eq7(C8 * raw_8 ./ acc.A_box); E.steer = eq7(Cst * raw_st ./ acc.A_box);
 gph = acc.g_prime_h; Ldh = sqrt(gph * H0) / f;
 QEk = cellfun(@(q) q.QEk, F);
