@@ -34,13 +34,22 @@ function T = ps_theory(c, varargin)
 %   Q_Ek      tau L / (rho0 f), L between the strips
 %   Q_eddy    Zhao Eq. 5, ce f L Ld EKE / g' with that variant's EKE (g'_h,
 %             Ld_h for meas; g'_0, Ld_0 for eq8 and steer), ce = 'ce' (1.1)
+% ENERGY (per run, for the shear theory in pf_theory and the log):
+%   eke_wake  depth-mean EKE, volume mean over the wake box: x < x_line,
+%             y0 .. y0 + 40 km (m^2/s^2)
+%   CBT, CBC  barotropic and baroclinic conversions to EKE (ps_energy, band
+%             y0 .. Ly - strip), mean over x < x_line (W/m^2)
+%   delta     the obstacle's height as a fraction of the shelf depth,
+%             1 + Z_s / H0 (1 for cape only: the cape reaches the surface)
+% Q_s       the model's steered transport, flank-gate peak (ps_fields), mSv
+% QEk_b     Ekman transport over the flank gate's length b, tau b / (rho0 f), mSv
 % Options: 'eps_v0' (true), 'ce' (1.1).
 
 ip = inputParser; addParameter(ip, 'eps_v0', true); addParameter(ip, 'ce', 1.1); parse(ip, varargin{:}); o = ip.Results;
 cf = fullfile(c.cache, 'theory.mat');
-key = struct('ver', 3, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
+key = struct('ver', 4, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
 if ~c.refresh && isfile(cf)
-    L = load(cf); if isequal(L.key, key), T = L.T; return; end
+    L = load(cf); if isequal(L.key, key), T = L.T; report_(T); return; end
 end
 
 % ── runs ────────────────────────────────────────────────────────────────
@@ -93,7 +102,7 @@ end
 
 % ── per run ─────────────────────────────────────────────────────────────
 gp0 = acc.g_prime_0; N0 = sqrt(gp0 / H0); Ld0 = sqrt(gp0 * H0) / f;
-[raw_st, raw_8, s_, R_, tau] = deal(nan(1, n));
+[raw_st, raw_8, s_, R_, tau, ewk, cbt, cbc, dlt, Qsm, QEkb] = deal(nan(1, n));
 coef = zeros(n, 4);
 for k = 1:n
     q = F{k}; p = ps_bottom(c, labs{k});
@@ -104,6 +113,21 @@ for k = 1:n
     R_(k) = q.Cd * q.ub / (f * H0);
     tau(k) = q.r.tau;
     if tau(k) > 0, coef(k, :) = [0.490, -1, 2, 0]; else, coef(k, :) = [0.086, 1, 8, 0]; end
+    r = q.r;
+    if r.iscape, dlt(k) = 1; else, dlt(k) = 1 + r.Zs / H0; end
+    Qsm(k) = q.Qs;
+    QEkb(k) = r.tau * r.b / (c.rho0 * f) / 1e3;
+    % wake box: x < x_line, y0 .. y0 + 40 km, depth-mean EKE weighted by depth
+    ix = q.x < r.x_line; jy = q.y >= r.y0 & q.y <= r.y0 + 40e3;
+    Hh = q.h(ix, jy); Eb = q.eke_bar(ix, jy); okb = isfinite(Eb) & Hh > 0;
+    ewk(k) = sum(Eb(okb) .* Hh(okb)) / sum(Hh(okb));
+    try
+        e = ps_energy(c, labs{k}, [r.y0 / 1e3, r.Ly / 1e3 - c.strip]);
+        sh = e.x < r.x_line;
+        cbt(k) = mean(e.CBT(sh), 'omitnan'); cbc(k) = mean(e.CBC(sh), 'omitnan');
+    catch err
+        fprintf('ps_theory: %s no conversions (%s)\n', labs{k}, err.message);
+    end
 end
 ape = acc.APE_sorted; unf = tau == 0 & isfinite(ape) & ape > 0;
 % fit over the unforced runs where the scaling is non-zero: a run whose
@@ -129,10 +153,11 @@ T = table(labs', grp', cellfun(@(q) q.r.iscape, F)', tau', v0', ...
     cellfun(@(q) q.eke_shelf, F)', cellfun(@(q) q.Qsb_off, F)', ape', acc.A_box', ...
     (C8 * raw_8)', (Cst * raw_st)', s_', R_', xtip', xx', Qsp', QEk', ...
     E.meas', E.eq8', E.steer', Qe.meas', Qe.eq8', Qe.steer', ...
+    ewk', cbt', cbc', dlt', Qsm', QEkb', gp0', Ld0', ...
     'VariableNames', {'run', 'sweep', 'cape_only', 'tau', 'v0', 'eke', 'Q', 'APE', 'A_box', 'APE_eq8', 'APE_steer', ...
     's', 'R', 'x_tip_km', 'xx_pred_km', 'Qs_pred', 'QEk', 'eke_meas', 'eke_eq8', 'eke_steer', ...
-    'Qeddy_meas', 'Qeddy_eq8', 'Qeddy_steer'});
-T.Properties.UserData = struct('C8', C8, 'Cst', Cst, 'ce', o.ce, 'eps', c.eps, 'eps_v0', o.eps_v0, ...
+    'Qeddy_meas', 'Qeddy_eq8', 'Qeddy_steer', 'eke_wake', 'CBT', 'CBC', 'delta', 'Qs', 'QEk_b', 'gp0', 'Ld0'});
+T.Properties.UserData = struct('Lbox', Lbox, 'f', f, 'C8', C8, 'Cst', Cst, 'ce', o.ce, 'eps', c.eps, 'eps_v0', o.eps_v0, ...
     'spread8', ape(unf) ./ (C8 * raw_8(unf)), 'spreadst', ape(unf) ./ (Cst * raw_st(unf)), 'unforced', {labs(unf)});
 save(cf, 'T', 'key');
 report_(T);
@@ -166,4 +191,22 @@ for k = 1:height(T)
         T.eke(k), T.eke_meas(k), T.eke_eq8(k), T.eke_steer(k), T.Q(k), T.Qs_pred(k), T.QEk(k), T.Qeddy_steer(k), T.xx_pred_km(k));
 end
 fprintf('  (EKE m^2/s^2: model, then Eq. 7 with the measured, Eq. 8 and steering APE; Q mSv)\n');
+
+fprintf('\n  TRANSPORT BUDGET (mSv). Flank gate: model Q_s against Q_s,pred + Q_Ek,b (tau b / rho0 f).\n');
+fprintf('  Shelf break: model Q_sb,off against Q_s,pred + Q_Ek (whole coast) + Q_eddy (Eq. 5, per APE).\n');
+fprintf('  %-14s %7s %7s %7s | %7s %7s %7s %7s %7s %6s\n', 'run', 'Q_s', 'Qs_prd', 'QEk_b', ...
+    'Qsb_off', 'QEk', 'Qe_mea', 'Qe_eq8', 'Qe_st', 'off/s');
+for k = 1:height(T)
+    fprintf('  %-14s %7.1f %7.1f %7.1f | %7.1f %7.1f %7.2f %7.2f %7.2f %6.2f\n', T.run{k}, T.Qs(k), T.Qs_pred(k), T.QEk_b(k), ...
+        T.Q(k), T.QEk(k), T.Qeddy_meas(k), T.Qeddy_eq8(k), T.Qeddy_steer(k), T.Q(k) / T.Qs(k));
+end
+fprintf('  (off/s: Q_sb,off / Q_s, the share of the steered water that leaves at the shelf break)\n');
+
+fprintf('\n  ENERGY. EKE (cm^2/s^2): shelf mean and wake box; conversions to EKE, mean over x < x_line (mW/m^2)\n');
+fprintf('  %-14s %6s %6s %8s %8s %8s %8s %6s\n', 'run', 'v0', 'delta', 'EKE_sh', 'EKE_wk', 'C_BT', 'C_BC', 'BT/BC');
+for k = 1:height(T)
+    fprintf('  %-14s %6.3f %6.2f %8.2f %8.2f %8.3f %8.3f %6.1f\n', T.run{k}, T.v0(k), T.delta(k), 1e4 * T.eke(k), ...
+        1e4 * T.eke_wake(k), 1e3 * T.CBT(k), 1e3 * T.CBC(k), T.CBT(k) / T.CBC(k));
+end
+fprintf('  (C_BT >> C_BC: shear (barotropic) instability feeds the eddies, not the APE)\n');
 end

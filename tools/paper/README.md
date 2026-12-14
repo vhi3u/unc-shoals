@@ -38,7 +38,7 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_sections_energy` | as Zhao et al. Fig. 9, for the reference, upwelling, downwelling (while excluded, left out) and cape-only runs: band-mean (y 60–140 km) v with σ₀ contours, and below the depth-integrated C_BT (horizontal Reynolds stress × mean shear) and C_BC (⟨w′b′⟩) against x; from `ps_energy` (cached) |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f and T snapshots across the wind sweep |
 | `pf_surface_eke`, `pf_surface_eke_log` | surface EKE for the bathymetry sweeps, on linear and log scales (`ps_sweep_maps` layout) |
-| `pf_theory`, `pf_theory_measured`, `pf_theory_eq8` | model against theory as Zhao et al.: √EKE and Q_sb,off, one figure per APE (steering scaling, measured, Eq. 8); numbers from `ps_theory` (printed in the log) |
+| `pf_theory`, `_measured`, `_eq8`, `_shear` (and `_wake` versions) | model against theory as Zhao et al., three panels: √EKE (shelf mean, or the wake box x < 47.5 km, y0 … y0 + 40 km); the flank-gate Q_s against Q_s,pred + Q_Ek,b; the shelf-break Q_sb,off against Q_s,pred + Q_Ek + Q_eddy. One figure per EKE theory: Eq. 7 with the steering, measured or Eq. 8 APE, or the shear scaling C_sh v0² δ. The log (from `ps_theory`) has the fits, the transport budget per run and C_BT, C_BC per run |
 | `pf_upwelling` | not in the suite (not used); surface ΔT against the inflow, and w with isotherms on the shoal axis |
 | `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
 
