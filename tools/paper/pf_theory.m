@@ -50,9 +50,9 @@ for v = 1:size(V, 1)
     qt = T.Qs_pred + T.QEk + T.(['Qeddy_' k]);
     f = figure('Color', 'w', 'Position', [40 40 1850 600], 'Visible', 'off');
     tl = tiledlayout(f, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
-    panel_(nexttile(tl), T, et, Em, S, c, '\surd EKE, theory (cm s^{-1})', '\surd EKE, model (cm s^{-1})', ['EKE, ' elab], true);
-    panel_(nexttile(tl), T, qs, T.Qs, S, c, 'Q_{s,pred} + Q_{Ek,b} (mSv)', 'Q_s, model (mSv)', 'Flank gate', false);
-    panel_(nexttile(tl), T, qt, T.Q, S, c, 'Q_{s,pred} + Q_{Ek} + Q_{eddy} (mSv)', 'Q_{sb,off}, model (mSv)', 'Shelf break', false);
+    ps_scatter(nexttile(tl), T, et, Em, S, c, '\surd EKE, theory (cm s^{-1})', '\surd EKE, model (cm s^{-1})', ['EKE, ' elab], 'legend', true);
+    ps_scatter(nexttile(tl), T, qs, T.Qs, S, c, 'Q_{s,pred} + Q_{Ek,b} (mSv)', 'Q_s, model (mSv)', 'Flank gate');
+    ps_scatter(nexttile(tl), T, qt, T.Q, S, c, 'Q_{s,pred} + Q_{Ek} + Q_{eddy} (mSv)', 'Q_{sb,off}, model (mSv)', 'Shelf break');
     ps_save(f, c, [V{v, 2} sfx], S);
     fprintf('%s (%s): rms log10 error sqrt(EKE) %.2f, Q_s %.2f, Q_sb,off %.2f\n', [V{v, 2} sfx], V{v, 3}, ...
             rmsl_(et, Em), rmsl_(qs, T.Qs), rmsl_(qt, T.Q));
@@ -60,32 +60,6 @@ end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function panel_(ax, T, xt, ym, S, c, xl, yl, ttl, leg)
-xt = xt(:); ym = ym(:);
-hold(ax, 'on');
-mk = struct('Zs', 'o', 'Ls', 'd', 'v0', 's', 'z0', '^', 'tau', 'v', 'Zsh', 'p');
-names = struct(); for s = c.sweeps, names.(s.key) = s.name; end
-hl = gobjects(0); nm = {};
-for key = fieldnames(mk)'
-    sel = strcmp(T.sweep, key{1}) & ~T.cape_only & ~strcmp(T.run, c.ref);
-    if ~any(sel), continue; end
-    cc = S.sweep_col.(key{1});
-    hl(end + 1) = plot(ax, xt(sel), ym(sel), mk.(key{1}), 'Color', cc, 'MarkerFaceColor', cc, 'MarkerSize', S.ms + 2); %#ok<AGROW>
-    nm{end + 1} = names.(key{1}); %#ok<AGROW>
-end
-sel = strcmp(T.run, c.ref);
-if any(sel), hl(end + 1) = plot(ax, xt(sel), ym(sel), 'p', 'Color', 'k', 'MarkerFaceColor', 'k', 'MarkerSize', S.ms + 8); nm{end + 1} = 'reference'; end
-sel = T.cape_only;
-if any(sel), hl(end + 1) = plot(ax, xt(sel), ym(sel), 'o', 'Color', S.cape, 'MarkerFaceColor', 'w', 'LineWidth', 1.4, 'MarkerSize', S.ms + 2); nm{end + 1} = 'cape only'; end
-a = [xt; ym]; a = a(isfinite(a));
-m = max([a; 1e-6]) * 1.1;
-hl(end + 1) = plot(ax, [0 m], [0 m], 'k--', 'LineWidth', 1.4); nm{end + 1} = '1:1';
-xlim(ax, [0 m]); ylim(ax, [0 m]); axis(ax, 'square');
-ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', ttl);
-grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);
-if leg, legend(ax, hl, nm, 'Location', 'northwest', 'FontSize', S.fs_small); end
-end
-
 function e = rmsl_(t, m)
 ok = isfinite(t) & isfinite(m) & t > 0 & m > 0;
 e = sqrt(mean(log10(t(ok) ./ m(ok)) .^ 2));
