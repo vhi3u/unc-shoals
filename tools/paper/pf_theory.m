@@ -17,6 +17,15 @@ ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'eps_v0', true); addParameter(ip, 'ce', 1.1); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 T = ps_theory(c, 'eps_v0', ip.Results.eps_v0, 'ce', ip.Results.ce);
+% every numeric column must be one value per run: report and cut any that is not
+for vn = T.Properties.VariableNames
+    a = T.(vn{1});
+    if isnumeric(a) && size(a, 2) ~= 1
+        fprintf('pf_theory: WARNING column %s is %d x %d, using its first column\n', vn{1}, size(a, 1), size(a, 2));
+        disp(a);
+        T.(vn{1}) = a(:, 1);
+    end
+end
 V = {'steer', 'pf_theory', 'steering APE'; 'meas', 'pf_theory_measured', 'measured APE'; 'eq8', 'pf_theory_eq8', 'Eq. 8 APE'};
 for v = 1:size(V, 1)
     k = V{v, 1};
