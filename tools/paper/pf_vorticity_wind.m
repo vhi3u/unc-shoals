@@ -3,7 +3,7 @@ function pf_vorticity_wind(varargin)
 %
 % 'sign', 'up' (default) or 'down': upwelling-favourable (tau > 0, northward)
 % or downwelling-favourable (tau < 0) winds. Columns: no wind (PS_R), then
-% |tau| = 0.005, 0.01, 0.02 N/m^2. A daily SNAPSHOT (eddies are not in a
+% |tau| = 0.005, 0.01, 0.02 N/m^2 (and 0.05 for paper_sweep2 on). A daily SNAPSHOT (eddies are not in a
 % time mean), the last day by default ('day'):
 %   top     surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals
 %   bottom  surface temperature on one shared scale, cmocean 'thermal'
@@ -17,6 +17,9 @@ parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 if strcmp(o.sign, 'up'), labs = {'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}; nm = 'upwelling';
 else, labs = {'PS_R', 'PS_Wm005', 'PS_Wm01', 'PS_Wm02'}; nm = 'downwelling'; end
+if ~strcmp(c.cluster, 'paper_sweep')        % paper_sweep2 on: |tau| = 0.05 too
+    labs{end + 1} = strrep(labs{end}, '02', '05');
+end
 n = numel(labs); D = cell(1, n);
 for k = 1:n
     try

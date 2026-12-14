@@ -8,13 +8,15 @@ function c = ps_config(varargin)
 %   'span'     analysed days, [from to] (default [20 50]: the six 5-day windows
 %              ending on days 25..50; the domain flushes in ~25 days)
 %   'strip'    relaxation strip width at each y end, km (default 20)
-%   'Xmax'     offshore end of maps and sums, km (default 90; x > 90 km is the
-%              east boundary's region and is left out)
+%   'Xmax'     offshore end of maps and sums, km (default 90 for paper_sweep,
+%              where x > 90 km is the east boundary's region; 55 for later
+%              clusters, whose east nudging strip starts at x = 55 km)
 %   'eps'      geometric steering constant, held (default 0.645, the bathy fit)
 %   'refresh'  recompute the per-run cache (default false)
 %   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
-%   'exclude'  runs left out of every sweep (default: the downwelling wind runs,
-%              whose east boundary upwells a front, 2026-12-13; {} keeps all)
+%   'exclude'  runs left out of every sweep (default for paper_sweep: the
+%              downwelling wind runs, whose east boundary upwells a front,
+%              2026-12-13; none for paper_sweep2 and later; {} keeps all)
 %
 % c.sweeps: the paper sweep's one-at-a-time sweeps about PS_R
 % (src/sweep/params_paper_sweep.toml), each with its cape-only twins
@@ -31,14 +33,19 @@ addParameter(ip, 'root', root0);
 addParameter(ip, 'outdir', '');
 addParameter(ip, 'span', [20 50]);
 addParameter(ip, 'strip', 20);
-addParameter(ip, 'Xmax', 90);
+addParameter(ip, 'Xmax', []);          % [] = by cluster (90 or 55)
 addParameter(ip, 'eps', 0.645);
 addParameter(ip, 'refresh', false);
 addParameter(ip, 'cache', '');          % per-run cache folder ('' = beside sweep_output)
 addParameter(ip, 'pdf', true);          % false: PNG only (quick drafts; PF_PDF=0)
-addParameter(ip, 'exclude', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'});
+addParameter(ip, 'exclude', 'default');   % 'default' = by cluster
 parse(ip, varargin{:});
 c = ip.Results;
+old = strcmp(c.cluster, 'paper_sweep');       % the first sweep (old east boundary)
+if isempty(c.Xmax), if old, c.Xmax = 90; else, c.Xmax = 55; end, end
+if ischar(c.exclude) && strcmp(c.exclude, 'default')
+    if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
+end
 c.repo = char(java.io.File(repo).getCanonicalPath());
 if isempty(c.outdir), c.outdir = fullfile(c.repo, 'plots', c.cluster); end
 if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -61,6 +68,11 @@ c.sweeps = [ ...
     sw('z0',  'roughness',    'z_0',    'm',        'log',    {'PS_fs', 'PS_R', 'PS_z3', 'PS_z2'}, {'PS_fs_cape', 'PS_cape', 'PS_z3_cape', 'PS_z2_cape'}), ...
     sw('tau', 'wind stress',  '\tau',   'N m^{-2}', 'linear', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}, ...
                                                               {'PS_Wm02_cape', '', '', 'PS_cape', '', '', 'PS_Wp02_cape'})];
+if ~old    % paper_sweep2: tau = -+0.05 with cape twins (params_paper_sweep2.toml)
+    k = numel(c.sweeps);
+    c.sweeps(k).labels = [{'PS_Wm05'}, c.sweeps(k).labels, {'PS_Wp05'}];
+    c.sweeps(k).twins = [{'PS_Wm05_cape'}, c.sweeps(k).twins, {'PS_Wp05_cape'}];
+end
 % The Z_sh runs (PS_Zsh15, PS_Zsh40 and twins) are in the table but not in the
 % paper: Z_sh is held at -26.3 m. Their h_deep also moved with Z_sh.
 % Excluded runs leave their sweep, and so does their twin.

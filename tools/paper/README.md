@@ -9,7 +9,7 @@ fix or rerun one without touching the others.
 From the repo root on a Derecho or Casper login node:
 
 ```bash
-bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default cluster: paper_sweep)
+bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default cluster: paper_sweep; the redone sweep: paper_sweep2)
 bash tools/paper/run_pf_<name>.sh [cluster]        # one figure
 REFRESH=1 bash tools/paper/run_pf_<name>.sh        # rebuild the cached run fields first
 PF_ROOT=/some/sweep_output bash ...                # read output from somewhere other than scratch
@@ -47,7 +47,7 @@ rebuilt over the whole span from the window means of uu and vv.
 
 ## Shared pieces
 
-- **`ps_config`:** the cluster, span, strips and `Xmax` (90 km), plus the sweep groups and their cape-only twins. Edit the sweep groups here. The Z_sh runs are not in any sweep (Z_sh is fixed in the paper), and `'exclude'` leaves out the downwelling wind runs until they are redone.
+- **`ps_config`:** the cluster, span, strips and `Xmax`, plus the sweep groups and their cape-only twins. Edit the sweep groups here. The Z_sh runs are not in any sweep (Z_sh is fixed in the paper). Settings by cluster: for `paper_sweep`, `Xmax` is 90 km and `'exclude'` leaves out the downwelling wind runs (east-boundary front). For `paper_sweep2` (`src/sweep/params_paper_sweep2.toml`, fixed boundaries), `Xmax` is 55 km (the east strip starts there), nothing is excluded, the wind sweep adds τ = ±0.05 with cape twins, and the suite adds `pf_vorticity_downwelling`.
 - **`ps_bottom`:** a run's bottom parameters from the sweep table, for `capeprofile_bottom`.
 - **`ps_run`:** finds a run and reads its parameters, from the metadata with the TOML as fallback.
 - **`ps_fields`:** reads a run's windows once and caches the maps, the shoal-axis section and the gate metrics.

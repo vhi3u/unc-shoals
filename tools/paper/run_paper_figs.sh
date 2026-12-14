@@ -1,7 +1,7 @@
 #!/bin/bash
 # run_paper_figs.sh -- every paper figure, one after another, into plots/<cluster>/.
 #
-#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep)
+#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep; the redone sweep: paper_sweep2)
 #   REFRESH=1 bash tools/paper/run_paper_figs.sh          rebuild the cached run fields
 #   PF_SPAN="45 50" bash tools/paper/run_paper_figs.sh    time means over days 45-50 (the last
 #                                                         5-day window), into plots/<cluster>/span45-50/
@@ -22,6 +22,11 @@ FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
       pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
       pf_sections_energy pf_theory pf_friction)
 CLUSTER="${1:-paper_sweep}"
+# paper_sweep2 on: the downwelling runs are good again (fixed east boundary)
+if [ "$CLUSTER" != paper_sweep ]; then
+    F2=(); for f in "${FIGS[@]}"; do F2+=("$f"); [ "$f" = pf_vorticity_upwelling ] && F2+=(pf_vorticity_downwelling); done
+    FIGS=("${F2[@]}")
+fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGDIR="$(dirname "$(dirname "$HERE")")/plots/${CLUSTER}"
 if [ -n "${PF_SPAN:-}" ]; then read -r S0 S1 <<< "${PF_SPAN}"; LOGDIR="${LOGDIR}/span${S0}-${S1}"; fi
