@@ -8,7 +8,8 @@
 # with everything that is not bathymetry taken from paper_sweep2's PS_R:
 #   drag     partial cells (min_frac 0.5), log-law drag per bottom cell,
 #            z0 = 2.5e-4, offshore free slip (drag on the shelf only)
-#   numerics dx = 250 m, dz = 1 m, nu4 = 9e4, bounded tracers
+#   numerics dx = 250 m, dz = 1 m, nu4 = 4.5e4 (dx^4 / 1 day, as paper_sweep;
+#            paper_sweep2 doubled it for offshore speckle), bounded tracers
 #   water    summer stratification (strat_scale_T 8.59, as PS_R)
 #   bounds   open south/north (Flather, transport pinned at Q_in; inflow strip
 #            12 h; north strip u, T, S with v free), open east with the 40 km
@@ -72,5 +73,5 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = true
 z0 = 0.00025
-nu4 = 90000.0
+nu4 = 45000.0
 kappa4 = 0.0
