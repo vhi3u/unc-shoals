@@ -1467,8 +1467,16 @@ uv = Field(u_c * v_c)
 uw = Field(u_c * w_c)
 vw = Field(v_c * w_c)
 
+# Buoyancy and its square for the eddy available potential energy
+# (tools/paper/ps_energy_maps.m: EAPE = (<bb> - <b>^2) / (2 N0^2)); <T'T'> etc.
+# are not saved, so without these only the mean-state APE can be computed.
+# The model's own buoyancy (its equation of state, linear by default). Absent
+# in runs before 2026-12-14.
+b = Field(b_op)
+bb = Field(b_op * b_op)
+
 slice_fields = (; u_c, v_c, w_c, T, S, Ro, KE, PV)
-tavg_fields = (; u_c, v_c, w_c, uu, vv, ww, uv, uw, vw, T, S, uT, uS, vT, vS, wT, wS)
+tavg_fields = (; u_c, v_c, w_c, uu, vv, ww, uv, uw, vw, T, S, uT, uS, vT, vS, wT, wS, b, bb)
 
 # (1) 2D snapshots (every 1 day)
 # Surface XY slice (top layer)

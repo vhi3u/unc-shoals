@@ -16,7 +16,11 @@ function E = ps_energy(c, label, yband)
 %            -rho0 int [ <u'u'> dU/dx + <u'v'> (dU/dy + dV/dx) + <v'v'> dV/dy ] dz
 %   CBC    baroclinic conversion, eddy PE -> EKE:  rho0 int <w'b'> dz,
 %            b' = g (alpha T' - beta S'),  <w'T'> = <wT> - <w><T> (same for S)
-%          alpha, beta from GSW at the local mean T, S (1.7e-4, 7.6e-4 without it)
+%          alpha, beta the model's linear equation of state (the run's
+%          front_alpha/front_beta; Oceananigans' defaults 1.67e-4, 7.8e-4).
+%          Before 2026-12-14 this used GSW's alpha, beta at the local mean T, S
+%          (~2.9e-4 for alpha), which the model does not: C_BC was too large
+%          wherever the temperature flux dominated. Old caches are rebuilt.
 %   > 0: the eddies gain energy. Cells next to land are left out of the
 %   gradients (NaN there, as 0 in the integral).
 
@@ -25,7 +29,7 @@ r = ps_run(c, label);
 cf = fullfile(c.cache, sprintf('energy_%s_y%g-%g.mat', label, yband));
 if ~c.refresh && isfile(cf)
     L = load(cf, 'E');
-    if L.E.stamp == r.stamp && isequal(L.E.span, c.span) && L.E.Xmax == c.Xmax
+    if isfield(L.E, 'eos') && L.E.stamp == r.stamp && isequal(L.E.span, c.span) && L.E.Xmax == c.Xmax
         E = L.E; E.r = r; return;
     end
 end
@@ -58,21 +62,14 @@ wpTp = A.wT - A.w .* A.T; wpSp = A.wS - A.w .* A.S;
 [Uy, Ux] = gradient(A.u, r.dy, r.dx, 1); [Vy, Vx] = gradient(A.v, r.dy, r.dx, 1);   % outputs d/d(dim 2 = y), d/d(dim 1 = x)
 P = -(upup .* Ux + upvp .* (Uy + Vx) + vpvp .* Vy);
 
-% buoyancy flux
-lat = 35.248; g = 9.81;
-z3 = repmat(reshape(r.z, 1, 1, []), nx, ny, 1);
-if exist('gsw_alpha', 'file')
-    p = gsw_p_from_z(z3, lat);
-    SA = gsw_SA_from_SP(A.S, p, 0, lat); CT = gsw_CT_from_t(SA, A.T, p);
-    al = gsw_alpha(SA, CT, p); be = gsw_beta(SA, CT, p);
-else
-    al = 1.7e-4 * ones(size(A.T)); be = 7.6e-4 * ones(size(A.T));
-end
-wb = g * (al .* wpTp - be .* wpSp);
+% buoyancy flux, with the model's linear equation of state
+lat = 35.248; g = 9.80665;
+al = getf_(r.p, 'front_alpha', 1.67e-4); be = getf_(r.p, 'front_beta', 7.8e-4);
+wb = g * (al * wpTp - be * wpSp);
 
 dz3 = reshape(r.dz, 1, 1, []);
 zint = @(a) sum(fillmissing0_(a) .* dz3, 3);                 % nx x ny
-E = struct('label', label, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'yband', yband);
+E = struct('label', label, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'yband', yband, 'eos', 'linear');
 E.x = r.x(1:nx); E.z = r.z;
 E.CBT = c.rho0 * mean(zint(P(:, inb, :)), 2);
 E.CBC = c.rho0 * mean(zint(wb(:, inb, :)), 2);
@@ -92,3 +89,8 @@ fprintf('%.0f s\n', toc(t0));
 end
 
 function a = fillmissing0_(a), a(~isfinite(a)) = 0; end
+
+function v = getf_(p, name, def)
+v = def;
+if isfield(p, name) && isnumeric(p.(name)) && ~isempty(p.(name)) && isfinite(p.(name)(1)), v = double(p.(name)(1)); end
+end

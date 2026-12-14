@@ -20,7 +20,7 @@
 # scripts if the bottom changes) and pf_upwelling (not used in the paper).
 FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
       pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
-      pf_sections_energy pf_theory pf_scalings pf_friction)
+      pf_sections_energy pf_energy_maps pf_theory pf_scalings pf_friction)
 CLUSTER="${1:-paper_sweep}"
 # paper_sweep2 on: the downwelling runs are good again (fixed east boundary)
 if [ "$CLUSTER" != paper_sweep ]; then

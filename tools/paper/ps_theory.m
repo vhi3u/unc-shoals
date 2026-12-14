@@ -47,7 +47,7 @@ function T = ps_theory(c, varargin)
 
 ip = inputParser; addParameter(ip, 'eps_v0', true); addParameter(ip, 'ce', 1.1); parse(ip, varargin{:}); o = ip.Results;
 cf = fullfile(c.cache, 'theory.mat');
-key = struct('ver', 4, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches
+key = struct('ver', 5, 'span', c.span, 'eps', c.eps, 'eps_v0', o.eps_v0, 'ce', o.ce);   % ver: bump to rebuild old caches (5: C_BC with the model's linear EOS)
 if ~c.refresh && isfile(cf)
     L = load(cf); if isequal(L.key, key), T = L.T; report_(T); return; end
 end
