@@ -10,7 +10,7 @@
 #PBS -m abe
 
 # The quick east-strip test (src/sweep/sponge_test.jl): PM_R at 500 m, 20 days,
-# Lx 50 km, a 10 km east strip, no wind. Submit from the repo root:
+# Lx 50 km, a 10 km east strip, Ly 150 km, nu4 9e5, no wind. Submit from the repo root:
 #   qsub src/sweep/sponge_test.pbs.template
 # Log out/sweep/sponge_test/sponge_test.log; output sweep_output/sponge_test/.
 set -eo pipefail
