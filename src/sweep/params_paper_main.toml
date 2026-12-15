@@ -13,15 +13,16 @@
 #                 end; the shoal at y0 = 40 km, 20 km past the inflow strip and
 #                 40 km before the outflow strip (check the wake fits)
 #   coastal ramp  shoreface_L 3 km (GEBCO fit 4.7): the shelf is 95 % of Z_sh
-#                 by 9 km, within 2 % by the crest's end (12 km), so the
+#                 by 9 km, within 4 % by the crest's end (9.5 km), so the
 #                 shoal's front stands on a level shelf and its height is
 #                 measured against one depth; nearer GEBCO than a steep ramp
 #                 (-20 m at 5 km against -16 m real)
 #   shelf         Z_sh = -25 m
-#   shoal         crest from 0 m at the coast to -10 m at 12 km (the real
-#                 shoal's slope, ~0.85 m/km), then a 3 km taper to the shelf:
-#                 it ENDS at L_s = crest_length + taper_length = 15 km, 5 km
-#                 inshore of the break (shoal_ds's ran over the break)
+#   shoal         crest from 0 m at the coast to -8 m at 9.5 km (the real
+#                 shoal's slope, ~0.85 m/km), then a 5.5 km taper to the shelf
+#                 (its front ~3.5-4 m/km, as GEBCO's 3.7 between -15 and
+#                 -24 m): it ENDS at L_s = crest_length + taper_length = 15 km,
+#                 5 km inshore of the break (shoal_ds's ran over the break)
 #   sigma 4.4 km (GEBCO)
 #
 # Reference run only for now; the sweep is added once the bottom is agreed.
@@ -34,10 +35,10 @@ bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = 0.0
-tip_depth = -10.0
-crest_length = 12000.0
+tip_depth = -8.0
+crest_length = 9500.0
 shoulder_length = 1000.0
-taper_length = 3000.0
+taper_length = 5500.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
