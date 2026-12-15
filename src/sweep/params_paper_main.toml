@@ -18,25 +18,26 @@
 #                 (-20 m at 5 km against -16 m real)
 #   shelf         Z_sh = -25 m, the break at 25 km (the jet's offshore edge
 #                 follows it): room for shoals up to L_s = 20 km on the shelf
-#   shoal         crest from 0 m at the coast to -8 m at 9.5 km (the real
-#                 shoal's slope, ~0.85 m/km), then a 5.5 km taper to the shelf
-#                 (its front ~3.5-4 m/km, as GEBCO's 3.7 between -15 and
-#                 -24 m): it ENDS at L_s = crest_length + taper_length = 15 km,
-#                 10 km inshore of the break (shoal_ds's ran over the break)
+#   shoal         (PM_R) crest from 0 m at the coast to -13.8 m at 16.4 km
+#                 (the real shoal's slope, ~0.85 m/km), then a 3.6 km taper to
+#                 the shelf (front ~3.1 m/km mean): it ENDS at
+#                 L_s = crest_length + taper_length = 20 km, 5 km inshore of
+#                 the break (shoal_ds's ran over the break)
 #   sigma 4.4 km (GEBCO)
 #
 # THE RUNS (2026-12-15). Each sweep varies one thing from PM_R:
-#    1 PM_R      L_s 15 km, Z_s 0     crest 9.5 km to -8 m, taper 5.5 km
+#    1 PM_R      L_s 20 km, Z_s 0     crest 16.37 km to -13.8 m, taper 3.63 km
+#                (passes -15 m ~17 km out, as the real shoal)
 #    2 PM_flat   no shoal (Zs = tip_depth = h_deep): the twin of every run
 #    3 PM_L10    L_s 10 km            crest 2.63 km to -2.2 m, taper 7.37 km
-#    4 PM_L20    L_s 20 km            crest 16.37 km to -13.8 m, taper 3.63 km
-#    5 PM_Zs5    Z_s -5 m             tip -11.4 m
-#    6 PM_Zs10   Z_s -10 m            tip -14.8 m
-#    7 PM_Zs15   Z_s -15 m            tip -18.2 m
-# Length: the crest slope (8/9.5 = 0.84 m/km) and the front's mean slope
-# ((Zs_tip - Zsh)/taper = 3.09 m/km) held, so a shorter shoal is PM_R shrunk
-# (the shortest possible is 8.1 km, all front). Depth: the height above the
-# shelf scaled, tip = Zsh + (Z_s - Zsh) 17/25, the length held (taper 5.5 km).
+#    4 PM_L15    L_s 15 km            crest 9.5 km to -8 m, taper 5.5 km
+#    5 PM_Zs5    Z_s -5 m             tip -16.0 m
+#    6 PM_Zs10   Z_s -10 m            tip -18.3 m
+#    7 PM_Zs15   Z_s -15 m            tip -20.5 m
+# Length: the crest slope (0.84 m/km) and the front's mean slope (3.09 m/km)
+# held, so a shorter shoal is PM_R shrunk (the shortest possible is 8.1 km,
+# all front). Depth: the height above the shelf scaled,
+# tip = Zsh + (Z_s - Zsh) 11.2/25, the length held (crest 16.37, taper 3.63 km).
 #
 # Submit:  bash src/sweep/submit_paper_main.sh  (runs, then the animations)
 # Output: sweep_output/paper_main/; logs out/sweep/paper_main/.
@@ -48,10 +49,10 @@ bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = 0.0
-tip_depth = -8.0
-crest_length = 9500.0
+tip_depth = -13.8
+crest_length = 16370.0
 shoulder_length = 1000.0
-taper_length = 5500.0
+taper_length = 3630.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
@@ -184,15 +185,15 @@ nu4 = 45000.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "PM_L20"
+run_label = "PM_L15"
 bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = 0.0
-tip_depth = -13.8
-crest_length = 16370.0
+tip_depth = -8.0
+crest_length = 9500.0
 shoulder_length = 1000.0
-taper_length = 3630.0
+taper_length = 5500.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
@@ -236,10 +237,10 @@ bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = -5.0
-tip_depth = -11.4
-crest_length = 9500.0
+tip_depth = -16.0
+crest_length = 16370.0
 shoulder_length = 1000.0
-taper_length = 5500.0
+taper_length = 3630.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
@@ -283,10 +284,10 @@ bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = -10.0
-tip_depth = -14.8
-crest_length = 9500.0
+tip_depth = -18.3
+crest_length = 16370.0
 shoulder_length = 1000.0
-taper_length = 5500.0
+taper_length = 3630.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
@@ -330,10 +331,10 @@ bathy = "capeprofile"
 cape_length = 0.0
 cape_angle = 34.0
 Zs = -15.0
-tip_depth = -18.2
-crest_length = 9500.0
+tip_depth = -20.5
+crest_length = 16370.0
 shoulder_length = 1000.0
-taper_length = 5500.0
+taper_length = 3630.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
