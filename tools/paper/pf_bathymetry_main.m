@@ -11,7 +11,7 @@ function pf_bathymetry_main(varargin)
 %   across        8 km out, against the distance from the shoal's axis
 %   shelf         away from the shoal (model y = Ly - strip; real 25 km N and
 %                 W of the cape point)
-%   Z_s family    c.ref along the axis with Z_s = 0, -5, -10, -15, -20 m and
+%   Z_s family    c.ref along the axis with Z_s = 0, -5, -10, -15 m (the sweep) and
 %                 no shoal (Z_s = Z_sh): the height above the shelf scaled, the
 %                 length held (tip_depth moves with Z_s)
 % The log also has the front's slope (-15 to -24 m) and the steepest slope.
@@ -130,7 +130,7 @@ sec_(ax, S, 'distance from the coast (km)', [0 45], 'the shelf away from the sho
 % from the reference (crest Z_s at the coast; tip Z_sh + (Z_s - Z_sh) (tip - Z_sh) / (Zs_ref - Z_sh)),
 % length held, down to no shoal (Z_s = Z_sh)
 ax = nexttile(tl, 6); hold(ax, 'on');
-zsv = [0 -5 -10 -15 -20 pR.Zsh]; col = S.seq(numel(zsv) - 1);
+zsv = [0 -5 -10 -15 pR.Zsh]; col = S.seq(numel(zsv) - 1);
 for k = 1:numel(zsv)
     p = zs_(pR, zsv(k));
     if k < numel(zsv)

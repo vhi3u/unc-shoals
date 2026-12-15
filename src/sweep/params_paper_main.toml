@@ -25,7 +25,20 @@
 #                 10 km inshore of the break (shoal_ds's ran over the break)
 #   sigma 4.4 km (GEBCO)
 #
-# Reference run only for now; the sweep is added once the bottom is agreed.
+# THE RUNS (2026-12-15). Each sweep varies one thing from PM_R:
+#    1 PM_R      L_s 15 km, Z_s 0     crest 9.5 km to -8 m, taper 5.5 km
+#    2 PM_flat   no shoal (Zs = tip_depth = h_deep): the twin of every run
+#    3 PM_L10    L_s 10 km            crest 2.63 km to -2.2 m, taper 7.37 km
+#    4 PM_L20    L_s 20 km            crest 16.37 km to -13.8 m, taper 3.63 km
+#    5 PM_Zs5    Z_s -5 m             tip -11.4 m
+#    6 PM_Zs10   Z_s -10 m            tip -14.8 m
+#    7 PM_Zs15   Z_s -15 m            tip -18.2 m
+# Length: the crest slope (8/9.5 = 0.84 m/km) and the front's mean slope
+# ((Zs_tip - Zsh)/taper = 3.09 m/km) held, so a shorter shoal is PM_R shrunk
+# (the shortest possible is 8.1 km, all front). Depth: the height above the
+# shelf scaled, tip = Zsh + (Z_s - Zsh) 17/25, the length held (taper 5.5 km).
+#
+# Submit:  bash src/sweep/submit_paper_main.sh  (runs, then the animations)
 # Output: sweep_output/paper_main/; logs out/sweep/paper_main/.
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -36,6 +49,288 @@ cape_length = 0.0
 cape_angle = 34.0
 Zs = 0.0
 tip_depth = -8.0
+crest_length = 9500.0
+shoulder_length = 1000.0
+taper_length = 5500.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_flat"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -50.0
+tip_depth = -50.0
+crest_length = 9500.0
+shoulder_length = 1000.0
+taper_length = 5500.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_L10"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = 0.0
+tip_depth = -2.2
+crest_length = 2630.0
+shoulder_length = 1000.0
+taper_length = 7370.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_L20"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = 0.0
+tip_depth = -13.8
+crest_length = 16370.0
+shoulder_length = 1000.0
+taper_length = 3630.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_Zs5"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+tip_depth = -11.4
+crest_length = 9500.0
+shoulder_length = 1000.0
+taper_length = 5500.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_Zs10"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -10.0
+tip_depth = -14.8
+crest_length = 9500.0
+shoulder_length = 1000.0
+taper_length = 5500.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 3000.0
+break_distance = 25000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 10000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "PM_Zs15"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -15.0
+tip_depth = -18.2
 crest_length = 9500.0
 shoulder_length = 1000.0
 taper_length = 5500.0
