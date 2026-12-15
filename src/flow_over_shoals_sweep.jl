@@ -159,6 +159,25 @@ const EAST_SPONGE_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_DAYS", "1.0"
 # 2026-12-13). false nudges only v, T and S, so the strip leaves the cross-shore
 # Ekman flow alone: under a downwelling wind it must come IN at the surface.
 const EAST_SPONGE_U = get(ENV, "SWEEP_EAST_SPONGE_U", "true") == "true"
+# Whether the east strip nudges v -> v∞(x) (true: every run before
+# 2026-12-15). false leaves the along-shore flow to pass through it: only u
+# (if EAST_SPONGE_U), T and S are nudged.
+const EAST_SPONGE_V = get(ENV, "SWEEP_EAST_SPONGE_V", "true") == "true"
+# The shape of the east strip's rate across its width W from its inner edge x0:
+#   "linear" (every run before 2026-12-15): (x - x0)/W, Oceananigans'
+#            PiecewiseLinearMask; its slope jumps from 0 to 1/W at x0
+#   "cos2"   sin^2(pi/2 (x - x0)/W): the same mean rate, but its slope is
+#            0 at x0 and at Lx, so the rate starts smoothly. The linear
+#            strip's inner edge bunched the isopycnals in sponge_test
+#            (2026-12-15); a kink in the damping reflects the shortest waves.
+const EAST_SPONGE_SHAPE = get(ENV, "SWEEP_EAST_SPONGE_SHAPE", "linear")
+EAST_SPONGE_SHAPE in ("linear", "cos2") || error("SWEEP_EAST_SPONGE_SHAPE must be linear or cos2; got $(EAST_SPONGE_SHAPE)")
+# A GPU-safe mask (a plain struct, called as mask(x, y, z) by Relaxation).
+struct EastCos2Mask{FT}
+    x0::FT
+    W::FT
+end
+@inline (m::EastCos2Mask)(x, y, z) = x < m.x0 ? zero(x) : sin(oftype(x, π / 2) * min((x - m.x0) / m.W, one(x)))^2
 # Inflow relaxation time of u at the open east boundary, days (1: every run
 # before 2026-12-13). On inflow the radiation scheme relaxes the boundary u
 # toward its exterior value 0 in this time, which throttles a surface Ekman
@@ -962,16 +981,20 @@ if true
     # unless a front is imposed. Exclude x > Lx - EAST_SPONGE_WIDTH in the
     # analysis.
     if EAST_SPONGE_WIDTH > 0                    # open east, or the wall (OPEN_EAST = false)
-        east_strip = PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
+        east_strip = EAST_SPONGE_SHAPE == "cos2" ?
+                     EastCos2Mask(params.Lx - EAST_SPONGE_WIDTH, EAST_SPONGE_WIDTH) :
+                     PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
         east_rate = 1 / (EAST_SPONGE_DAYS * days)
         astuple(a) = a isa Tuple ? a : (a,)
         EAST_SPONGE_U &&
             (u_sponge_inflow = (astuple(u_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=0.0)))
-        v_sponge_inflow = (astuple(v_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=v_target_inflow))
+        EAST_SPONGE_V &&
+            (v_sponge_inflow = (astuple(v_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=v_target_inflow)))
         T_sponge_inflow = (astuple(T_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=T_target))
         S_sponge_inflow = (astuple(S_sponge_inflow)..., Relaxation(; rate=east_rate, mask=east_strip, target=S_target))
-        @info @sprintf("East nudging strip: x > %.1f km, rate up to 1/%.2f d, on %s", (params.Lx - EAST_SPONGE_WIDTH) / 1e3,
-                       EAST_SPONGE_DAYS, EAST_SPONGE_U ? "u, v, T, S" : "v, T, S (u free)")
+        @info @sprintf("East nudging strip: x > %.1f km, %s rate up to 1/%.2f d, on %s", (params.Lx - EAST_SPONGE_WIDTH) / 1e3,
+                       EAST_SPONGE_SHAPE, EAST_SPONGE_DAYS,
+                       join(vcat(EAST_SPONGE_U ? ["u"] : String[], EAST_SPONGE_V ? ["v"] : String[], ["T", "S"]), ", "))
     end
 
     # With open_east the east sponges are NOT applied. A sponge relaxing u -> 0
@@ -1593,6 +1616,8 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["east_sponge_width"] = EAST_SPONGE_WIDTH
     ds.attrib["east_sponge_days"] = EAST_SPONGE_DAYS
     ds.attrib["east_sponge_u"] = Int(EAST_SPONGE_U)
+    ds.attrib["east_sponge_v"] = Int(EAST_SPONGE_V)
+    ds.attrib["east_sponge_shape"] = EAST_SPONGE_SHAPE
     ds.attrib["east_u_inflow_days"] = EAST_U_INFLOW_DAYS
     ds.attrib["east_v_radiation"] = Int(open_east && EAST_V_RADIATION)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
@@ -1667,7 +1692,7 @@ end
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
- east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d$(EAST_SPONGE_U ? "" : ", u free")" : "none")
+ east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")" : "none")
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)
