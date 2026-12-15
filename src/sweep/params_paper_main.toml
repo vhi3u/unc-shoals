@@ -5,11 +5,11 @@
 # The shoal_ds set-up (2026-12-14: straight coast, cape_length 0; break 20 km
 # off; PS_R's drag, water and boundaries; nu4 4.5e4; v0 0.10; 250 m; 50 days;
 # cape dye) with a cleaner bottom and a smaller domain:
-#   domain        Lx 40 km, Ly 100 km (was 75 x 160): the east nudging strip
-#                 10 km wide from x = 30 km (was 40 km wide: sized for the old
+#   domain        Lx 50 km, Ly 100 km (was 75 x 160): the east nudging strip
+#                 10 km wide from x = 40 km (was 40 km wide: sized for the old
 #                 63 km shelf and its jet edge at 65 km; untested this narrow:
 #                 check for an east front in downwelling runs), so analysis
-#                 x <= 30 km, 10 km past the break; the 20 km strips at each y
+#                 x <= 40 km, 20 km past the break; the 20 km strips at each y
 #                 end; the shoal at y0 = 40 km, 20 km past the inflow strip and
 #                 40 km before the outflow strip (check the wake fits)
 #   coastal ramp  shoreface_L 3 km (GEBCO fit 4.7): the shelf is 95 % of Z_sh
@@ -44,7 +44,7 @@ shoreface_L = 3000.0
 break_distance = 20000.0
 rise_width = 1500.0
 h_deep = -50.0
-Lx = 40000.0
+Lx = 50000.0
 Ly = 100000.0
 shoal_y0 = 40000.0
 open_y = true
