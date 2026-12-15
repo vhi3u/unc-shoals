@@ -1,25 +1,35 @@
 function pf_bathymetry(varargin)
-% pf_bathymetry(...)   paper figure: the reference bathymetry (PS_R)
+% pf_bathymetry(...)   paper figure: the reference bathymetry (c.ref: PS_R in the
+% paper sweeps, the table's first run in other clusters)
 %
-% Drawn from the sweep table (src/sweep/params_paper_sweep.toml) with
-% capeprofile_bottom.m, the MATLAB copy of the model's bottom, so it needs
-% no model output and can be made before the sweep runs.
+% Drawn from the sweep table (src/sweep/params_<cluster>.toml) with ps_zbot
+% (capeprofile_bottom.m or shoal_bathymetry.m, the MATLAB copies of the
+% model's bottoms), so it needs no model output and can be made before the
+% runs. Any cluster: a straight coast (cape_length 0, as shoal_ds) or the old
+% parametric shoal (shoal_ref) too.
 %   (a) 3-D view of the reference bottom, x <= Xmax, between the strips: the
 %       sea floor coloured by depth (cmocean 'deep'), the land and the cape
 %       filled in sand (flat at sea level; 'land_h' m raises it inland), the cut faces of the block in darker sand, and the
 %       shoal axis y = y0 (the transect of (b), drawn as a black line); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
-%       cape-only bottom dashed, the shoal (between the two) hatched; Z_s, L_s, Z_sh, the shelf
-%       break and the deep depth marked
+%       cape-only twin (c.ref_cape) dashed, or without one the same bottom
+%       without the shoal; the shoal (between the two) hatched; Z_s, L_s,
+%       Z_sh, the shelf break and the deep depth marked
+% The comparison with GEBCO is pf_bathymetry_gebco.
 % The plan view with the gates is its own figure, pf_plan_view.
 % Options: as ps_config, 'land_h' (m, default 0). Writes pf_bathymetry.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'land_h', 0); parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
-pR = ps_bottom(c, c.ref); pC = ps_bottom(c, c.ref_cape);
+pR = ps_bottom(c, c.ref);
+if isempty(c.ref_cape)                          % no twin: the same bottom without the shoal
+    zcf = @(x, y) ps_zbot(pR, x, y, 'noshoal'); twin = 'no shoal';
+else
+    pC = ps_bottom(c, c.ref_cape); zcf = @(x, y) ps_zbot(pC, x, y); twin = 'cape only';
+end
 Ly = pR.Ly; y0 = pR.y0; s = c.strip; hd = pR.h_deep;
-xl = pR.cape_length + pR.break_distance;          % shelf-break gate
+xl = pR.x_break;                                % shelf-break gate
 base = hd;                                      % bottom of the drawn block
 
 f = figure('Color', 'w', 'Position', [40 40 1900 820], 'Visible', 'off');
@@ -43,7 +53,7 @@ patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze base * ones(size
       'EdgeColor', 'none', 'FaceLighting', 'none');
 % the shoal axis, the transect of (b)
 xa = x3(x3 >= pR.cape_length);
-plot3(ax, xa, y0 * ones(size(xa)), capeprofile_bottom(xa, y0 * ones(size(xa)), pR) + 0.3, 'k-', 'LineWidth', 1.6);
+plot3(ax, xa, y0 * ones(size(xa)), ps_zbot(pR, xa, y0 * ones(size(xa))) + 0.3, 'k-', 'LineWidth', 1.6);
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud'); material(ax, 'dull');
 hs.FaceLighting = 'none';
 view(ax, 37.5, 22);                                % from offshore (south-east), low: the cape behind the shoal
@@ -59,15 +69,16 @@ grid(ax, 'off'); box(ax, 'off');
 
 % (b) along the shoal axis
 ax = nexttile(tl, 2); hold(ax, 'on');
-xs = (0:0.05:65)'; yy = y0 * ones(size(xs));
+xe = 5 * ceil(1.3 * xl / 5);                    % past the break (65 km for PS_R)
+xs = (0:0.05:xe)'; yy = y0 * ones(size(xs));
 zb = land_(xs, yy, pR, o.land_h);
-zc = capeprofile_bottom(xs, yy, pC); zc(xs < pC.cape_length) = NaN;
+zc = zcf(xs, yy); zc(xs < pR.cape_length) = NaN;
 fill(ax, [xs; flipud(xs)], [min(zb, 0); zeros(size(xs))], [0.88 0.94 0.99], 'EdgeColor', 'none', 'HandleVisibility', 'off');
 fill(ax, [xs; flipud(xs)], [zb; base * ones(size(xs))], S.sand, 'EdgeColor', 'none', 'HandleVisibility', 'off');
 hatch2_(ax, xs, zc, zb, S.shoal);
 patch(ax, NaN, NaN, 'w', 'EdgeColor', S.shoal, 'LineWidth', 1.5, 'DisplayName', 'shoal');   % legend entry
-plot(ax, xs, zc, '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', 'cape only');
-plot(ax, xs, zb, '-', 'Color', S.ref, 'LineWidth', 2.2, 'DisplayName', 'reference (PS\_R)');
+plot(ax, xs, zc, '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', twin);
+plot(ax, xs, zb, '-', 'Color', S.ref, 'LineWidth', 2.2, 'DisplayName', sprintf('reference (%s)', strrep(c.ref, '_', '\_')));
 yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
 % Z_s at the start of the crest (an arrow when below the surface)
 xc = pR.cape_length + 0.4;
@@ -79,17 +90,19 @@ else
     text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_s = %g m', pR.Zs), 'FontSize', S.fs_text, 'FontWeight', 'bold');
 end
 % L_s, from the cape tip, above the water
-Ls = pR.crest_length + 2.5;
+Ls = pR.Ls;
 darrow_(ax, pR.cape_length + [0 Ls], [6 6], 'k');
 text(ax, pR.cape_length + Ls / 2, 8.2, 'L_s', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
-xline(ax, pR.cape_length, ':', 'Color', [0.3 0.3 0.3], 'HandleVisibility', 'off');
-text(ax, pR.cape_length - 0.6, -3, 'cape tip', 'FontSize', S.fs_text, 'HorizontalAlignment', 'right');
+if pR.cape_length > 0
+    xline(ax, pR.cape_length, ':', 'Color', [0.3 0.3 0.3], 'HandleVisibility', 'off');
+    text(ax, pR.cape_length - 0.6, -3, 'cape tip', 'FontSize', S.fs_text, 'HorizontalAlignment', 'right');
+end
 % Z_sh on the shelf inshore of the break, the deep depth offshore
 xz = xl - 4;
 darrow_(ax, [xz xz], [0 pR.Zsh], [0.1 0.35 0.75]);
 text(ax, xz - 0.5, pR.Zsh / 2, 'Z_{sh}', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75], ...
      'HorizontalAlignment', 'right');
-xd = 58; darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
+xd = xl + 0.6 * (xe - xl); darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
 text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
 xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 10]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)');
@@ -100,9 +113,11 @@ end
 % ═════════════════════════════════════════════════════════════════════════
 function z = land_(x, y, p, h)
 % the model bottom offshore of the coast; inland, land rising to h over 1 km
-z = capeprofile_bottom(x, y, p);
-half_base = p.cape_length / tand(p.cape_angle);
-xi = x - max(0, p.cape_length * (1 - abs(y - p.y0) / half_base));
+z = ps_zbot(p, x, y);
+xi = x;                                         % a straight coast at x = 0
+if p.cape_length > 0
+    xi = x - max(0, p.cape_length * (1 - abs(y - p.y0) / (p.cape_length / tand(p.cape_angle))));
+end
 on = xi < 0; z(on) = h * min(1, -xi(on) / 1);
 end
 

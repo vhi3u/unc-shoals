@@ -59,7 +59,11 @@ if isempty(c.cache)
 end
 if ~isfolder(c.cache), mkdir(c.cache); end
 c.toml = fullfile(c.repo, 'src', 'sweep', ['params_' c.cluster '.toml']);
-c.ref = 'PS_R'; c.ref_cape = 'PS_cape';
+% the reference run and its cape-only twin: PS_R, PS_cape in the paper sweeps;
+% elsewhere the table's first run, no twin ('': the figures compare with the
+% same bottom without the shoal)
+if startsWith(c.cluster, 'paper_sweep'), c.ref = 'PS_R'; c.ref_cape = 'PS_cape';
+else, T0 = read_sweep_table(c.toml); c.ref = T0(1).run_label; c.ref_cape = ''; end
 c.rho0 = 1024; c.f = 8.4168e-5; c.kappa = 0.41;
 
 sw = @(key, name, sym, unit, scale, labels, twins) struct('key', key, 'name', name, 'sym', sym, ...
