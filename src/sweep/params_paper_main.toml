@@ -2,14 +2,13 @@
 # PAPER_MAIN: the paper's sweep on a straight coast with a flat shelf
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# The shoal_ds set-up (2026-12-14: straight coast, cape_length 0; break 20 km
-# off; PS_R's drag, water and boundaries; nu4 4.5e4; v0 0.10; 250 m; 50 days;
+# The shoal_ds set-up (2026-12-14: straight coast, cape_length 0; PS_R's drag, water and boundaries; nu4 4.5e4; v0 0.10; 250 m; 50 days;
 # cape dye) with a cleaner bottom and a smaller domain:
 #   domain        Lx 50 km, Ly 100 km (was 75 x 160): the east nudging strip
 #                 10 km wide from x = 40 km (was 40 km wide: sized for the old
 #                 63 km shelf and its jet edge at 65 km; untested this narrow:
 #                 check for an east front in downwelling runs), so analysis
-#                 x <= 40 km, 20 km past the break; the 20 km strips at each y
+#                 x <= 40 km, 15 km past the break; the 20 km strips at each y
 #                 end; the shoal at y0 = 40 km, 20 km past the inflow strip and
 #                 40 km before the outflow strip (check the wake fits)
 #   coastal ramp  shoreface_L 3 km (GEBCO fit 4.7): the shelf is 95 % of Z_sh
@@ -17,12 +16,13 @@
 #                 shoal's front stands on a level shelf and its height is
 #                 measured against one depth; nearer GEBCO than a steep ramp
 #                 (-20 m at 5 km against -16 m real)
-#   shelf         Z_sh = -25 m
+#   shelf         Z_sh = -25 m, the break at 25 km (the jet's offshore edge
+#                 follows it): room for shoals up to L_s = 20 km on the shelf
 #   shoal         crest from 0 m at the coast to -8 m at 9.5 km (the real
 #                 shoal's slope, ~0.85 m/km), then a 5.5 km taper to the shelf
 #                 (its front ~3.5-4 m/km, as GEBCO's 3.7 between -15 and
 #                 -24 m): it ENDS at L_s = crest_length + taper_length = 15 km,
-#                 5 km inshore of the break (shoal_ds's ran over the break)
+#                 10 km inshore of the break (shoal_ds's ran over the break)
 #   sigma 4.4 km (GEBCO)
 #
 # Reference run only for now; the sweep is added once the bottom is agreed.
@@ -42,7 +42,7 @@ taper_length = 5500.0
 sigma = 4400.0
 Zsh = -25.0
 shoreface_L = 3000.0
-break_distance = 20000.0
+break_distance = 25000.0
 rise_width = 1500.0
 h_deep = -50.0
 Lx = 50000.0
