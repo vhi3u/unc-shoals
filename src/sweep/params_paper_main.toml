@@ -4,10 +4,18 @@
 #
 # The shoal_ds set-up (2026-12-14: straight coast, cape_length 0; break 20 km
 # off; PS_R's drag, water and boundaries; nu4 4.5e4; v0 0.10; 250 m; 50 days;
-# cape dye; Lx 75 km, analysis x <= 35 km) with a cleaner bottom:
-#   coastal ramp  shoreface_L 1 km (was 4.7): the shelf is flat at Z_sh by
-#                 ~3 km from the coast (95 %), so the shoal stands on a level
-#                 shelf and its height is measured against one depth
+# cape dye) with a cleaner bottom and a smaller domain:
+#   domain        Lx 50 km, Ly 100 km (was 75 x 160): the east nudging strip
+#                 20 km wide (was 40; untested narrower: check for an east
+#                 front in downwelling runs) from x = 30 km, so analysis
+#                 x <= 30 km, 10 km past the break; the 20 km strips at each y
+#                 end; the shoal at y0 = 40 km, 20 km past the inflow strip and
+#                 40 km before the outflow strip (check the wake fits)
+#   coastal ramp  shoreface_L 3 km (GEBCO fit 4.7): the shelf is 95 % of Z_sh
+#                 by 9 km, within 2 % by the crest's end (12 km), so the
+#                 shoal's front stands on a level shelf and its height is
+#                 measured against one depth; nearer GEBCO than a steep ramp
+#                 (-20 m at 5 km against -16 m real)
 #   shelf         Z_sh = -25 m
 #   shoal         crest from 0 m at the coast to -10 m at 12 km (the real
 #                 shoal's slope, ~0.85 m/km), then a 3 km taper to the shelf:
@@ -31,18 +39,18 @@ shoulder_length = 1000.0
 taper_length = 3000.0
 sigma = 4400.0
 Zsh = -25.0
-shoreface_L = 1000.0
+shoreface_L = 3000.0
 break_distance = 20000.0
 rise_width = 1500.0
 h_deep = -50.0
-Lx = 75000.0
-Ly = 160000.0
-shoal_y0 = 60000.0
+Lx = 50000.0
+Ly = 100000.0
+shoal_y0 = 40000.0
 open_y = true
 outflow_sponge = true
 outflow_sponge_v = false
 open_east = true
-east_sponge_width = 40000.0
+east_sponge_width = 20000.0
 east_sponge_days = 0.25
 east_sponge_u = true
 east_u_inflow_days = 30.0

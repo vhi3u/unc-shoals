@@ -11,7 +11,8 @@ function c = ps_config(varargin)
 %   'Xmax'     offshore end of maps and sums, km (default 90 for paper_sweep,
 %              where x > 90 km is the east boundary's region; 55 for later
 %              clusters, whose east nudging strip starts at x = 55 km; 80
-%              for shoal_ref, Lx = 120 km; 35 for shoal_ds, Lx = 75 km)
+%              for shoal_ref, Lx = 120 km; 35 for shoal_ds, Lx = 75 km; 30 for
+%              paper_main, Lx = 50 km)
 %   'eps'      geometric steering constant, held (default 0.645, the bathy fit)
 %   'refresh'  recompute the per-run cache (default false)
 %   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
@@ -45,7 +46,8 @@ c = ip.Results;
 old = strcmp(c.cluster, 'paper_sweep');       % the first sweep (old east boundary)
 if isempty(c.Xmax), if old, c.Xmax = 90; else, c.Xmax = 55; end, end
 if strcmp(c.cluster, 'shoal_ref') && isempty(ip.Results.Xmax), c.Xmax = 80; end   % its east strip starts at x = 80 km
-if any(strcmp(c.cluster, {'shoal_ds', 'paper_main'})) && isempty(ip.Results.Xmax), c.Xmax = 35; end    % its east strip starts at x = 35 km
+if strcmp(c.cluster, 'shoal_ds') && isempty(ip.Results.Xmax), c.Xmax = 35; end
+if strcmp(c.cluster, 'paper_main') && isempty(ip.Results.Xmax), c.Xmax = 30; end    % its east strip starts at x = 30 km    % its east strip starts at x = 35 km
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
 end
