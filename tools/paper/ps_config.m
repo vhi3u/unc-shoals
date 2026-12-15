@@ -45,7 +45,7 @@ c = ip.Results;
 old = strcmp(c.cluster, 'paper_sweep');       % the first sweep (old east boundary)
 if isempty(c.Xmax), if old, c.Xmax = 90; else, c.Xmax = 55; end, end
 if strcmp(c.cluster, 'shoal_ref') && isempty(ip.Results.Xmax), c.Xmax = 80; end   % its east strip starts at x = 80 km
-if strcmp(c.cluster, 'shoal_ds') && isempty(ip.Results.Xmax), c.Xmax = 35; end    % its east strip starts at x = 35 km
+if any(strcmp(c.cluster, {'shoal_ds', 'paper_main'})) && isempty(ip.Results.Xmax), c.Xmax = 35; end    % its east strip starts at x = 35 km
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
 end

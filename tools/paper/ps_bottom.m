@@ -9,16 +9,17 @@ function q = ps_bottom(c, label)
 %               shoal_ref: tools/shoal_bathymetry.m, its fields in q.param, m)
 %   q.x_break   the shelf-break gate (km): cape_length + break_distance, or
 %               rise_mid for 'param'
-%   q.Ls        the shoal's length (km): crest_length + 2.5 (the paper
-%               sweep's rule), or shoal_length for 'param'
+%   q.Ls        the shoal's length (km): crest_length + 2.5 in paper_sweep*
+%               (their rule), else crest_length + taper_length (where the
+%               shoal ends: paper_main), or shoal_length for 'param'
 % plus the capeprofile_bottom fields (for 'param' only the shared ones:
 % Zs, Zsh, h_deep, sigma, cape_length = 0, y0, Ly).
 persistent T toml
 if isempty(T) || ~strcmp(toml, c.toml), T = read_sweep_table(c.toml); toml = c.toml; end
-q = bottom_params_(T, label);
+q = bottom_params_(T, label, startsWith(c.cluster, 'paper_sweep'));
 end
 
-function q = bottom_params_(T, label)
+function q = bottom_params_(T, label, oldrule)
 k = find(strcmp({T.run_label}, label), 1);
 if isempty(k), error('ps_bottom: %s is not in the sweep table', label); end
 t = T(k); d = capeprofile_bottom();
@@ -43,7 +44,7 @@ q = struct('bathy', 'capeprofile', 'Zs', m('Zs', d.Zs), 'tip_depth', m('tip_dept
     'cape_length', km('cape_length', d.cape_length), 'cape_angle', m('cape_angle', d.cape_angle), ...
     'y0', km('shoal_y0', 80), 'Ly', km('Ly', 160));
 q.x_break = q.cape_length + q.break_distance;
-q.Ls = q.crest_length + 2.5;
+if oldrule, q.Ls = q.crest_length + 2.5; else, q.Ls = q.crest_length + q.taper_length; end
 end
 
 function v = val_(t, name, def)

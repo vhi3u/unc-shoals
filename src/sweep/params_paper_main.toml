@@ -1,0 +1,67 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# PAPER_MAIN: the paper's sweep on a straight coast with a flat shelf
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# The shoal_ds set-up (2026-12-14: straight coast, cape_length 0; break 20 km
+# off; PS_R's drag, water and boundaries; nu4 4.5e4; v0 0.10; 250 m; 50 days;
+# cape dye; Lx 75 km, analysis x <= 35 km) with a cleaner bottom:
+#   coastal ramp  shoreface_L 1 km (was 4.7): the shelf is flat at Z_sh by
+#                 ~3 km from the coast (95 %), so the shoal stands on a level
+#                 shelf and its height is measured against one depth
+#   shelf         Z_sh = -25 m
+#   shoal         crest from 0 m at the coast to -10 m at 12 km (the real
+#                 shoal's slope, ~0.85 m/km), then a 3 km taper to the shelf:
+#                 it ENDS at L_s = crest_length + taper_length = 15 km, 5 km
+#                 inshore of the break (shoal_ds's ran over the break)
+#   sigma 4.4 km (GEBCO)
+#
+# Reference run only for now; the sweep is added once the bottom is agreed.
+# Output: sweep_output/paper_main/; logs out/sweep/paper_main/.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "PM_R"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = 0.0
+tip_depth = -10.0
+crest_length = 12000.0
+shoulder_length = 1000.0
+taper_length = 3000.0
+sigma = 4400.0
+Zsh = -25.0
+shoreface_L = 1000.0
+break_distance = 20000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 75000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 40000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
