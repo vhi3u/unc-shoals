@@ -4,6 +4,11 @@
 #
 #   julia --project=. src/sweep/sponge_test.jl          # 500 m (run 1)
 #   julia --project=. src/sweep/sponge_test.jl 250      # 250 m (run 2)
+#   julia --project=. src/sweep/sponge_test.jl 3        # 250 m, WIDER strip: Lx 60, 20 km
+#   julia --project=. src/sweep/sponge_test.jl 4        # 250 m, WEAKER strip: 10 km, 1/1 d
+# Runs 3 and 4 test the jitter run 2 left at the strip's inner edge (x = 40
+# km, all depths): the rate's kink there, steep for a 10 km strip at 1/0.25 d.
+# Each halves (3) or quarters (4) the rate's slope.
 #
 # PM_R of params_paper_main.toml (the reference: L_s 20 km, Z_s 0, no wind) with:
 #   dx 500 m or 250 m, 20 days
@@ -31,19 +36,26 @@ using TOML
 
 here = @__DIR__
 ref = first(r for r in TOML.parsefile(joinpath(here, "params_paper_main.toml"))["runs"] if r["run_label"] == "PM_R")
-dx = isempty(ARGS) ? 500 : parse(Int, ARGS[1])
-dx in (500, 250) || error("sponge_test: dx 500 or 250")
+arg = isempty(ARGS) ? "500" : ARGS[1]
+cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4)
+haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide) or 4 (weak)")
+case = cases[arg]
 quick = Dict("sim_days" => 20.0, "Lx" => 50000.0, "east_sponge_width" => 10000.0, "Ly" => 150000.0)
 runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.0, "nu4" => 9.0e5)),
-        merge(ref, quick, Dict("run_label" => "ST_s10_dx250_Ly150", "dx" => 250.0))]
-case = dx == 500 ? 1 : 2
+        merge(ref, quick, Dict("run_label" => "ST_s10_dx250_Ly150", "dx" => 250.0)),
+        merge(ref, quick, Dict("run_label" => "ST_s20_dx250_Ly150", "dx" => 250.0,
+                               "Lx" => 60000.0, "east_sponge_width" => 20000.0)),
+        merge(ref, quick, Dict("run_label" => "ST_s10d1_dx250_Ly150", "dx" => 250.0,
+                               "east_sponge_days" => 1.0))]
 
 table = joinpath(here, "params_sponge_test.toml")
-open(table, "w") do io
+tmp = table * ".tmp$(getpid())"                # write, then rename: the array's jobs start together
+open(tmp, "w") do io
     println(io, "# Written by src/sweep/sponge_test.jl from params_paper_main.toml's PM_R: do not edit.")
-    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m.\n")
+    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d.\n")
     TOML.print(io, Dict("runs" => runs); sorted = true)
 end
+mv(tmp, table; force = true)
 @info "sponge_test: $(runs[case]["run_label"]), table $table"
 
 ENV["SWEEP_PARAMS"] = "params_sponge_test.toml"
