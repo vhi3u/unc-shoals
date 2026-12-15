@@ -4,13 +4,13 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=03:00:00
+#PBS -l walltime=01:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
 # The east-strip test at 250 m (src/sweep/sponge_test.jl 250): PM_R at 250 m,
-# 20 days, Lx 50 km, a 10 km east strip, Ly 150 km, nu4 4.5e4, no wind. ~1.5 h.
+# 20 days, Lx 50 km, a 10 km east strip, Ly 150 km, nu4 4.5e4, no wind. ~20-40 min.
 # Submit from the repo root:
 #   qsub src/sweep/sponge_test250.pbs.template
 # Log out/sweep/sponge_test/sponge_test250.log; output sweep_output/sponge_test/.
