@@ -6,9 +6,13 @@
 #   julia --project=. src/sweep/sponge_test.jl 250      # 250 m (run 2)
 #   julia --project=. src/sweep/sponge_test.jl 3        # 250 m, WIDER strip: Lx 60, 20 km
 #   julia --project=. src/sweep/sponge_test.jl 4        # 250 m, WEAKER strip: 10 km, 1/1 d
+#   julia --project=. src/sweep/sponge_test.jl 5        # 250 m, paper_main's domain: Lx 75, 25 km
 # Runs 3 and 4 test the jitter run 2 left at the strip's inner edge (x = 40
 # km, all depths): the rate's kink there, steep for a 10 km strip at 1/0.25 d.
-# Each halves (3) or quarters (4) the rate's slope.
+# Each halves (3) or quarters (4) the rate's slope. Neither helped: the edge
+# sat 15 km past the break, in the jet's flank. Run 5 is paper_main's new
+# domain (Lx 75 km, the strip from x = 50 km, 25 km past the break, 1/0.25 d):
+# is its edge clean?
 #
 # PM_R of params_paper_main.toml (the reference: L_s 20 km, Z_s 0, no wind) with:
 #   dx 500 m or 250 m, 20 days
@@ -37,8 +41,8 @@ using TOML
 here = @__DIR__
 ref = first(r for r in TOML.parsefile(joinpath(here, "params_paper_main.toml"))["runs"] if r["run_label"] == "PM_R")
 arg = isempty(ARGS) ? "500" : ARGS[1]
-cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4)
-haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide) or 4 (weak)")
+cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4, "5" => 5, "main" => 5)
+haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide), 4 (weak) or 5 (main)")
 case = cases[arg]
 quick = Dict("sim_days" => 20.0, "Lx" => 50000.0, "east_sponge_width" => 10000.0, "Ly" => 150000.0)
 runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.0, "nu4" => 9.0e5)),
@@ -46,13 +50,15 @@ runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.
         merge(ref, quick, Dict("run_label" => "ST_s20_dx250_Ly150", "dx" => 250.0,
                                "Lx" => 60000.0, "east_sponge_width" => 20000.0)),
         merge(ref, quick, Dict("run_label" => "ST_s10d1_dx250_Ly150", "dx" => 250.0,
-                               "east_sponge_days" => 1.0))]
+                               "east_sponge_days" => 1.0)),
+        merge(ref, quick, Dict("run_label" => "ST_s25_dx250_Lx75", "dx" => 250.0,
+                               "Lx" => 75000.0, "east_sponge_width" => 25000.0))]
 
 table = joinpath(here, "params_sponge_test.toml")
 tmp = table * ".tmp$(getpid())"                # write, then rename: the array's jobs start together
 open(tmp, "w") do io
     println(io, "# Written by src/sweep/sponge_test.jl from params_paper_main.toml's PM_R: do not edit.")
-    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d.\n")
+    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d, run 5 250 m Lx 75 strip 25 km.\n")
     TOML.print(io, Dict("runs" => runs); sorted = true)
 end
 mv(tmp, table; force = true)
