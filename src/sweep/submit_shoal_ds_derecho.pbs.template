@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N shoalds
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=05:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The one run of params_shoal_ds.toml: a Diamond Shoals-sized shoal (the
+# GEBCO fit) on a straight coast, break 20 km off, with shoal_ref's settings,
+# v0 = 0.10 m/s, 250 m, 50 days. Not an array (PBS refuses one-run arrays):
+# run index 1. ~0.8x PS_R's cells, so ~1.5-2 h; 5 h of margin.
+# Queued by src/sweep/submit_shoal_ds.sh, or by hand:
+#   qsub src/sweep/submit_shoal_ds_derecho.pbs.template
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/shoal_ds
+log="out/sweep/shoal_ds/shoal_ds_1.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+    printf 'Launching sweep run 1 at %s\n' "$(date)"
+} >> "$log" 2>&1
+
+export SWEEP_PARAMS=params_shoal_ds.toml
+export SWEEP_CLUSTER=shoal_ds
+# No animation on the GPU node: src/sweep/vis_shoal_ds.pbs.template draws it.
+export AUTO_VIS=0
+
+peak_memusage julia --project=. src/sweep/sweep_driver.jl 1 2>&1 | tee -a "$log"
+bash tools/after_sweep_run.sh 1 "$SWEEP_PARAMS" >> "$log" 2>&1 || true

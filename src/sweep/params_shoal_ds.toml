@@ -1,0 +1,82 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SHOAL_DS: a Diamond Shoals-sized shoal on a straight coast
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# One run (2026-12-14). The old reference shoal (shoal_ref, Zs5_Ls40k) was
+# 2.5x too long, twice too wide and flat-topped against GEBCO 2026
+# (tools/capeprofile_vs_gebco.m, along the shoal's axis from the cape point):
+#                         shoal_ref        real            here
+#   crest at 2-3 km       -5 (flat)        -3.3 / -3.9     -1.5 / -3
+#   crest at 10 km        -5               ~ -9            -8.7
+#   length (to -15 m)     ~45 km           17.2 km         17 km
+#   crest 8 km out        -5               -8              -8
+#   half-width sigma      8 km             ~4.4 km         4.4 km
+#   shelf                 -25 m            -26 to -28 m    -26.3 m
+#   break past the end    ~5 km            3.5 km          3 km
+# The bottom is the capeprofile one (the GEBCO fit, as the paper sweep)
+# with NO land cape (cape_length = 0): a straight coast at x = 0 and the
+# shoal attached to it. The crest slopes from 0 m at the coast to -14.8 m
+# at 17 km (tip_depth, crest_length), then tapers over 5.6 km.
+#
+# THE BREAK at 20 km from the coast (break_distance, measured from x = 0
+# when cape_length = 0), so the shoal ends 3 km short of it as the real one
+# does. The cost: the shelf is 20 km wide everywhere, narrower than the real
+# one away from the cape (> 37 km off the north and west coasts), and the
+# inflow transport is smaller at the same v0. The jet's offshore edge
+# follows the break (jet_xs = 20 km).
+#
+# Everything else as shoal_ref (PS_R's drag, water and boundaries; nu4 4.5e4;
+# v0 0.10 m/s; 250 m; 50 days), with the cape dye (5-day windows, as the
+# paper sweep). DOMAIN Lx = 75 km: the 40 km east strip starts at x = 35 km,
+# 15 km past the break. Analysis x <= 35 km.
+#
+# Submit:  bash src/sweep/submit_shoal_ds.sh   (run, then its animation)
+# Output:  sweep_output/shoal_ds/; logs out/sweep/shoal_ds/.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[[runs]]
+run_label = "SD_L17_brk20_v010"
+bathy = "capeprofile"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = 0.0
+tip_depth = -14.8
+crest_length = 17000.0
+shoulder_length = 1000.0
+taper_length = 5600.0
+sigma = 4400.0
+Zsh = -26.3
+shoreface_L = 4700.0
+break_distance = 20000.0
+rise_width = 1500.0
+h_deep = -50.0
+Lx = 75000.0
+Ly = 160000.0
+shoal_y0 = 60000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+open_east = true
+east_sponge_width = 40000.0
+east_sponge_days = 0.25
+east_sponge_u = true
+east_u_inflow_days = 30.0
+east_v_radiation = true
+east_eta_geo = true
+inflow_tau_hours = 12.0
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = true
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
