@@ -40,6 +40,24 @@ function T = offshore_waves(runs, varargin)
 %   lin      correlation of the w_g profile with the straight line from the
 %            floor to the surface (1: exactly barotropic in shape)
 %
+% INERTIAL OR NOT: the rotary frequency spectrum of the short-scale velocity
+% (u + i v high-passed along x below 'lam_hp' km, default 4: the ripples,
+% not the eddies), every grid point of the window, the midy snapshots over
+% the last 'last' days:
+%   S_cw, S_ccw  clockwise and counter-clockwise spectra (cycles/day). A
+%            near-inertial wave in the northern hemisphere turns clockwise
+%            at about f (35.2 N: 1.16 cpd, 20.7 h).
+%   ni       share of the short-scale velocity variance at 0.8-1.25 f,
+%            clockwise
+%   cw       clockwise share of all the short-scale variance (0.5: no
+%            sense of rotation, as for noise or a standing pattern)
+%   f_pk     frequency of the largest spectral peak, signed (- clockwise),
+%            in units of f
+% The snapshots are 6-hourly: frequencies up to 2 cpd (12 h) are resolved and
+% anything faster (super-inertial gravity waves, grid noise oscillating at
+% the time step) folds back into 0-2 cpd, so a clean clockwise peak at f is
+% inertial; a flat or folded spectrum is not.
+%
 % runs: a cell of runs (labels, folders, cluster/label or full paths).
 %   offshore_waves({'RG_z4_shoal', 'RG_z2_shoal', 'RG_z2_ofs_shoal'})
 %
@@ -70,6 +88,7 @@ addParameter(ip, 'z_lo', -28);
 addParameter(ip, 'z_hi', -8);
 addParameter(ip, 'min_dTdz', 0.02);
 addParameter(ip, 'name', '');
+addParameter(ip, 'lam_hp', 4);
 parse(ip, varargin{:});
 o = ip.Results;
 if ischar(runs) || isstring(runs), runs = cellstr(runs); end
@@ -85,26 +104,31 @@ lab = cellfun(@(r) r.label, R, 'UniformOutput', false);
 col = @(f) cellfun(f, R);
 T = table(col(@(r) r.dx), col(@(r) r.eta_rms), col(@(r) r.grid), col(@(r) r.lam_pk), ...
           col(@(r) r.w_rms), col(@(r) r.grid_w), col(@(r) r.wg_surf), col(@(r) r.wg_zpk), col(@(r) r.wg_lin), ...
-          col(@(r) r.nlev), col(@(r) r.nt), ...
+          col(@(r) r.ni), col(@(r) r.cw), col(@(r) r.f_pk), col(@(r) r.nlev), col(@(r) r.nt), ...
           'RowNames', lab, 'VariableNames', {'dx_m', 'eta_rms_m', 'grid_share', 'lam_peak_km', ...
-          'w_rms', 'grid_share_w', 'wg_surface_ratio', 'wg_peak_z', 'wg_linear_fit', 'levels', 'snapshots'});
+          'w_rms', 'grid_share_w', 'wg_surface_ratio', 'wg_peak_z', 'wg_linear_fit', ...
+          'near_inertial_share', 'clockwise_share', 'peak_freq_over_f', 'levels', 'snapshots'});
 
 r1 = R{1};
 fprintf('\nOffshore isotherm wiggles: midy section (y = %.0f km), x = %.0f-%.0f km, z = %g to %g m, last %g days\n', ...
         r1.ysec / 1e3, r1.xw(1) / 1e3, r1.xw(2) / 1e3, o.z_lo, o.z_hi, o.last);
-fprintf('%-28s %6s | %8s %8s %8s | %9s %8s | %6s %7s %5s | %6s %5s\n', 'run', 'dx', 'eta_rms', 'grid', 'lam_pk', ...
-        'w_rms', 'grid_w', 'surf', 'z_pk', 'lin', 'levels', 'snaps');
-fprintf('%s\n', repmat('-', 1, 123));
+fprintf('%-28s %6s | %8s %8s %8s | %9s %8s | %6s %7s %5s | %6s %6s %6s | %6s %5s\n', 'run', 'dx', 'eta_rms', 'grid', 'lam_pk', ...
+        'w_rms', 'grid_w', 'surf', 'z_pk', 'lin', 'ni', 'cw', 'f_pk', 'levels', 'snaps');
+fprintf('%s\n', repmat('-', 1, 146));
 for k = 1:numel(R)
     r = R{k};
-    fprintf('%-28s %6.0f | %8.3f %7.1f%% %8.2f | %9.2e %7.1f%% | %6.2f %7.1f %5.2f | %6d %5d\n', r.label, r.dx, r.eta_rms, ...
-            100 * r.grid, r.lam_pk, r.w_rms, 100 * r.grid_w, r.wg_surf, r.wg_zpk, r.wg_lin, r.nlev, r.nt);
+    fprintf('%-28s %6.0f | %8.3f %7.1f%% %8.2f | %9.2e %7.1f%% | %6.2f %7.1f %5.2f | %5.0f%% %5.0f%% %+6.2f | %6d %5d\n', r.label, r.dx, r.eta_rms, ...
+            100 * r.grid, r.lam_pk, r.w_rms, 100 * r.grid_w, r.wg_surf, r.wg_zpk, r.wg_lin, ...
+            100 * r.ni, 100 * r.cw, r.f_pk, r.nlev, r.nt);
 end
 fprintf(['\neta: isotherm displacement (m), -T''/(dT/dz), T'' the anomaly from a straight-line fit along x.\n' ...
          'grid: share of the variance at wavelengths below 4 dx (white noise: 50%%). lam_pk: spectral peak (km) between 4 dx and a third of the window.\n' ...
          'A spectrum rising toward 2 dx is grid noise; a peak at a few km falling off before 4 dx is resolved waves.\n' ...
          'Grid-scale w (below 4 dx), whole column: surf = top cell / maximum (~1 barotropic, ~0 internal);\n' ...
-         'z_pk = depth of its maximum (m); lin = correlation of its profile with a straight line from floor to surface.\n\n']);
+         'z_pk = depth of its maximum (m); lin = correlation of its profile with a straight line from floor to surface.\n' ...
+         'Short-scale velocity (u + i v below %g km along x), rotary spectrum in time: ni = clockwise share at 0.8-1.25 f\n' ...
+         '(near-inertial); cw = clockwise share of all of it (0.5: no rotation); f_pk = largest peak / f (- clockwise).\n' ...
+         '6-hourly snapshots resolve up to 2 cpd; faster motion folds back below it.\n\n'], o.lam_hp);
 
 % ── figure ───────────────────────────────────────────────────────────────
 outdir = fullfile(here, '..', 'plots');
@@ -114,7 +138,8 @@ pal = [0.15 0.49 0.88; 0.89 0.29 0.20; 0.20 0.63 0.17; 0.58 0.40 0.74; ...
        0.95 0.60 0.10; 0.40 0.40 0.40; 0.10 0.70 0.75; 0.85 0.35 0.65];
 ink = [0.4 0.4 0.4];
 f = figure('Color', 'w', 'Position', [50 50 2100 900], 'Visible', 'off');
-tl = tiledlayout(f, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+f.Position(4) = 1300;
+tl = tiledlayout(f, 3, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, sprintf('Offshore isotherm wiggles: waves or grid noise? (x = %.0f-%.0f km, last %g days)', ...
       r1.xw(1) / 1e3, r1.xw(2) / 1e3, o.last), 'FontWeight', 'bold');
 
@@ -162,6 +187,21 @@ plot(ax, [0 0], ylim(ax), '-', 'Color', ink, 'HandleVisibility', 'off');
 xlim(ax, [-1.05 1.05]); xlabel(ax, 'correlation with the level of the maximum'); ylabel(ax, 'z (m)');
 title(ax, '(f) grid-scale w: one sign through the column, or modes?');
 legend(ax, 'Location', 'southwest', 'Interpreter', 'none');
+
+ax = nexttile(tl, 7, [1 3]); hold(ax, 'on'); box(ax, 'on'); grid(ax, 'on');
+set(ax, 'YScale', 'log');
+for k = 1:numel(R)
+    r = R{k}; c = pal(1 + mod(k - 1, 8), :);
+    plot(ax, -r.fq / r.f0, r.S_cw, '-', 'Color', c, 'LineWidth', 1.5, 'DisplayName', [r.label ' (clockwise, left)']);
+    plot(ax, r.fq / r.f0, r.S_ccw, '-', 'Color', c, 'LineWidth', 1.5, 'HandleVisibility', 'off');
+end
+yl = ylim(ax);
+for s1 = [-1 1], plot(ax, s1 * [1 1], yl, '--', 'Color', ink, 'HandleVisibility', 'off'); end
+text(ax, -1, yl(2), ' -f (inertial)', 'Color', ink, 'VerticalAlignment', 'top');
+ylim(ax, yl); xlim(ax, [-1 1] * max(R{1}.fq) / R{1}.f0);
+xlabel(ax, 'frequency / f  (negative: clockwise)'); ylabel(ax, 'S ((m/s)^2 per cpd)');
+title(ax, sprintf('(g) rotary spectrum of the short-scale velocity (u + i v below %g km along x)', o.lam_hp));
+legend(ax, 'Location', 'northeast', 'Interpreter', 'none');
 
 png = fullfile(outdir, ['offshore_waves_' o.name '.png']);
 exportgraphics(f, png, 'Resolution', 130);
@@ -289,6 +329,33 @@ r.wg_corr = num ./ (r.wg * r.wg(jp));
 H = -min(zall) + 0.5 * abs(zall(2) - zall(1));
 lin = (zall(:) + H) / H;
 c = corrcoef(r.wg, lin); r.wg_lin = c(1, 2);
+
+% inertial or not: rotary spectrum in time of u + i v high-passed along x
+U = rd3(pick_(fsec, {'u_c', 'u'}), numel(it)); V = rd3(pick_(fsec, {'v_c', 'v'}), numel(it));
+Wc = U + 1i * V;                                           % nx, nz, nt
+Wc(~isfinite(Wc)) = 0;
+kx = (0:nx - 1)'; kx = min(kx, nx - kx) / (nx * r.dx);
+keep = kx > 1 / (o.lam_hp * 1e3);
+for n = 1:size(Wc, 3)                                      % high-pass along x
+    F = fft(Wc(:, :, n)); F(~keep, :) = 0; Wc(:, :, n) = ifft(F);
+end
+nt = size(Wc, 3); dt = median(diff(t(it))) / 86400;        % days
+r.f0 = 2 * 7.292115e-5 * sind(35.2480) * 86400 / (2 * pi); % cycles per day
+X = reshape(permute(Wc, [3 1 2]), nt, []);                 % time x points
+X = X - mean(X, 1);
+ht = hann_(nt);
+F = fft(X .* ht);
+P = mean(abs(F) .^ 2, 2) * dt / sum(ht .^ 2);              % per cpd, two-sided
+nh = floor(nt / 2);
+r.fq = (1:nh)' / (nt * dt);                                % cpd
+r.S_ccw = P(2:nh + 1);                                     % positive frequencies
+r.S_cw = P(nt:-1:nt - nh + 1);                             % negative: clockwise
+tot = sum(r.S_ccw) + sum(r.S_cw);
+band = r.fq >= 0.8 * r.f0 & r.fq <= 1.25 * r.f0;
+r.ni = sum(r.S_cw(band)) / tot;
+r.cw = sum(r.S_cw) / tot;
+[mc, ic] = max(r.S_cw); [mp, ipk] = max(r.S_ccw);
+if mc >= mp, r.f_pk = -r.fq(ic) / r.f0; else, r.f_pk = r.fq(ipk) / r.f0; end
 
 % the last snapshot at the level nearest mid-thermocline, for (c) and (d)
 [~, jm] = min(abs(zc - (o.z_lo + o.z_hi) / 2));
