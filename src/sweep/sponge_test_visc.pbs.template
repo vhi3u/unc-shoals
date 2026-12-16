@@ -4,7 +4,7 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=04:00:00
+#PBS -l walltime=01:30:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
@@ -16,7 +16,7 @@
 # rising (cos2) to 20 m^2/s at Lx; T, S nudged at up to 1/1 d.
 #   8  nu4 4.5e4
 #   9  nu4 9e4
-# ~1.5-2.5 h expected, 4 h asked.
+# ~1-1.5 h (runs 6-7 took about that), 1.5 h asked.
 # Submit from the repo root:
 #   bash src/sweep/submit_sponge_visc.sh   (with the animations after)
 #   qsub src/sweep/sponge_test_visc.pbs.template   (the runs alone)

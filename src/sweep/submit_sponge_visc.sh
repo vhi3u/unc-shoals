@@ -4,7 +4,7 @@
 #
 #   bash src/sweep/submit_sponge_visc.sh
 #
-# The runs on develop (sponge_test_visc.pbs.template, array 8-9, 4 h), then
+# The runs on develop (sponge_test_visc.pbs.template, array 8-9, 1.5 h), then
 # the animations on a CPU node (vis_sponge_visc.pbs.template, afterany on the
 # array). Run from the repo root on a Derecho login node.
 set -eu
