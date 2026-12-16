@@ -1246,6 +1246,11 @@ if EAST_SPONGE_VISC > 0
         ξ = clamp((x - VISC_X0) / EAST_SPONGE_WIDTH, zero(x), one(x))
         return EAST_SPONGE_VISC * (VISC_COS2 ? sin(oftype(x, π / 2) * ξ)^2 : ξ)
     end
+    # Oceananigans also evaluates ν without a clock, as ν(x, y, z) (the time
+    # step's diffusive limit sums the closures' viscosities in a FunctionField
+    # with clock = nothing): without this method that kernel failed to compile
+    # on the GPU (MethodError, sponge_test run 8, 2026-12-15).
+    @inline ν_east_strip(x, y, z) = ν_east_strip(x, y, z, zero(x))
     closure = ((closure isa Tuple ? closure : (closure,))..., HorizontalScalarDiffusivity(ν=ν_east_strip))
     @info @sprintf("East strip viscosity: 0 at x = %.1f km to %.0f m^2/s at Lx (%s)", VISC_X0 / 1e3, EAST_SPONGE_VISC, EAST_SPONGE_SHAPE)
 end
