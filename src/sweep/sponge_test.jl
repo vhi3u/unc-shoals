@@ -9,6 +9,8 @@
 #   julia --project=. src/sweep/sponge_test.jl 5        # 250 m, paper_main's domain: Lx 75, 25 km
 #   julia --project=. src/sweep/sponge_test.jl 6        # as 5, 50 days, cos2 taper
 #   julia --project=. src/sweep/sponge_test.jl 7        # as 6, v free (u, T, S nudged)
+#   julia --project=. src/sweep/sponge_test.jl 8        # as 6, VISCOUS strip (20 m^2/s), T, S nudged 1/1 d
+#   julia --project=. src/sweep/sponge_test.jl 9        # as 8, nu4 9e4
 # Runs 3 and 4 test the jitter run 2 left at the strip's inner edge (x = 40
 # km, all depths): the rate's kink there, steep for a 10 km strip at 1/0.25 d.
 # Each halves (3) or quarters (4) the rate's slope. Neither helped: the edge
@@ -19,6 +21,12 @@
 # days with a smooth taper (east_sponge_shape cos2: the rate's slope is 0 at
 # the inner edge, no kink), and 7 also leaves v free (the line is dv/dx where
 # the strip cuts the jet flank's v).
+# Both still shed noise: 6 an eddy chain along x = 50 km, 7 a bulge in the
+# isopycnals there, and both grid-scale ripples spreading inshore (nudging u, v
+# at 1/0.25 d, faster than the inertial period, unbalances the strip's flow).
+# Runs 8 and 9 nudge no velocity: a Laplacian viscosity rising (cos2) to
+# 20 m^2/s at Lx damps the strip's eddies and waves, and T, S are nudged at
+# 1/1 d. Run 9 also doubles nu4 (9e4, dx^4/0.5 d) against the ripples.
 #
 # PM_R of params_paper_main.toml (the reference: L_s 20 km, Z_s 0, no wind) with:
 #   dx 500 m or 250 m, 20 days
@@ -47,8 +55,8 @@ using TOML
 here = @__DIR__
 ref = first(r for r in TOML.parsefile(joinpath(here, "params_paper_main.toml"))["runs"] if r["run_label"] == "PM_R")
 arg = isempty(ARGS) ? "500" : ARGS[1]
-cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4, "5" => 5, "main" => 5, "6" => 6, "cos2" => 6, "7" => 7, "cos2v" => 7)
-haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide), 4 (weak), 5 (main), 6 (cos2) or 7 (cos2v)")
+cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4, "5" => 5, "main" => 5, "6" => 6, "cos2" => 6, "7" => 7, "cos2v" => 7, "8" => 8, "visc" => 8, "9" => 9, "viscnu" => 9)
+haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide), 4 (weak), 5 (main), 6 (cos2), 7 (cos2v), 8 (visc) or 9 (viscnu)")
 case = cases[arg]
 quick = Dict("sim_days" => 20.0, "Lx" => 50000.0, "east_sponge_width" => 10000.0, "Ly" => 150000.0)
 runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.0, "nu4" => 9.0e5)),
@@ -63,13 +71,21 @@ runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.
                                "Lx" => 75000.0, "east_sponge_width" => 25000.0, "east_sponge_shape" => "cos2")),
         merge(ref, quick, Dict("run_label" => "ST_s25cv_dx250_Lx75_50d", "dx" => 250.0, "sim_days" => 50.0,
                                "Lx" => 75000.0, "east_sponge_width" => 25000.0, "east_sponge_shape" => "cos2",
-                               "east_sponge_v" => false))]
+                               "east_sponge_v" => false)),
+        merge(ref, quick, Dict("run_label" => "ST_s25visc_dx250_Lx75_50d", "dx" => 250.0, "sim_days" => 50.0,
+                               "Lx" => 75000.0, "east_sponge_width" => 25000.0, "east_sponge_shape" => "cos2",
+                               "east_sponge_u" => false, "east_sponge_v" => false, "east_sponge_days" => 1.0,
+                               "east_sponge_visc" => 20.0)),
+        merge(ref, quick, Dict("run_label" => "ST_s25visc_nu9e4_dx250_Lx75_50d", "dx" => 250.0, "sim_days" => 50.0,
+                               "Lx" => 75000.0, "east_sponge_width" => 25000.0, "east_sponge_shape" => "cos2",
+                               "east_sponge_u" => false, "east_sponge_v" => false, "east_sponge_days" => 1.0,
+                               "east_sponge_visc" => 20.0, "nu4" => 9.0e4))]
 
 table = joinpath(here, "params_sponge_test.toml")
 tmp = table * ".tmp$(getpid())"                # write, then rename: the array's jobs start together
 open(tmp, "w") do io
     println(io, "# Written by src/sweep/sponge_test.jl from params_paper_main.toml's PM_R: do not edit.")
-    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d, run 5 250 m Lx 75 strip 25 km; runs 6-7 as 5, 50 d, cos2 taper (7: v free).\n")
+    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d, run 5 250 m Lx 75 strip 25 km; runs 6-7 as 5, 50 d, cos2 taper (7: v free); 8-9 viscous strip 20 m^2/s, T S 1/1 d (9: nu4 9e4).\n")
     TOML.print(io, Dict("runs" => runs); sorted = true)
 end
 mv(tmp, table; force = true)

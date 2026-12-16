@@ -172,6 +172,16 @@ const EAST_SPONGE_V = get(ENV, "SWEEP_EAST_SPONGE_V", "true") == "true"
 #            (2026-12-15); a kink in the damping reflects the shortest waves.
 const EAST_SPONGE_SHAPE = get(ENV, "SWEEP_EAST_SPONGE_SHAPE", "linear")
 EAST_SPONGE_SHAPE in ("linear", "cos2") || error("SWEEP_EAST_SPONGE_SHAPE must be linear or cos2; got $(EAST_SPONGE_SHAPE)")
+# A viscous east strip: a horizontal Laplacian viscosity (momentum only)
+# rising from 0 at the strip's inner edge to EAST_SPONGE_VISC (m^2/s) at
+# x = Lx, in the strip's shape (0 = none, every run before 2026-12-15).
+# Nudging u, v at 1/0.25 d (faster than the inertial period) knocks the strip's
+# flow out of balance and it radiates inertia-gravity waves across the domain
+# (sponge_test runs 2-7); a viscosity damps eddies and waves without a target
+# to pull toward. Use it with east_sponge_u = east_sponge_v = false, the strip
+# then nudging only T and S (Marchesiello et al. 2001: a viscous sponge plus
+# tracer nudging inside a radiation boundary).
+const EAST_SPONGE_VISC = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_VISC", "0.0"))
 # A GPU-safe mask (a plain struct, called as mask(x, y, z) by Relaxation).
 struct EastCos2Mask{FT}
     x0::FT
@@ -1228,6 +1238,17 @@ end
 # 2dx in ~15 min and a 9 km eddy (2 pi Rd) in ~3 years at dx = 250 m.
 closure = NU4 > 0 || KAPPA4 > 0 ? (vertical_closure, HorizontalScalarBiharmonicDiffusivity(ν=NU4, κ=KAPPA4)) :
                                  vertical_closure
+if EAST_SPONGE_VISC > 0
+    EAST_SPONGE_WIDTH > 0 || error("east_sponge_visc needs east_sponge_width > 0")
+    const VISC_X0 = params.Lx - EAST_SPONGE_WIDTH
+    const VISC_COS2 = EAST_SPONGE_SHAPE == "cos2"
+    @inline function ν_east_strip(x, y, z, t)
+        ξ = clamp((x - VISC_X0) / EAST_SPONGE_WIDTH, zero(x), one(x))
+        return EAST_SPONGE_VISC * (VISC_COS2 ? sin(oftype(x, π / 2) * ξ)^2 : ξ)
+    end
+    closure = ((closure isa Tuple ? closure : (closure,))..., HorizontalScalarDiffusivity(ν=ν_east_strip))
+    @info @sprintf("East strip viscosity: 0 at x = %.1f km to %.0f m^2/s at Lx (%s)", VISC_X0 / 1e3, EAST_SPONGE_VISC, EAST_SPONGE_SHAPE)
+end
 @info "Closure ($(closure_choice)):" closure
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1618,6 +1639,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["east_sponge_u"] = Int(EAST_SPONGE_U)
     ds.attrib["east_sponge_v"] = Int(EAST_SPONGE_V)
     ds.attrib["east_sponge_shape"] = EAST_SPONGE_SHAPE
+    ds.attrib["east_sponge_visc"] = EAST_SPONGE_VISC
     ds.attrib["east_u_inflow_days"] = EAST_U_INFLOW_DAYS
     ds.attrib["east_v_radiation"] = Int(open_east && EAST_V_RADIATION)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
@@ -1692,7 +1714,7 @@ end
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
- east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")" : "none")
+ east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")$(EAST_SPONGE_VISC > 0 ? ", viscosity $(EAST_SPONGE_VISC) m^2/s" : "")" : "none")
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)

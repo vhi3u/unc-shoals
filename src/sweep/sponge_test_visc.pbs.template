@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N spongevisc
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 8-9
+
+# Two 50-day east-strip tests at once (array 8-9, src/sweep/sponge_test.jl 8 / 9),
+# PM_R at 250 m in paper_main's domain (Lx 75 km, 25 km strip from x = 50 km),
+# Ly 150 km, no wind. A VISCOUS strip: no u, v nudging; a Laplacian viscosity
+# rising (cos2) to 20 m^2/s at Lx; T, S nudged at up to 1/1 d.
+#   8  nu4 4.5e4
+#   9  nu4 9e4
+# ~1.5-2.5 h expected, 4 h asked.
+# Submit from the repo root:
+#   qsub src/sweep/sponge_test_visc.pbs.template
+# Logs out/sweep/sponge_test/sponge_test_8.log, _9.log; output sweep_output/sponge_test/.
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/sponge_test
+log="out/sweep/sponge_test/sponge_test_${PBS_ARRAY_INDEX}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+
+export AUTO_VIS=0
+peak_memusage julia --project=. src/sweep/sponge_test.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
