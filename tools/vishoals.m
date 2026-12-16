@@ -37,7 +37,11 @@ addParameter(p, 'full_panel', false, @(x)islogical(x)&&isscalar(x));
 addParameter(p, 'clipped', false, @(x)islogical(x)&&isscalar(x));
 % Isopycnal options
 addParameter(p, 'isopycnals', true, @(x)islogical(x)&&isscalar(x));
-addParameter(p, 'rho_levels', [23:0.4:24.0, 24.1:0.4:26.4, 26.6:0.8:28], @(v)isnumeric(v)&&isvector(v));
+% 26.8 and 26.9 (2026-12-15): the cold deep water (14.6 C, 36.19 psu) is
+% sigma0 ~ 26.96, so the old levels stopped at 26.6 (~-27 m) and drew nothing
+% below the thermocline. The deeper two follow the cold pool where it meets
+% the shelf break and the shoal's front, to show how the shoal deflects it.
+addParameter(p, 'rho_levels', [23:0.4:24.0, 24.1:0.4:26.4, 26.6, 26.8, 26.9, 27.4:0.8:28], @(v)isnumeric(v)&&isvector(v));
 addParameter(p, 'iso_color', 'k', @ischar);
 addParameter(p, 'iso_linewidth', 0.8, @(x)isnumeric(x)&&isscalar(x)&&x>0);
 addParameter(p, 'clabel_every', 10, @(x)isnumeric(x)&&isscalar(x)&&x>=1);
