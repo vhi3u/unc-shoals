@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N spongevisc_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q main
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=4:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of sponge_test runs 8 and 9 (the viscous strip), both at once,
+# on a CPU node. Queued by src/sweep/submit_sponge_visc.sh to start once the
+# run array has finished (afterany: it draws whichever run completed). By
+# hand, after the runs: qsub src/sweep/vis_sponge_visc.pbs.template
+# Logs: out/sweep/sponge_test/vis_<label>.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/sponge_test
+for label in ST_s25visc_dx250_Lx75_50d ST_s25visc_nu9e4_dx250_Lx75_50d; do
+    ./tools/run_vishoals.sh "sweep_${label}" sponge_test > "out/sweep/sponge_test/vis_${label}.log" 2>&1 &
+done
+wait
