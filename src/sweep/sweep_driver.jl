@@ -163,6 +163,8 @@ run_outflow_sponge = Bool(get(this_run, "outflow_sponge", false))
 # With it: relax v -> v∞ too (default true); false leaves v free, so the
 # downstream shelf transport is not pinned. See OUTFLOW_SPONGE_V.
 run_outflow_sponge_v = Bool(get(this_run, "outflow_sponge_v", true))
+# Its u (and v) relaxation time, hours (6 as before). See OUTFLOW_SPONGE_HOURS.
+run_outflow_sponge_hours = Float64(get(this_run, "outflow_sponge_hours", 6.0))
 # Gulf Stream-like offshore jet: peak (m/s, 0 = none), centre and sech² width (m). See GS_V.
 run_gs_v = Float64(get(this_run, "gs_v", 0.0))
 run_gs_x = Float64(get(this_run, "gs_x", 65000.0))
@@ -223,7 +225,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  rise_mid:        $sweep_rise_mid m  (shelf length $(round((sweep_rise_mid - sweep_shelf_break_end)/1e3, digits=1)) km)
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
- y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") : "")
+ y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") * (run_outflow_sponge_hours != 6 ? " at $(run_outflow_sponge_hours) h" : "") : "")
  east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d $(run_east_sponge_shape)$(run_east_sponge_u ? "" : " (u free)")$(run_east_sponge_v ? "" : " (v free)")$(run_east_sponge_visc > 0 ? ", viscosity $(run_east_sponge_visc) m^2/s" : "")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_v_radiation ? ", radiation on v" : "")$(run_open_east ? "" : " -- WALL (open_east = false)")$(run_inflow_tau_hours != 6 ? "; inflow strip $(run_inflow_tau_hours) h" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
@@ -326,6 +328,7 @@ ENV["SWEEP_NU4"] = string(run_nu4)
 ENV["SWEEP_KAPPA4"] = string(run_kappa4)
 ENV["SWEEP_OUTFLOW_SPONGE"] = string(run_outflow_sponge)
 ENV["SWEEP_OUTFLOW_SPONGE_V"] = string(run_outflow_sponge_v)
+ENV["SWEEP_OUTFLOW_SPONGE_HOURS"] = string(run_outflow_sponge_hours)
 ENV["SWEEP_GS_V"] = string(run_gs_v)
 ENV["SWEEP_GS_X"] = string(run_gs_x)
 ENV["SWEEP_GS_W"] = string(run_gs_w)

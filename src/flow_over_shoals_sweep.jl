@@ -136,6 +136,10 @@ const OUTFLOW_SPONGE = get(ENV, "SWEEP_OUTFLOW_SPONGE", "false") == "true"
 # 2026-11-30). false relaxes u -> 0 only and leaves v free, so the outflow's
 # split between shelf and offshore is the model's own: see the strip block.
 const OUTFLOW_SPONGE_V = get(ENV, "SWEEP_OUTFLOW_SPONGE_V", "true") == "true"
+# With OUTFLOW_SPONGE: the u (and v) relaxation time of the north strip, hours
+# (6 = params.τ, every run before 2026-12-16). Longer lets eddies and the wake
+# reach the radiation boundary and leave instead of being stopped in the strip.
+const OUTFLOW_SPONGE_HOURS = parse(Float64, get(ENV, "SWEEP_OUTFLOW_SPONGE_HOURS", "6.0"))
 # Gulf Stream-like offshore jet added to the inflow profile:
 #   v_gs(x) = GS_V sech²((x - GS_X) / GS_W), depth-uniform, geostrophic
 # (its sea-level step is in η_geo). GS_V = 0 (default): no jet, every run
@@ -975,9 +979,9 @@ if true
         # Flather still pins the TOTAL outflow (no mean sea-level drift), but
         # how that outflow splits between the shelf and offshore is free.
         if OUTFLOW_SPONGE
-            u_sponge_inflow = (u_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=0.0))
+            u_sponge_inflow = (u_sponge_inflow, Relaxation(; rate=1 / (OUTFLOW_SPONGE_HOURS * hours), mask=north_strip, target=0.0))
             if OUTFLOW_SPONGE_V
-                v_sponge_inflow = (v_sponge_inflow, Relaxation(; rate=1 / global_params.τ, mask=north_strip, target=v_target_inflow))
+                v_sponge_inflow = (v_sponge_inflow, Relaxation(; rate=1 / (OUTFLOW_SPONGE_HOURS * hours), mask=north_strip, target=v_target_inflow))
             end
         end
     end
@@ -1633,6 +1637,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["min_frac"] = MIN_FRAC
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
+    ds.attrib["outflow_sponge_hours"] = OUTFLOW_SPONGE_HOURS
     ds.attrib["gs_v"] = GS_V
     ds.attrib["gs_x"] = GS_X
     ds.attrib["gs_w"] = GS_W
@@ -1716,7 +1721,7 @@ end
  LES:             $(LES)
  mass_flux:       $(mass_flux)
  periodic_y:      $(periodic_y)   (open_y = $(open_y))
- outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") : "")
+ outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") * ", $(OUTFLOW_SPONGE_HOURS) h" : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
  east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")$(EAST_SPONGE_VISC > 0 ? ", viscosity $(EAST_SPONGE_VISC) m^2/s" : "")" : "none")
