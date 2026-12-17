@@ -398,7 +398,9 @@ end
 # Set per run from the sweep table (SWEEP_DX), default 500 m. Nx/Ny are
 # derived, so changing dx cannot silently change the domain.
 Δh = sweep_dx
-if arch == CPU()
+# SWEEP_CPU_FULLGRID=true: a CPU run uses dx, dz as on the GPU (coarse CPU
+# tests of the real set-up, src/sweep/east_bc_test.jl), not the 60x60x10 toy.
+if arch == CPU() && get(ENV, "SWEEP_CPU_FULLGRID", "false") != "true"
     params = (; params..., Nx=60, Ny=60, Nz=10)
 else
     params = (; params...,

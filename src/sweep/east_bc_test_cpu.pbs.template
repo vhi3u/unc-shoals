@@ -1,0 +1,30 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N eastbc_cpu
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q main
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=32:mem=32gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 1-4
+
+# The coarse east-boundary tests (src/sweep/east_bc_test.jl 1 .. 4) on CPU
+# nodes, no GPU: 1 km / 2 m, 10 days, 32 threads each (SWEEP_CPU_FULLGRID).
+#   1 EB_Wm05   2 EB_Wm05_py (y periodic)   3 EB_Wm05_vf (v free at x = Lx)   4 EB_nowind
+# Submit from the repo root: qsub src/sweep/east_bc_test_cpu.pbs.template
+# Then: bash tools/run_east_bc_check.sh
+# Logs out/sweep/east_bc_test/eb_<N>.log; output sweep_output/east_bc_test/.
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/east_bc_test
+log="out/sweep/east_bc_test/eb_${PBS_ARRAY_INDEX}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+julia -t 32 --project=. src/sweep/east_bc_test.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
