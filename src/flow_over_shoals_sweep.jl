@@ -199,6 +199,21 @@ end
 # builds a front there (PS_Wm02, 2026-12-13). T and S keep 1 day, so what does
 # come in carries the inflow water mass.
 const EAST_U_INFLOW_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_U_INFLOW_DAYS", "1.0"))
+# Open east: the exterior u is the wind's Ekman profile instead of 0 (false,
+# every run before 2026-12-17). A uniform alongshore stress tau carries
+# U_E = tau / (rho0 f) per metre of coast to the right of the wind, in a
+# surface layer, with an equal return below (no net flow: target_transport
+# = 0). With u -> 0 outside, the radiation scheme can pass the surface outflow
+# of an upwelling wind but has nothing to supply the return inflow at depth
+# (and under a downwelling wind the surface inflow), so the water turns over at
+# the boundary instead: the east-boundary front of PS_Wm02. Profile
+#   u_ext(z) = U_E(t) [exp(z / d) / (d (1 - exp(-H / d))) - 1 / H],
+# d = EAST_EKMAN_DEPTH (m), H the water depth at x = Lx; it integrates to 0
+# over the column and follows the wind's ramp and envelope. Its pull on inflow
+# is EAST_U_INFLOW_DAYS: set it short (1 d) with this, or the exterior barely
+# acts. T, S on inflow stay the south profile (east_radiation, 1 d).
+const EAST_EKMAN = get(ENV, "SWEEP_EAST_EKMAN", "false") == "true"
+const EAST_EKMAN_DEPTH = parse(Float64, get(ENV, "SWEEP_EAST_EKMAN_DEPTH", "10.0"))
 # Open east: an oblique radiation condition on v, the tangential velocity, at
 # x = Lx, toward v∞(Lx) (false: no condition, so the boundary is free slip for
 # v, every run before 2026-12-09). The y boundaries treat u, their tangential
@@ -1148,6 +1163,23 @@ if open_east
         target_transport=0)
     EAST_U_INFLOW_DAYS != 1 && @info @sprintf("East boundary: u inflow relaxation %.1f d (T, S: 1 d)", EAST_U_INFLOW_DAYS)
 
+    # EAST_EKMAN: the exterior u is the Ekman profile (see its definition).
+    # Discrete form, as T_east_bc: (j, k) index the east face.
+    if EAST_EKMAN
+        const H_EAST = min(-slope_bottom(params.Lx, params.Ly / 2), params.Lz)
+        const EK_NORM = EAST_EKMAN_DEPTH * (1 - exp(-H_EAST / EAST_EKMAN_DEPTH))
+        @inline ekman_shape(z) = exp(z / EAST_EKMAN_DEPTH) / EK_NORM - 1 / H_EAST
+        @inline u_east_ekman(j, k, grid, clock, fields) =
+            τ_kinematic / f₀ * wind_ramp(clock.time) * wind_envelope(clock.time) * ekman_shape(znode(k, grid, Center()))
+        @info @sprintf("East boundary: exterior u = Ekman profile, U_E = %.3f m^2/s (tau %.3f N/m^2), d = %.1f m, H = %.1f m; surface u_ext %.3f m/s, return %.4f m/s",
+                       τ_kinematic / f₀, sweep_wind_stress, EAST_EKMAN_DEPTH, H_EAST,
+                       τ_kinematic / f₀ * ekman_shape(0.0), -τ_kinematic / f₀ / H_EAST)
+        sweep_wind_stress == 0 && @warn "east_ekman with no wind: the exterior u is 0, as without it"
+        u_east = NormalFlowBoundaryCondition(u_east_ekman; scheme=east_radiation_u, discrete_form=true)
+    else
+        u_east = NormalFlowBoundaryCondition(0; scheme=east_radiation_u)
+    end
+
     # Exterior T/S on the inflow branch. Must vary with depth, or the deep
     # return flow imports surface properties and destroys the stratification at
     # the boundary. Discrete form (j, k, grid, clock, fields) — the only
@@ -1165,7 +1197,7 @@ if open_east
     T_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(T_east_bc; scheme=east_radiation, discrete_form=true), Ty...)
     S_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(S_east_bc; scheme=east_radiation, discrete_form=true), Sy...)
     u_bcs = FieldBoundaryConditions(; immersed=immersed_drag_u, bottom=domain_bottom_drag, top=wind_bc_u,
-        east=NormalFlowBoundaryCondition(0; scheme=east_radiation_u), uy...)
+        east=u_east, uy...)
     # v is tangential at the east boundary; with open_y it also carries the
     # south/north conditions.
     # EAST_V_RADIATION: radiate v at x = Lx toward the far field there, as the
@@ -1638,6 +1670,8 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
     ds.attrib["outflow_sponge_hours"] = OUTFLOW_SPONGE_HOURS
+    ds.attrib["east_ekman"] = Int(open_east && EAST_EKMAN)
+    ds.attrib["east_ekman_depth"] = EAST_EKMAN_DEPTH
     ds.attrib["gs_v"] = GS_V
     ds.attrib["gs_x"] = GS_X
     ds.attrib["gs_w"] = GS_W
@@ -1726,6 +1760,7 @@ end
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
  east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")$(EAST_SPONGE_VISC > 0 ? ", viscosity $(EAST_SPONGE_VISC) m^2/s" : "")" : "none")
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
+ east_ekman:      $(open_east && EAST_EKMAN ? "exterior u = Ekman profile, d = $(EAST_EKMAN_DEPTH) m" : "false (exterior u = 0)")
  east_v_radiation: $(open_east && EAST_V_RADIATION)
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)

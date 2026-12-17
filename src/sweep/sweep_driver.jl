@@ -189,6 +189,10 @@ run_east_sponge_shape = String(get(this_run, "east_sponge_shape", "linear"))
 # A viscous east strip, m^2/s at x = Lx (0 = none). See EAST_SPONGE_VISC.
 run_east_sponge_visc = Float64(get(this_run, "east_sponge_visc", 0.0))
 run_east_u_inflow_days = Float64(get(this_run, "east_u_inflow_days", 1.0))
+# Open east: the exterior u is the wind's Ekman profile (default false: 0),
+# its surface layer depth (m). See EAST_EKMAN.
+run_east_ekman = Bool(get(this_run, "east_ekman", false))
+run_east_ekman_depth = Float64(get(this_run, "east_ekman_depth", 10.0))
 # East boundary open (true, every earlier run) or a wall; the south inflow
 # strip's relaxation time (hours, 6 as before). See OPEN_EAST, INFLOW_TAU_HOURS.
 run_open_east = Bool(get(this_run, "open_east", true))
@@ -226,7 +230,7 @@ run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
  y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") * (run_outflow_sponge_hours != 6 ? " at $(run_outflow_sponge_hours) h" : "") : "")
- east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d $(run_east_sponge_shape)$(run_east_sponge_u ? "" : " (u free)")$(run_east_sponge_v ? "" : " (v free)")$(run_east_sponge_visc > 0 ? ", viscosity $(run_east_sponge_visc) m^2/s" : "")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_v_radiation ? ", radiation on v" : "")$(run_open_east ? "" : " -- WALL (open_east = false)")$(run_inflow_tau_hours != 6 ? "; inflow strip $(run_inflow_tau_hours) h" : "")
+ east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", nudging strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d $(run_east_sponge_shape)$(run_east_sponge_u ? "" : " (u free)")$(run_east_sponge_v ? "" : " (v free)")$(run_east_sponge_visc > 0 ? ", viscosity $(run_east_sponge_visc) m^2/s" : "")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_ekman ? ", Ekman exterior u (d = $(run_east_ekman_depth) m)" : "")$(run_east_v_radiation ? ", radiation on v" : "")$(run_open_east ? "" : " -- WALL (open_east = false)")$(run_inflow_tau_hours != 6 ? "; inflow strip $(run_inflow_tau_hours) h" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
  inflow_noise:    $(run_inflow_noise) x v0
@@ -341,6 +345,8 @@ ENV["SWEEP_EAST_SPONGE_V"] = string(run_east_sponge_v)
 ENV["SWEEP_EAST_SPONGE_SHAPE"] = run_east_sponge_shape
 ENV["SWEEP_EAST_SPONGE_VISC"] = string(run_east_sponge_visc)
 ENV["SWEEP_EAST_U_INFLOW_DAYS"] = string(run_east_u_inflow_days)
+ENV["SWEEP_EAST_EKMAN"] = string(run_east_ekman)
+ENV["SWEEP_EAST_EKMAN_DEPTH"] = string(run_east_ekman_depth)
 ENV["SWEEP_OPEN_EAST"] = string(run_open_east)
 ENV["SWEEP_INFLOW_TAU_HOURS"] = string(run_inflow_tau_hours)
 ENV["SWEEP_BATHY"] = run_bathy
