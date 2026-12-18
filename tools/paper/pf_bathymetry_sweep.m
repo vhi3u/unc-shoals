@@ -4,8 +4,10 @@ function pf_bathymetry_sweep(varargin)
 % From the sweep table (src/sweep/params_<cluster>.toml) with ps_zbot, so it
 % needs no model output. The reference run ('ref', default SH_step_Zs5_Ls40_dx500,
 % the step coastal ramp) and the sweep about it, built from the reference by
-% changing only the shoal: Z_s (a flat crest, tip_depth = Z_s) and
-% L_s = crest_length + taper_length (the taper held):
+% changing only the shoal: Z_s (a flat crest, tip_depth = Z_s) and L_s,
+% measured from the end of the coastal ramp (x_ramp = shoreface_L on a step
+% shelf), so the shoal ends at x_ramp + L_s: crest_length = x_ramp + L_s -
+% taper_length (the taper held). The reference is Z_s = 'Zs_ref', L_s = 'Ls_ref':
 %   left          3-D view of the reference bottom, x <= Xmax, between the
 %                 strips, coloured by depth (cmocean 'deep'), land in sand,
 %                 the shoal axis y = y0 in black; viewed from offshore
@@ -13,20 +15,24 @@ function pf_bathymetry_sweep(varargin)
 %   right, bottom the same for each L_s (Z_s held)
 % the bare shelf (no shoal) in gray, the coastal ramp, Z_sh, the break and
 % the deep depth marked on the reference.
-% Options: as ps_config, and 'ref' (label), 'Zs' (m, [-5 -10 -15]),
+% Options: as ps_config, and 'ref' (the table run whose shelf is drawn),
+% 'Zs_ref' (m, -5), 'Ls_ref' (km, 40), 'Zs' (m, [-5 -10 -15]),
 % 'Ls' (km, [20 30 40]), 'land_h' (m, 0). Writes pf_bathymetry_sweep.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'ref', 'SH_step_Zs5_Ls40_dx500');
+addParameter(ip, 'Zs_ref', -5);
+addParameter(ip, 'Ls_ref', 40);
 addParameter(ip, 'Zs', [-5 -10 -15]);
 addParameter(ip, 'Ls', [20 30 40]);
 addParameter(ip, 'land_h', 0);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
-pR = ps_bottom(c, o.ref);
+p0 = ps_bottom(c, o.ref);
+variant = @(Zs, Ls) setfield(setfield(setfield(setfield(p0, 'Zs', Zs), 'tip_depth', Zs), ...
+                             'crest_length', p0.x_ramp + Ls - p0.taper_length), 'Ls', Ls);     %#ok<SFLD>
+pR = variant(o.Zs_ref, o.Ls_ref);
 Ly = pR.Ly; y0 = pR.y0; s = c.strip; hd = pR.h_deep; base = hd;
-variant = @(Zs, Ls) setfield(setfield(setfield(pR, 'Zs', Zs), 'tip_depth', Zs), ...
-                             'crest_length', Ls - pR.taper_length);     %#ok<SFLD>
 
 f = figure('Color', 'w', 'Position', [40 40 1900 900], 'Visible', 'off');
 tl = tiledlayout(f, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -80,6 +86,15 @@ for r = 1:2
              'DisplayName', sprintf('%s = %g %s%s', sets{r, 2}, vals(k), sets{r, 3}, repmat(' (ref)', 1, isref)));
     end
     yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
+    if pR.x_ramp > 0       % the end of the coastal ramp, where L_s starts
+        xline(ax, pR.x_ramp, ':', 'Color', S.gate, 'LineWidth', 1.2, 'HandleVisibility', 'off');
+        text(ax, pR.x_ramp + 0.5, -30, 'ramp end', 'FontSize', S.fs_text, 'VerticalAlignment', 'top');
+    end
+    if r == 2              % L_s of the reference, from the ramp's end
+        darrow_h_(ax, pR.x_ramp + [0 pR.Ls], 3, 'k');
+        text(ax, pR.x_ramp + pR.Ls / 2, 3.8, sprintf('L_s = %g km', pR.Ls), 'FontSize', S.fs_text, ...
+             'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
+    end
     xline(ax, pR.x_break, ':', 'Color', S.gate, 'LineWidth', 1.2, 'HandleVisibility', 'off');
     text(ax, pR.x_break + 0.8, -3, 'break', 'FontSize', S.fs_text);
     if r == 1
@@ -90,10 +105,10 @@ for r = 1:2
         xd = pR.x_break + 0.6 * (xe - pR.x_break); darrow_(ax, [xd xd], [0 hd], [0.1 0.35 0.75]);
         text(ax, xd + 0.6, hd / 2, sprintf('%g m', -hd), 'FontSize', S.fs_text, 'FontWeight', 'bold', 'Color', [0.1 0.35 0.75]);
     end
-    xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 5]);
+    xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 11]);
     ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)');
     title(ax, sprintf('%s sweep (%s), along the shoal axis', sets{r, 2}, sets{r, 5}), 'FontSize', S.fs_title);
-    legend(ax, 'Location', 'southwest', 'FontSize', S.fs_small, 'Box', 'off');
+    legend(ax, 'Location', 'south', 'FontSize', S.fs_small, 'Box', 'off');
 end
 ps_save(f, c, 'pf_bathymetry_sweep', S);
 end
@@ -110,6 +125,12 @@ k = round(1 + (n - 1) * min(max(-Z / -hd, 0), 1));
 C = reshape(m(k, :), [size(Z) 3]);
 land = Z >= 0;
 for j = 1:3, Cj = C(:, :, j); Cj(land) = S.sand(j); C(:, :, j) = Cj; end
+end
+
+function darrow_h_(ax, xx, z, col)
+plot(ax, xx, [z z], '-', 'Color', col, 'LineWidth', 1.6, 'HandleVisibility', 'off');
+plot(ax, xx(1), z, '<', 'Color', col, 'MarkerFaceColor', col, 'MarkerSize', 6, 'HandleVisibility', 'off');
+plot(ax, xx(2), z, '>', 'Color', col, 'MarkerFaceColor', col, 'MarkerSize', 6, 'HandleVisibility', 'off');
 end
 
 function darrow_(ax, xx, zz, col)
