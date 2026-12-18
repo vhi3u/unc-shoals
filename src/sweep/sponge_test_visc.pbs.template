@@ -4,27 +4,24 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=01:30:00
+#PBS -l walltime=02:30:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
-#PBS -J 8-9
+#PBS -J 22-24
 
-# Two 50-day east-strip tests at once (array 8-9, src/sweep/sponge_test.jl 8 / 9),
-# PM_R at 250 m in paper_main's domain (Lx 75 km, 25 km strip from x = 50 km),
-# Ly 150 km, no wind. A VISCOUS strip: no u, v nudging; a Laplacian viscosity
-# rising (cos2) to 20 m^2/s at Lx; T, S nudged at up to 1/1 d.
-#   8  nu4 4.5e4
-#   9  nu4 9e4
-# ~1-1.5 h (runs 6-7 took about that), 1.5 h asked.
-# Submit from the repo root:
-#   bash src/sweep/submit_sponge_visc.sh   (with the animations after)
-#   qsub src/sweep/sponge_test_visc.pbs.template   (the runs alone)
-# Logs out/sweep/sponge_test/sponge_test_8.log, _9.log; output sweep_output/sponge_test/.
+# sponge_test runs 22-24 (src/sweep/sponge_test.jl 22 .. 24): PM_R at 250 m,
+# Lx 75 km, zero-gradient u, T, S at x = Lx, v free (as runs 17-19):
+#   22  no wind, 50 d, viscous-only east strip (10 km, cos2 to 20 m^2/s, no nudging)
+#   23  no wind, 50 d, no strip (run 17 run on past run 12's day-44 blow-up)
+#   24  tau -0.05, 20 d, viscous-only east strip
+# ~1-2 h each. Submit from the repo root: bash src/sweep/submit_east_visc.sh
+# Logs out/sweep/sponge_test/sponge_test_<N>.log; output sweep_output/sponge_test/.
+RUN=$PBS_ARRAY_INDEX
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
 mkdir -p out/sweep/sponge_test
-log="out/sweep/sponge_test/sponge_test_${PBS_ARRAY_INDEX}.log"
+log="out/sweep/sponge_test/sponge_test_${RUN}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
@@ -35,4 +32,4 @@ log="out/sweep/sponge_test/sponge_test_${PBS_ARRAY_INDEX}.log"
 } >> "$log" 2>&1
 
 export AUTO_VIS=0
-peak_memusage julia --project=. src/sweep/sponge_test.jl "$PBS_ARRAY_INDEX" 2>&1 | tee -a "$log"
+peak_memusage julia --project=. src/sweep/sponge_test.jl "$RUN" 2>&1 | tee -a "$log"

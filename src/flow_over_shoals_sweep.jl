@@ -186,6 +186,12 @@ EAST_SPONGE_SHAPE in ("linear", "cos2") || error("SWEEP_EAST_SPONGE_SHAPE must b
 # then nudging only T and S (Marchesiello et al. 2001: a viscous sponge plus
 # tracer nudging inside a radiation boundary).
 const EAST_SPONGE_VISC = parse(Float64, get(ENV, "SWEEP_EAST_SPONGE_VISC", "0.0"))
+# EAST_SPONGE_NUDGE = false: the strip nudges nothing (no u, v, T, S
+# relaxation) and is only the viscosity above, so it has no target state to
+# make a front or an edge step against (the 40 km strip's step at its inner
+# edge, sponge_test run 20). For a zero-gradient east boundary, where small
+# scales still collect at x = Lx with no wind (runs 12, 17, 21).
+const EAST_SPONGE_NUDGE = get(ENV, "SWEEP_EAST_SPONGE_NUDGE", "true") == "true"
 # A GPU-safe mask (a plain struct, called as mask(x, y, z) by Relaxation).
 struct EastCos2Mask{FT}
     x0::FT
@@ -1035,7 +1041,9 @@ if true
     # boundary's zero target transport; v -> v∞(x), which is 0 offshore
     # unless a front is imposed. Exclude x > Lx - EAST_SPONGE_WIDTH in the
     # analysis.
-    if EAST_SPONGE_WIDTH > 0                    # open east, or the wall (OPEN_EAST = false)
+    !EAST_SPONGE_NUDGE && EAST_SPONGE_VISC <= 0 && EAST_SPONGE_WIDTH > 0 &&
+        @warn "east_sponge_nudge = false with no east_sponge_visc: the east strip does nothing"
+    if EAST_SPONGE_WIDTH > 0 && EAST_SPONGE_NUDGE   # open east, or the wall (OPEN_EAST = false)
         east_strip = EAST_SPONGE_SHAPE == "cos2" ?
                      EastCos2Mask(params.Lx - EAST_SPONGE_WIDTH, EAST_SPONGE_WIDTH) :
                      PiecewiseLinearMask{:x}(center=params.Lx, width=EAST_SPONGE_WIDTH)
@@ -1729,6 +1737,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["east_sponge_v"] = Int(EAST_SPONGE_V)
     ds.attrib["east_sponge_shape"] = EAST_SPONGE_SHAPE
     ds.attrib["east_sponge_visc"] = EAST_SPONGE_VISC
+    ds.attrib["east_sponge_nudge"] = Int(EAST_SPONGE_NUDGE)
     ds.attrib["east_u_inflow_days"] = EAST_U_INFLOW_DAYS
     ds.attrib["east_v_radiation"] = Int(open_east && EAST_V_RADIATION)
     # ape_wedge.m rebuilds the initial T/S profile (T_south_pwl/S_south_pwl)
@@ -1803,7 +1812,7 @@ end
  outflow_sponge:  $(open_y && OUTFLOW_SPONGE)$(open_y && OUTFLOW_SPONGE ? (OUTFLOW_SPONGE_V ? " (u and v)" : " (u only: v free)") * ", $(OUTFLOW_SPONGE_HOURS) h" : "")
  gulf_stream:     $(GS_V == 0 ? "none" : "$(GS_V) m/s at $(GS_X / 1e3) km, width $(GS_W / 1e3) km")
  east_eta_geo:    $(open_east && open_y && EAST_ETA_GEO)
- east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, 1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")$(EAST_SPONGE_VISC > 0 ? ", viscosity $(EAST_SPONGE_VISC) m^2/s" : "")" : "none")
+ east_sponge:     $(EAST_SPONGE_WIDTH > 0 ? "$(EAST_SPONGE_WIDTH / 1e3) km, $(EAST_SPONGE_NUDGE ? "" : "NO nudging, ")1/$(EAST_SPONGE_DAYS) d, $(EAST_SPONGE_SHAPE)$(EAST_SPONGE_U ? "" : ", u free")$(EAST_SPONGE_V ? "" : ", v free")$(EAST_SPONGE_VISC > 0 ? ", viscosity $(EAST_SPONGE_VISC) m^2/s" : "")" : "none")
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_ekman:      $(open_east && EAST_EKMAN ? "exterior u = Ekman profile, d = $(EAST_EKMAN_DEPTH) m" : "false (exterior u = 0)")
  east_v_radiation: $(open_east && EAST_V_RADIATION)
