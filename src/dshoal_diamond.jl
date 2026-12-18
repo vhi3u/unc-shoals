@@ -190,6 +190,12 @@ diamond_shelf_break_x(; break_distance=22e3, cape_length=0.0) = cape_length + br
 #             cosine taper over taper_length beyond the crest, and over
 #             taper_length inshore of the point; never deepens the bottom.
 #             Zs = tip_depth = h_deep: no shoal (the cape-only twin).
+# shelf_profile = "param" (2026-12-17; cape_length 0 only): the shelf and
+# break are dshoal_vn_param.jl's instead (param_background_depth: -5 to -7 m
+# coastal ramp over 0-5 km, the slope to Zsh by shelf_break_end, the break a
+# tanh at x_break = break_distance of half-width rise_width, the same form as
+# here), with this shoal on top: the old reference domain (SR_Zs5_Ls40k_v010)
+# with the new shoal.
 # Defaults: least-squares fit to GEBCO with the crest and coast at 0 m
 # (tools/hatteras_ideal_3d.m; rms 4.0 m over the real shelf). cape_angle is
 # the coasts' angle to the y axis (34 deg = 56 deg to the shoal axis; the
@@ -197,12 +203,14 @@ diamond_shelf_break_x(; break_distance=22e3, cape_length=0.0) = cape_length + br
 # ═════════════════════════════════════════════════════════════════════════
 
 @inline function _cp_bottom(x, y, y0, cape_length, half_base, Zs, tip_depth, crest_length, shoulder_length,
-                            taper_length, sigma, Zsh, shoreface_L, x_break, rise_width, h_deep, shoal)
+                            taper_length, sigma, Zsh, shoreface_L, x_break, rise_width, h_deep, shoal,
+                            param_shelf=false, shelf_break_end=12e3)
     xc = ds_coast_x(y, y0, cape_length, half_base)
     xi = x - xc
     xi < 0 && return 0.0                                  # land
 
-    zb = Zsh * (1 - exp(-xi / shoreface_L)) + (h_deep - Zsh) * ds_step(x, x_break, rise_width)
+    zb = param_shelf ? param_background_depth(x, Zsh, shelf_break_end, x_break, rise_width, h_deep) :
+         Zsh * (1 - exp(-xi / shoreface_L)) + (h_deep - Zsh) * ds_step(x, x_break, rise_width)
     shoal || return zb
 
     s = x - cape_length
@@ -239,17 +247,22 @@ end
   cape_length = 25e3      how far the cape's point stands out from x = 0
   cape_angle = 34.0       the coasts' angle to the y axis (deg)
   shoal_y0 = Ly / 2       along-shore centre of the shoal and the cape
+  shelf_profile = "capeprofile"   or "param": dshoal_vn_param.jl's shelf (needs cape_length = 0)
+  shelf_break_end = 12e3  "param" shelf: where the inner slope reaches Zsh
 """
 function dshoal_capeprofile_bottom(Ly;
     Zs=0.0, tip_depth=-14.8, crest_length=17e3, shoulder_length=1e3, taper_length=5.6e3, sigma=4.4e3,
     Zsh=-26.3, shoreface_L=4.7e3, break_distance=21.7e3, rise_width=5.7e3, h_deep=-50.0,
-    cape_length=25e3, cape_angle=34.0, shoal_y0=nothing)
+    cape_length=25e3, cape_angle=34.0, shoal_y0=nothing, shelf_profile="capeprofile", shelf_break_end=12e3)
 
     y0 = isnothing(shoal_y0) ? Ly / 2 : Float64(shoal_y0)
     cape_length = Float64(cape_length)
     half_base = cape_length > 0 ? cape_length / tand(cape_angle) : 1.0
     x_break = cape_length + break_distance
     shoal = !(Zs <= h_deep && tip_depth <= h_deep)
+    shelf_profile in ("capeprofile", "param") || error("shelf_profile must be capeprofile or param, got $shelf_profile")
+    param_shelf = shelf_profile == "param"
+    param_shelf && cape_length > 0 && error("shelf_profile = param needs cape_length = 0")
 
     cape_length > 0 && (y0 - half_base < 0 || y0 + half_base > Ly) &&
         error("the cape's base ($(round(2 * half_base / 1e3, digits=1)) km wide at y0 = $(y0 / 1e3) km) does not fit in Ly = $(Ly / 1e3) km")
@@ -259,6 +272,6 @@ function dshoal_capeprofile_bottom(Ly;
     bottom(x, y) = _cp_bottom(x, y, y0, cape_length, half_base, Float64(Zs), Float64(tip_depth),
                               Float64(crest_length), Float64(shoulder_length), Float64(taper_length),
                               Float64(sigma), Float64(Zsh), Float64(shoreface_L), x_break,
-                              Float64(rise_width), Float64(h_deep), shoal)
+                              Float64(rise_width), Float64(h_deep), shoal, param_shelf, Float64(shelf_break_end))
     return bottom
 end

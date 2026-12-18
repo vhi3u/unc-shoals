@@ -268,6 +268,10 @@ const DS_CAPE_LENGTH = parse(Float64, get(ENV, "SWEEP_CAPE_LENGTH", "0.0"))
 const CP_SHOREFACE_L = parse(Float64, get(ENV, "SWEEP_SHOREFACE_L", "4700.0"))
 const CP_CAPE_ANGLE = parse(Float64, get(ENV, "SWEEP_CAPE_ANGLE", "34.0"))
 const CP_SHOULDER_LENGTH = parse(Float64, get(ENV, "SWEEP_SHOULDER_LENGTH", "1000.0"))
+# capeprofile only: "param" puts the shoal on dshoal_vn_param.jl's shelf
+# (coastal ramp, slope to Zsh by shelf_break_end, break at break_distance),
+# the old reference domain's; see dshoal_capeprofile_bottom.
+const CP_SHELF_PROFILE = get(ENV, "SWEEP_SHELF_PROFILE", "capeprofile")
 # Offshore edge of the inflow jet. It sits on the shelf break: 65 km for the
 # param bathymetry (break at 63.5 km, as in every earlier run); for diamond
 # and capeprofile, at the break, cape_length + break_distance.
@@ -459,7 +463,9 @@ elseif shoal_bath && BATHY == "capeprofile"
         shoulder_length=CP_SHOULDER_LENGTH, taper_length=DS_TAPER_LENGTH,
         sigma=sweep_sigma, Zsh=sweep_Zsh, shoreface_L=CP_SHOREFACE_L,
         break_distance=DS_BREAK_DISTANCE, rise_width=sweep_rise_width, h_deep=sweep_h_deep,
-        cape_length=DS_CAPE_LENGTH, cape_angle=CP_CAPE_ANGLE, shoal_y0=sweep_shoal_y0)
+        cape_length=DS_CAPE_LENGTH, cape_angle=CP_CAPE_ANGLE, shoal_y0=sweep_shoal_y0,
+        shelf_profile=CP_SHELF_PROFILE, shelf_break_end=sweep_shelf_break_end)
+    CP_SHELF_PROFILE == "param" && @info "Bathymetry: capeprofile shoal on the param shelf (slope to Zsh by $(sweep_shelf_break_end / 1e3) km)"
     @info "Bathymetry: capeprofile (cape_length $(DS_CAPE_LENGTH / 1e3) km at $(CP_CAPE_ANGLE) deg, break at x = $(JET_XS / 1e3) km, no minimum depth)"
     GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
                           GridFittedBottom(slope_bottom)
@@ -1652,6 +1658,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
         ds.attrib["shoreface_L"] = CP_SHOREFACE_L
         ds.attrib["cape_angle"] = CP_CAPE_ANGLE
         ds.attrib["shoulder_length"] = CP_SHOULDER_LENGTH
+        ds.attrib["shelf_profile"] = CP_SHELF_PROFILE
     end
     ds.attrib["shoal_length"] = CAPE_BATHY ?
         DS_CAPE_LENGTH + (sweep_crest_length > 0 ? sweep_crest_length : 17e3) :

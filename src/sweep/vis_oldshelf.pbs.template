@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N oldshelf_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q main
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=2:mem=128gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of sponge_test runs 20-21 (old shelf, new shoal), all
+# at once on a CPU node. Queued by src/sweep/submit_oldshelf.sh to start once
+# the runs have finished (afterany: it draws whichever run completed). By hand,
+# after the runs: qsub src/sweep/vis_oldshelf.pbs.template
+# Logs: out/sweep/sponge_test/vis_<label>.log.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/sponge_test
+for label in ST_oldshelf_strip40_dx250 ST_oldshelf_grts_dx250; do
+    ./tools/run_vishoals.sh "sweep_${label}" sponge_test > "out/sweep/sponge_test/vis_${label}.log" 2>&1 &
+done
+wait

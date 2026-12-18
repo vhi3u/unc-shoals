@@ -1,0 +1,35 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N oldshelf
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=02:30:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 20-21
+
+# sponge_test runs 20-21 (src/sweep/sponge_test.jl 20 21): the old reference
+# domain and shelf (SR_Zs5_Ls40k_v010: 120 x 160 km, break at 63.5 km) with
+# PM_R's shoal, drag and numerics, 250 m, no wind, 30 days:
+#   20  SR's east boundary: 40 km nudging strip, radiation
+#   21  no strip, zero-gradient u, T, S at x = Lx (as run 17)
+# ~1.5-2 h each. Submit from the repo root: bash src/sweep/submit_oldshelf.sh
+# Logs out/sweep/sponge_test/sponge_test_<N>.log; output sweep_output/sponge_test/.
+RUN=$PBS_ARRAY_INDEX
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/sponge_test
+log="out/sweep/sponge_test/sponge_test_${RUN}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+
+export AUTO_VIS=0
+peak_memusage julia --project=. src/sweep/sponge_test.jl "$RUN" 2>&1 | tee -a "$log"

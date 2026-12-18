@@ -76,8 +76,8 @@ here = @__DIR__
 ref = first(r for r in TOML.parsefile(joinpath(here, "params_paper_main.toml"))["runs"] if r["run_label"] == "PM_R")
 arg = isempty(ARGS) ? "500" : ARGS[1]
 cases = Dict("500" => 1, "1" => 1, "250" => 2, "2" => 2, "3" => 3, "wide" => 3, "4" => 4, "weak" => 4, "5" => 5, "main" => 5, "6" => 6, "cos2" => 6, "7" => 7, "cos2v" => 7, "8" => 8, "visc" => 8, "9" => 9, "viscnu" => 9, "10" => 10, "yweak" => 10, "11" => 11, "allweak" => 11, "12" => 12, "nostrip" => 12,
-             "13" => 13, "14" => 14, "15" => 15, "16" => 16, "17" => 17, "18" => 18, "19" => 19)
-haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide), 4 (weak), 5 (main), 6 (cos2), 7 (cos2v), 8 (visc), 9 (viscnu), 10 (yweak), 11 (allweak), 12 (nostrip), 13-16 (wind) or 17-19 (zero-gradient east)")
+             "13" => 13, "14" => 14, "15" => 15, "16" => 16, "17" => 17, "18" => 18, "19" => 19, "20" => 20, "21" => 21)
+haskey(cases, arg) || error("sponge_test: 500, 250, 3 (wide), 4 (weak), 5 (main), 6 (cos2), 7 (cos2v), 8 (visc), 9 (viscnu), 10 (yweak), 11 (allweak), 12 (nostrip), 13-16 (wind), 17-19 (zero-gradient east) or 20-21 (old shelf)")
 case = cases[arg]
 quick = Dict("sim_days" => 20.0, "Lx" => 50000.0, "east_sponge_width" => 10000.0, "Ly" => 150000.0)
 runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.0, "nu4" => 9.0e5)),
@@ -120,13 +120,19 @@ runs = [merge(ref, quick, Dict("run_label" => "ST_s10_dx500_Ly150", "dx" => 500.
         # 17-19: zero-gradient u, T, S at x = Lx, v free (east_bc_test cases 9-11)
         merge(ref, quick, Dict("run_label" => "ST_grts_nowind_dx250_Lx75", "dx" => 250.0, "Lx" => 75000.0, "sim_days" => 30.0, "east_sponge_width" => 0.0, "east_u_gradient" => true, "east_ts_gradient" => true, "east_v_radiation" => false)),
         merge(ref, quick, Dict("run_label" => "ST_grts_Wm05_dx250_Lx75", "dx" => 250.0, "Lx" => 75000.0, "wind_stress" => -0.05, "east_sponge_width" => 0.0, "east_u_gradient" => true, "east_ts_gradient" => true, "east_v_radiation" => false)),
-        merge(ref, quick, Dict("run_label" => "ST_grts_Wp05_dx250_Lx75", "dx" => 250.0, "Lx" => 75000.0, "wind_stress" => 0.05, "east_sponge_width" => 0.0, "east_u_gradient" => true, "east_ts_gradient" => true, "east_v_radiation" => false))]
+        merge(ref, quick, Dict("run_label" => "ST_grts_Wp05_dx250_Lx75", "dx" => 250.0, "Lx" => 75000.0, "wind_stress" => 0.05, "east_sponge_width" => 0.0, "east_u_gradient" => true, "east_ts_gradient" => true, "east_v_radiation" => false)),
+        # 20-21: SR_Zs5_Ls40k_v010's domain and shelf (params_shoal_ref.toml: 120 x 160 km,
+        # coastal ramp, slope to -25 m by 12 km, break at 63.5 km, 5 km wide, to -50 m,
+        # shoal at y = 60 km) with PM_R's shoal, drag and numerics; no wind, 30 d.
+        # 20: SR's east boundary (40 km strip at 1/0.25 d, radiation); 21: as 17.
+        merge(ref, quick, Dict("run_label" => "ST_oldshelf_strip40_dx250", "dx" => 250.0, "Lx" => 120000.0, "Ly" => 160000.0, "shoal_y0" => 60000.0, "Zsh" => -25.0, "shelf_profile" => "param", "shelf_break_end" => 12000.0, "break_distance" => 63500.0, "rise_width" => 5000.0, "h_deep" => -50.0, "sim_days" => 30.0, "east_sponge_width" => 40000.0)),
+        merge(ref, quick, Dict("run_label" => "ST_oldshelf_grts_dx250", "dx" => 250.0, "Lx" => 120000.0, "Ly" => 160000.0, "shoal_y0" => 60000.0, "Zsh" => -25.0, "shelf_profile" => "param", "shelf_break_end" => 12000.0, "break_distance" => 63500.0, "rise_width" => 5000.0, "h_deep" => -50.0, "sim_days" => 30.0, "east_sponge_width" => 0.0, "east_u_gradient" => true, "east_ts_gradient" => true, "east_v_radiation" => false))]
 
 table = joinpath(here, "params_sponge_test.toml")
 tmp = table * ".tmp$(getpid())"                # write, then rename: the array's jobs start together
 open(tmp, "w") do io
     println(io, "# Written by src/sweep/sponge_test.jl from params_paper_main.toml's PM_R: do not edit.")
-    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d, run 5 250 m Lx 75 strip 25 km; runs 6-7 as 5, 50 d, cos2 taper (7: v free); 8-9 viscous strip 20 m^2/s, T S 1/1 d (9: nu4 9e4); 10-11 as 6, south strip 24 h, north u 24 h (11: east 1/1 d); 12 no east strip, 50 d; 13-16 no strip, 20 d, wind +-0.05, Ekman exterior u (13-14) or u -> 0 (15-16); 17-19 no strip, zero-gradient u, T, S at x = Lx, v free: no wind 30 d, wind -0.05, +0.05 20 d.\n")
+    println(io, "# 20 days, Lx 50 km, east strip 10 km, Ly 150 km; run 1 dx 500 m nu4 9e5, run 2 dx 250 m, run 3 250 m Lx 60 strip 20 km, run 4 250 m strip 1/1 d, run 5 250 m Lx 75 strip 25 km; runs 6-7 as 5, 50 d, cos2 taper (7: v free); 8-9 viscous strip 20 m^2/s, T S 1/1 d (9: nu4 9e4); 10-11 as 6, south strip 24 h, north u 24 h (11: east 1/1 d); 12 no east strip, 50 d; 13-16 no strip, 20 d, wind +-0.05, Ekman exterior u (13-14) or u -> 0 (15-16); 17-19 no strip, zero-gradient u, T, S at x = Lx, v free: no wind 30 d, wind -0.05, +0.05 20 d; 20-21 SR_Zs5_Ls40k_v010's domain and shelf (120 x 160 km, break 63.5 km) with PM_R's shoal, no wind, 30 d: 20 SR's 40 km east strip, 21 zero-gradient east.\n")
     TOML.print(io, Dict("runs" => runs); sorted = true)
 end
 mv(tmp, table; force = true)
