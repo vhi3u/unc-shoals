@@ -219,6 +219,7 @@ run_cape_angle = Float64(get(this_run, "cape_angle", 34.0))
 run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
 # capeprofile only: "param" = the shoal on dshoal_vn_param.jl's shelf.
 run_shelf_profile = String(get(this_run, "shelf_profile", "capeprofile"))
+run_north_ts_hours = Float64(get(this_run, "north_ts_hours", 24.0))
 
 @info """
 ════════════════════════════════════════════════════════
@@ -239,7 +240,7 @@ run_shelf_profile = String(get(this_run, "shelf_profile", "capeprofile"))
  rise_mid:        $sweep_rise_mid m  (shelf length $(round((sweep_rise_mid - sweep_shelf_break_end)/1e3, digits=1)) km)
  Stratification:  $sweep_strat
  Wind Stress:     $sweep_wind_stress N/m^2  ($sweep_wind_mode, period $sweep_wind_period d, duty $sweep_wind_duty)
- y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") * (run_outflow_sponge_hours != 6 ? " at $(run_outflow_sponge_hours) h" : "") : "")
+ y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") * (run_outflow_sponge_hours != 6 ? " at $(run_outflow_sponge_hours) h" : "") : "")$(sweep_open_y && run_north_ts_hours != 24 ? ", north strip T/S $(run_north_ts_hours) h" : "")
  east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", $(run_east_sponge_nudge ? "nudging" : "viscous-only") strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d $(run_east_sponge_shape)$(run_east_sponge_u ? "" : " (u free)")$(run_east_sponge_v ? "" : " (v free)")$(run_east_sponge_visc > 0 ? ", viscosity $(run_east_sponge_visc) m^2/s" : "")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_ekman ? ", Ekman exterior u (d = $(run_east_ekman_depth) m)" : "")$(run_east_v_radiation ? ", radiation on v" : "")$(run_east_u_clamp ? ", u clamped" : "")$(run_east_ekman_slab ? " (slab)" : "")$(run_east_u_gradient ? ", u zero gradient" : "")$(run_east_ts_gradient ? ", T/S zero gradient" : "")$(run_open_east ? "" : " -- WALL (open_east = false)")$(run_inflow_tau_hours != 6 ? "; inflow strip $(run_inflow_tau_hours) h" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
  crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
@@ -247,7 +248,7 @@ run_shelf_profile = String(get(this_run, "shelf_profile", "capeprofile"))
  bottom drag:     $(run_free_slip ? "none (free slip)" : (run_offshore_free_slip ? "shelf only (free slip offshore)" : "everywhere")), z0 $(run_z0) m$(run_drag_per_cell ? ", log law per bottom cell" : "")
  horizontal nu4:  $(run_nu4 > 0 ? "$(run_nu4) m^4/s (biharmonic, momentum)" : "none"); tracers $(run_kappa4 < 0 ? (run_nu4 > 0 ? "the same" : "none") : (run_kappa4 > 0 ? "$(run_kappa4) m^4/s" : "none"))
  bottom cells:    $(run_partial_cells ? "partial (minimum fraction $(run_min_frac))" : "grid-fitted (staircase)")
- bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")$(run_bathy == "capeprofile" ? " (cape $(run_cape_length / 1e3) km at $(run_cape_angle) deg, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, shoreface $(run_shoreface_L / 1e3) km, break $(run_break_distance / 1e3) km past the point$(run_shelf_profile == "param" ? ", param shelf" : ""))" : "")
+ bathymetry:      $(run_bathy)$(run_bathy == "diamond" ? " (cape $(run_cape_length / 1e3) km, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, break $(run_break_distance / 1e3) km past the tip)" : "")$(run_bathy == "capeprofile" ? " (cape $(run_cape_length / 1e3) km at $(run_cape_angle) deg, tip depth $(run_tip_depth) m, taper $(run_taper_length / 1e3) km, shoreface $(run_shoreface_L / 1e3) km, break $(run_break_distance / 1e3) km past the point$(run_shelf_profile == "capeprofile" ? "" : ", $(run_shelf_profile) shelf"))" : "")
  Front:           dS = $sweep_front_ds psu, dT = $sweep_front_dt K (thermal-wind inflow $sweep_front_tw) at x = $sweep_front_x m, width $sweep_front_width m, depth scale $sweep_front_depth m
  Inshore water:   $sweep_inner_water (salinity fraction $sweep_inner_sfrac, thermal-wind reference $sweep_inner_tw)
  v0:              $sweep_v0 m/s
@@ -374,6 +375,7 @@ ENV["SWEEP_SHOREFACE_L"] = string(run_shoreface_L)
 ENV["SWEEP_CAPE_ANGLE"] = string(run_cape_angle)
 ENV["SWEEP_SHOULDER_LENGTH"] = string(run_shoulder_length)
 ENV["SWEEP_SHELF_PROFILE"] = run_shelf_profile
+ENV["SWEEP_NORTH_TS_HOURS"] = string(run_north_ts_hours)
 ENV["SWEEP_DX"] = string(sweep_dx)
 ENV["SWEEP_SIM_DAYS"] = string(sweep_sim_days)
 ENV["SWEEP_RUN_LABEL"] = sweep_run_label

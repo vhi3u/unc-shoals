@@ -196,6 +196,10 @@ diamond_shelf_break_x(; break_distance=22e3, cape_length=0.0) = cape_length + br
 # tanh at x_break = break_distance of half-width rise_width, the same form as
 # here), with this shoal on top: the old reference domain (SR_Zs5_Ls40k_v010)
 # with the new shoal.
+# shelf_profile = "tanh" (2026-12-18): Zsh tanh(xi / shoreface_L), 0 m at the
+# coast and steepest there, within 0.5 % of Zsh by 3 shoreface_L, then the
+# flat shelf and the same tanh break: the old reference's shelf (flat to the
+# break) without its -5 m coastal cap.
 # Defaults: least-squares fit to GEBCO with the crest and coast at 0 m
 # (tools/hatteras_ideal_3d.m; rms 4.0 m over the real shelf). cape_angle is
 # the coasts' angle to the y axis (34 deg = 56 deg to the shoal axis; the
@@ -204,12 +208,13 @@ diamond_shelf_break_x(; break_distance=22e3, cape_length=0.0) = cape_length + br
 
 @inline function _cp_bottom(x, y, y0, cape_length, half_base, Zs, tip_depth, crest_length, shoulder_length,
                             taper_length, sigma, Zsh, shoreface_L, x_break, rise_width, h_deep, shoal,
-                            param_shelf=false, shelf_break_end=12e3)
+                            param_shelf=false, shelf_break_end=12e3, tanh_shelf=false)
     xc = ds_coast_x(y, y0, cape_length, half_base)
     xi = x - xc
     xi < 0 && return 0.0                                  # land
 
     zb = param_shelf ? param_background_depth(x, Zsh, shelf_break_end, x_break, rise_width, h_deep) :
+         tanh_shelf ? Zsh * tanh(xi / shoreface_L) + (h_deep - Zsh) * ds_step(x, x_break, rise_width) :
          Zsh * (1 - exp(-xi / shoreface_L)) + (h_deep - Zsh) * ds_step(x, x_break, rise_width)
     shoal || return zb
 
@@ -247,7 +252,8 @@ end
   cape_length = 25e3      how far the cape's point stands out from x = 0
   cape_angle = 34.0       the coasts' angle to the y axis (deg)
   shoal_y0 = Ly / 2       along-shore centre of the shoal and the cape
-  shelf_profile = "capeprofile"   or "param": dshoal_vn_param.jl's shelf (needs cape_length = 0)
+  shelf_profile = "capeprofile"   or "param": dshoal_vn_param.jl's shelf (needs cape_length = 0);
+                  or "tanh": Zsh tanh(xi / shoreface_L) from 0 m at the coast
   shelf_break_end = 12e3  "param" shelf: where the inner slope reaches Zsh
 """
 function dshoal_capeprofile_bottom(Ly;
@@ -260,8 +266,9 @@ function dshoal_capeprofile_bottom(Ly;
     half_base = cape_length > 0 ? cape_length / tand(cape_angle) : 1.0
     x_break = cape_length + break_distance
     shoal = !(Zs <= h_deep && tip_depth <= h_deep)
-    shelf_profile in ("capeprofile", "param") || error("shelf_profile must be capeprofile or param, got $shelf_profile")
+    shelf_profile in ("capeprofile", "param", "tanh") || error("shelf_profile must be capeprofile, param or tanh, got $shelf_profile")
     param_shelf = shelf_profile == "param"
+    tanh_shelf = shelf_profile == "tanh"
     param_shelf && cape_length > 0 && error("shelf_profile = param needs cape_length = 0")
 
     cape_length > 0 && (y0 - half_base < 0 || y0 + half_base > Ly) &&
@@ -272,6 +279,6 @@ function dshoal_capeprofile_bottom(Ly;
     bottom(x, y) = _cp_bottom(x, y, y0, cape_length, half_base, Float64(Zs), Float64(tip_depth),
                               Float64(crest_length), Float64(shoulder_length), Float64(taper_length),
                               Float64(sigma), Float64(Zsh), Float64(shoreface_L), x_break,
-                              Float64(rise_width), Float64(h_deep), shoal, param_shelf, Float64(shelf_break_end))
+                              Float64(rise_width), Float64(h_deep), shoal, param_shelf, Float64(shelf_break_end), tanh_shelf)
     return bottom
 end

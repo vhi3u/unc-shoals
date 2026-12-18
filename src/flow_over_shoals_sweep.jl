@@ -140,6 +140,10 @@ const OUTFLOW_SPONGE_V = get(ENV, "SWEEP_OUTFLOW_SPONGE_V", "true") == "true"
 # (6 = params.τ, every run before 2026-12-16). Longer lets eddies and the wake
 # reach the radiation boundary and leave instead of being stopped in the strip.
 const OUTFLOW_SPONGE_HOURS = parse(Float64, get(ENV, "SWEEP_OUTFLOW_SPONGE_HOURS", "6.0"))
+# Open y: the T and S relaxation time of the north strip, hours (24, every run
+# before 2026-12-18). Nudging faster than the inertial period (20.7 h) knocks
+# the strip out of geostrophic balance and it radiates inertia-gravity waves.
+const NORTH_TS_HOURS = parse(Float64, get(ENV, "SWEEP_NORTH_TS_HOURS", "24.0"))
 # Gulf Stream-like offshore jet added to the inflow profile:
 #   v_gs(x) = GS_V sech²((x - GS_X) / GS_W), depth-uniform, geostrophic
 # (its sea-level step is in η_geo). GS_V = 0 (default): no jet, every run
@@ -472,6 +476,7 @@ elseif shoal_bath && BATHY == "capeprofile"
         cape_length=DS_CAPE_LENGTH, cape_angle=CP_CAPE_ANGLE, shoal_y0=sweep_shoal_y0,
         shelf_profile=CP_SHELF_PROFILE, shelf_break_end=sweep_shelf_break_end)
     CP_SHELF_PROFILE == "param" && @info "Bathymetry: capeprofile shoal on the param shelf (slope to Zsh by $(sweep_shelf_break_end / 1e3) km)"
+    CP_SHELF_PROFILE == "tanh" && @info "Bathymetry: capeprofile shoal on the tanh shelf (0 m at the coast, Zsh tanh(x / $(CP_SHOREFACE_L / 1e3) km))"
     @info "Bathymetry: capeprofile (cape_length $(DS_CAPE_LENGTH / 1e3) km at $(CP_CAPE_ANGLE) deg, break at x = $(JET_XS / 1e3) km, no minimum depth)"
     GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :
                           GridFittedBottom(slope_bottom)
@@ -1004,8 +1009,8 @@ if true
     # analysis.
     if open_y
         north_strip = PiecewiseLinearMask{:y}(center=params.Ly, width=params.Ls)
-        T_sponge_inflow = (T_sponge_inflow, Relaxation(; rate=1 / 1day, mask=north_strip, target=T_target))
-        S_sponge_inflow = (S_sponge_inflow, Relaxation(; rate=1 / 1day, mask=north_strip, target=S_target))
+        T_sponge_inflow = (T_sponge_inflow, Relaxation(; rate=1 / (NORTH_TS_HOURS * hours), mask=north_strip, target=T_target))
+        S_sponge_inflow = (S_sponge_inflow, Relaxation(; rate=1 / (NORTH_TS_HOURS * hours), mask=north_strip, target=S_target))
 
         # OUTFLOW_SPONGE: a velocity sponge in the same strip, full width,
         # u -> 0 and v -> v∞(x) over τ (6 h, as in the inflow strip). The
@@ -1719,6 +1724,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["outflow_sponge"] = Int(open_y && OUTFLOW_SPONGE)
     ds.attrib["outflow_sponge_v"] = Int(open_y && OUTFLOW_SPONGE && OUTFLOW_SPONGE_V)
     ds.attrib["outflow_sponge_hours"] = OUTFLOW_SPONGE_HOURS
+    ds.attrib["north_ts_hours"] = NORTH_TS_HOURS
     ds.attrib["east_ekman"] = Int(open_east && EAST_EKMAN)
     ds.attrib["east_ekman_depth"] = EAST_EKMAN_DEPTH
     ds.attrib["east_u_clamp"] = Int(open_east && EAST_U_CLAMP)
