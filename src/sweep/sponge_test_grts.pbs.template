@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N spongegrts
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=01:15:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 17-19
+
+# sponge_test runs 17-19 (src/sweep/sponge_test.jl 17 .. 19): PM_R at 250 m,
+# Lx 75 km, no east strip, zero-gradient u, T, S at x = Lx, v free (the east
+# boundary that kept the offshore quiet in east_bc_test, 1 km CPU):
+#   17  no wind, 30 days              (as run 12)
+#   18  tau -0.05 (downwelling), 20 d (as run 14)
+#   19  tau +0.05 (upwelling), 20 d   (as run 13)
+# ~40-60 min each. Submit from the repo root: bash src/sweep/submit_east_grts.sh
+# Logs out/sweep/sponge_test/sponge_test_<N>.log; output sweep_output/sponge_test/.
+RUN=$PBS_ARRAY_INDEX
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/sponge_test
+log="out/sweep/sponge_test/sponge_test_${RUN}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+
+export AUTO_VIS=0
+peak_memusage julia --project=. src/sweep/sponge_test.jl "$RUN" 2>&1 | tee -a "$log"
