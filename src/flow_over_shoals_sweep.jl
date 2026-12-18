@@ -476,6 +476,7 @@ elseif shoal_bath && BATHY == "capeprofile"
         cape_length=DS_CAPE_LENGTH, cape_angle=CP_CAPE_ANGLE, shoal_y0=sweep_shoal_y0,
         shelf_profile=CP_SHELF_PROFILE, shelf_break_end=sweep_shelf_break_end)
     CP_SHELF_PROFILE == "param" && @info "Bathymetry: capeprofile shoal on the param shelf (slope to Zsh by $(sweep_shelf_break_end / 1e3) km)"
+    CP_SHELF_PROFILE == "step" && @info "Bathymetry: capeprofile shoal on the step shelf (0 m at the coast, a tanh step to Zsh over $(CP_SHOREFACE_L / 1e3) km)"
     CP_SHELF_PROFILE == "tanh" && @info "Bathymetry: capeprofile shoal on the tanh shelf (0 m at the coast, Zsh tanh(x / $(CP_SHOREFACE_L / 1e3) km))"
     @info "Bathymetry: capeprofile (cape_length $(DS_CAPE_LENGTH / 1e3) km at $(CP_CAPE_ANGLE) deg, break at x = $(JET_XS / 1e3) km, no minimum depth)"
     GFB = PARTIAL_CELLS ? PartialCellBottom(slope_bottom; minimum_fractional_cell_height=MIN_FRAC) :

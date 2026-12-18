@@ -33,7 +33,14 @@
 #   numerics      dx 500 m, dz 1 m, nu4 = dx^4 / 1 day = 7.23e5 (4.5e4 at
 #                 250 m: sponge_test runs 26-27 overshot T at twice that)
 #
-# Submit:  bash src/sweep/submit_shelf_ref.sh   (the run, then its animation)
+# Run 2, SH_step_Zs5_Ls40_dx500: run 1 with a more pronounced coastal ramp,
+# shelf_profile "step": a tanh step from 0 m at the coast to Zsh over 10 km
+# (shoreface_L): a shallow lip (< 2.3 m to 3 km), the drop at 4-7 km (at
+# most 7 m/km), -24.2 m at 8 km, flat beyond (~44 km of shelf). The old
+# reference's ramp shape (-5 to -7 m, then down to Zsh by 12 km), from 0 m.
+#
+# Submit:  bash src/sweep/submit_shelf_ref.sh   (run 1, then its animation)
+#          bash src/sweep/submit_shelf_ref2.sh  (run 2, then its animation)
 # Output: sweep_output/shelf_ref/; logs out/sweep/shelf_ref/.
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -51,6 +58,58 @@ taper_length = 10000.0
 sigma = 8000.0
 Zsh = -25.0
 shoreface_L = 4000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+open_y = true
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 48.0
+inflow_tau_hours = 48.0
+open_east = true
+east_u_gradient = true
+east_ts_gradient = true
+east_v_radiation = false
+east_sponge_width = 10000.0
+east_sponge_shape = "cos2"
+east_sponge_visc = 20.0
+east_sponge_nudge = false
+east_eta_geo = true
+sim_days = 50.0
+v0 = 0.10
+wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+dx = 500.0
+dz = 1.0
+bounded_tracers = true
+cape_dye = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 723380.0
+kappa4 = 0.0
+
+[[runs]]
+run_label = "SH_step_Zs5_Ls40_dx500"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+tip_depth = -5.0
+crest_length = 30000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 8000.0
+Zsh = -25.0
+shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
 h_deep = -50.0
