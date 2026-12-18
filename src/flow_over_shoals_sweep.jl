@@ -214,6 +214,24 @@ const EAST_U_INFLOW_DAYS = parse(Float64, get(ENV, "SWEEP_EAST_U_INFLOW_DAYS", "
 # acts. T, S on inflow stay the south profile (east_radiation, 1 d).
 const EAST_EKMAN = get(ENV, "SWEEP_EAST_EKMAN", "false") == "true"
 const EAST_EKMAN_DEPTH = parse(Float64, get(ENV, "SWEEP_EAST_EKMAN_DEPTH", "10.0"))
+# EAST_U_CLAMP: u at x = Lx is set to its exterior value at every depth (the
+# Ekman profile with EAST_EKMAN, else 0), with no radiation. The radiation
+# scheme treats each depth on its own, so under wind it kept only a 1-3 m
+# surface inflow against the interior's ~10 m Ekman layer and let -7 m flow
+# out: the water upwelled at the boundary, a cold band and a jet formed, and
+# eddies grew from it (east_bc_test, 2026-12-17). T, S keep east_radiation.
+const EAST_U_CLAMP = get(ENV, "SWEEP_EAST_U_CLAMP", "false") == "true"
+# EAST_EKMAN_SLAB: the Ekman exterior is a slab, uniform over the top
+# EAST_EKMAN_DEPTH m with a 2 m tanh edge, instead of exp(z / d). The model's
+# Ekman layer is a slab over the mixed layer (u -4 cm/s at -1 m, -2.4 at -7 m),
+# which exp(z / 10 m) misses (-0.2 at -7 m), so a clamp to it still diverges.
+const EAST_EKMAN_SLAB = get(ENV, "SWEEP_EAST_EKMAN_SLAB", "false") == "true"
+# EAST_U_GRADIENT: u at x = Lx copies the column next to it (zero gradient,
+# no exterior state, no radiation): whatever Ekman structure the interior has
+# leaves unchanged, so the boundary makes no divergence and no w.
+const EAST_U_GRADIENT = get(ENV, "SWEEP_EAST_U_GRADIENT", "false") == "true"
+# EAST_TS_GRADIENT: T and S zero gradient at x = Lx (no exterior profile).
+const EAST_TS_GRADIENT = get(ENV, "SWEEP_EAST_TS_GRADIENT", "false") == "true"
 # Open east: an oblique radiation condition on v, the tangential velocity, at
 # x = Lx, toward v∞(Lx) (false: no condition, so the boundary is free slip for
 # v, every run before 2026-12-09). The y boundaries treat u, their tangential
@@ -1170,16 +1188,25 @@ if open_east
     if EAST_EKMAN
         const H_EAST = min(-slope_bottom(params.Lx, params.Ly / 2), params.Lz)
         const EK_NORM = EAST_EKMAN_DEPTH * (1 - exp(-H_EAST / EAST_EKMAN_DEPTH))
-        @inline ekman_shape(z) = exp(z / EAST_EKMAN_DEPTH) / EK_NORM - 1 / H_EAST
+        @inline ekman_shape(z) = EAST_EKMAN_SLAB ?
+            (1 + tanh((z + EAST_EKMAN_DEPTH) / 2)) / (2 * EAST_EKMAN_DEPTH) - 1 / H_EAST :
+            exp(z / EAST_EKMAN_DEPTH) / EK_NORM - 1 / H_EAST
         @inline u_east_ekman(j, k, grid, clock, fields) =
             τ_kinematic / f₀ * wind_ramp(clock.time) * wind_envelope(clock.time) * ekman_shape(znode(k, grid, Center()))
         @info @sprintf("East boundary: exterior u = Ekman profile, U_E = %.3f m^2/s (tau %.3f N/m^2), d = %.1f m, H = %.1f m; surface u_ext %.3f m/s, return %.4f m/s",
                        τ_kinematic / f₀, sweep_wind_stress, EAST_EKMAN_DEPTH, H_EAST,
                        τ_kinematic / f₀ * ekman_shape(0.0), -τ_kinematic / f₀ / H_EAST)
         sweep_wind_stress == 0 && @warn "east_ekman with no wind: the exterior u is 0, as without it"
-        u_east = NormalFlowBoundaryCondition(u_east_ekman; scheme=east_radiation_u, discrete_form=true)
+        u_east = EAST_U_CLAMP ? NormalFlowBoundaryCondition(u_east_ekman; discrete_form=true) :
+                 NormalFlowBoundaryCondition(u_east_ekman; scheme=east_radiation_u, discrete_form=true)
     else
-        u_east = NormalFlowBoundaryCondition(0; scheme=east_radiation_u)
+        u_east = EAST_U_CLAMP ? NormalFlowBoundaryCondition(0) : NormalFlowBoundaryCondition(0; scheme=east_radiation_u)
+    end
+    EAST_U_CLAMP && @info "East boundary: u clamped to its exterior value (no radiation on u)"
+    if EAST_U_GRADIENT
+        @inline u_east_gradient(j, k, grid, clock, fields) = @inbounds fields.u[grid.Nx, j, k]
+        u_east = NormalFlowBoundaryCondition(u_east_gradient; discrete_form=true)
+        @info "East boundary: u zero gradient (copies the column at x = Lx - dx)"
     end
 
     # Exterior T/S on the inflow branch. Must vary with depth, or the deep
@@ -1196,8 +1223,13 @@ if open_east
     @inline T_east_bc(j, k, grid, clock, fields) = T_south_pwl(znode(k, grid, Center()), 24.5378)
     @inline S_east_bc(j, k, grid, clock, fields) = S_south_pwl(znode(k, grid, Center()), 35.5830)
 
-    T_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(T_east_bc; scheme=east_radiation, discrete_form=true), Ty...)
-    S_bcs = FieldBoundaryConditions(; east=ValueBoundaryCondition(S_east_bc; scheme=east_radiation, discrete_form=true), Sy...)
+    T_east = EAST_TS_GRADIENT ? GradientBoundaryCondition(0) :
+             ValueBoundaryCondition(T_east_bc; scheme=east_radiation, discrete_form=true)
+    S_east = EAST_TS_GRADIENT ? GradientBoundaryCondition(0) :
+             ValueBoundaryCondition(S_east_bc; scheme=east_radiation, discrete_form=true)
+    EAST_TS_GRADIENT && @info "East boundary: T, S zero gradient"
+    T_bcs = FieldBoundaryConditions(; east=T_east, Ty...)
+    S_bcs = FieldBoundaryConditions(; east=S_east, Sy...)
     u_bcs = FieldBoundaryConditions(; immersed=immersed_drag_u, bottom=domain_bottom_drag, top=wind_bc_u,
         east=u_east, uy...)
     # v is tangential at the east boundary; with open_y it also carries the
@@ -1674,6 +1706,10 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
     ds.attrib["outflow_sponge_hours"] = OUTFLOW_SPONGE_HOURS
     ds.attrib["east_ekman"] = Int(open_east && EAST_EKMAN)
     ds.attrib["east_ekman_depth"] = EAST_EKMAN_DEPTH
+    ds.attrib["east_u_clamp"] = Int(open_east && EAST_U_CLAMP)
+    ds.attrib["east_ekman_slab"] = Int(open_east && EAST_EKMAN_SLAB)
+    ds.attrib["east_u_gradient"] = Int(open_east && EAST_U_GRADIENT)
+    ds.attrib["east_ts_gradient"] = Int(open_east && EAST_TS_GRADIENT)
     ds.attrib["gs_v"] = GS_V
     ds.attrib["gs_x"] = GS_X
     ds.attrib["gs_w"] = GS_W
@@ -1764,6 +1800,8 @@ end
  east_u_inflow:   $(EAST_U_INFLOW_DAYS) d
  east_ekman:      $(open_east && EAST_EKMAN ? "exterior u = Ekman profile, d = $(EAST_EKMAN_DEPTH) m" : "false (exterior u = 0)")
  east_v_radiation: $(open_east && EAST_V_RADIATION)
+ east_u_clamp:    $(open_east && EAST_U_CLAMP)$(open_east && EAST_EKMAN_SLAB ? " (slab Ekman)" : "")
+ east_gradient:   u $(open_east && EAST_U_GRADIENT), T/S $(open_east && EAST_TS_GRADIENT)
  gradient_IC:     $(gradient_IC)
  sigmoid_v_bc:    $(sigmoid_v_bc)
  sigmoid_ic:      $(sigmoid_ic)

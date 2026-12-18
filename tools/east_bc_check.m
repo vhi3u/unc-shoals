@@ -15,7 +15,9 @@ function east_bc_check(varargin)
 % Options: 'root' (sweep_output; default scratch on Derecho, else the repo's),
 % 'cluster' ('east_bc_test'), 'runs' (labels; default every run folder),
 % 'band' (km, 8), 'xin' ([35 55] km), 'ylo'/'yhi' (25 / Ly - 25 km),
-% 'every' (snapshots between printed rows, 8 = 2 days), 'name' (png suffix).
+% 'every' (snapshots between printed rows, 8 = 2 days), 'name' (png suffix),
+% 'skip' (km at x = Lx left out of the band, 1: the edge column's Ro is a
+% one-cell stripe under a zero-gradient boundary and says nothing about the flow).
 
 here = fileparts(mfilename('fullpath'));
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
@@ -30,6 +32,7 @@ addParameter(ip, 'ylo', 25);
 addParameter(ip, 'yhi', []);
 addParameter(ip, 'every', 8);
 addParameter(ip, 'name', '');
+addParameter(ip, 'skip', 1);
 parse(ip, varargin{:}); o = ip.Results;
 
 cdir = fullfile(o.root, o.cluster);
@@ -54,10 +57,10 @@ for k = 1:nr
     nt = numel(t); Lx = max(x); Ly = max(y);
     yhi = o.yhi; if isempty(yhi), yhi = Ly - 25; end
     iy = y >= o.ylo & y <= yhi;
-    ib = x >= Lx - o.band; ii = x >= o.xin(1) & x <= o.xin(2);
+    ib = x >= Lx - o.band & x <= Lx - o.skip; ii = x >= o.xin(1) & x <= o.xin(2);
     rd_ = @(v, n) squeeze(double(ncread(f, v, [1 1 1 n], [Inf Inf 1 1])));
-    fprintf('\n  %s   (boundary band x > %.0f km, interior x = %g-%g km, y = %.0f-%.0f km)\n', ...
-            runs{k}, Lx - o.band, o.xin, min(y(iy)), max(y(iy)));
+    fprintf('\n  %s   (boundary band x = %.0f-%.1f km, interior x = %g-%g km, y = %.0f-%.0f km)\n', ...
+            runs{k}, Lx - o.band, max(x(ib)), o.xin, min(y(iy)), max(y(iy)));
     fprintf('  %6s %8s %8s %9s %9s %9s %9s\n', 'day', 'Ro_b', 'Ro_i', 'v_b', 'v_i', 'T_b-T_i', 'max|Ro|b');
     for n = [1:o.every:nt, nt * (mod(nt - 1, o.every) ~= 0)]
         if n == 0, continue; end
