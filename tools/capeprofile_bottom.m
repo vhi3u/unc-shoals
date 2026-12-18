@@ -7,6 +7,9 @@ function z = capeprofile_bottom(x, y, p)
 % The cape (cape_length, cape_angle), the shoreface, the break and the crest
 % length are fixed; the sweep varies Zs, tip_depth, sigma and Zsh.
 % Zs = tip_depth = h_deep: no shoal (the cape-only twin).
+% p.shelf_profile (optional): 'capeprofile' (the default, Zsh (1 - exp(-xi/L))),
+% 'tanh' (Zsh tanh(xi/L)) or 'step' (a tanh step from 0 m to Zsh over L),
+% L = shoreface_L, as shelf_profile in the model.
 
 if nargin == 0
     z = struct('Zs', 0.0, 'tip_depth', -14.8, 'crest_length', 17.0, 'shoulder_length', 1.0, ...
@@ -19,7 +22,20 @@ half_base = p.cape_length / tand(p.cape_angle);
 xcst = max(0, p.cape_length * (1 - abs(y - p.y0) / half_base));
 xi = x - xcst;
 x_break = p.cape_length + p.break_distance;
-z = p.Zsh * (1 - exp(-max(xi, 0) / p.shoreface_L)) + (p.h_deep - p.Zsh) * 0.5 * (1 + tanh((x - x_break) / p.rise_width));
+sp = 'capeprofile'; if isfield(p, 'shelf_profile') && ~isempty(p.shelf_profile), sp = p.shelf_profile; end
+brk = (p.h_deep - p.Zsh) * 0.5 * (1 + tanh((x - x_break) / p.rise_width));
+switch sp
+    case 'capeprofile'      % Zsh (1 - exp(-xi / L))
+        z = p.Zsh * (1 - exp(-max(xi, 0) / p.shoreface_L)) + brk;
+    case 'tanh'             % Zsh tanh(xi / L): 0 m at the coast, steepest there
+        z = p.Zsh * tanh(max(xi, 0) / p.shoreface_L) + brk;
+    case 'step'             % a tanh step from 0 m to Zsh over L (ds_shoreface)
+        mid = 0.5 * p.shoreface_L; w = p.shoreface_L / 5.6;
+        s0 = 0.5 * (1 + tanh(-mid / w));
+        z = p.Zsh * (0.5 * (1 + tanh((max(xi, 0) - mid) / w)) - s0) / (1 - s0) + brk;
+    otherwise
+        error('capeprofile_bottom: shelf_profile %s not copied here (capeprofile, tanh, step)', sp);
+end
 if ~(p.Zs <= p.h_deep && p.tip_depth <= p.h_deep)
     s = x - p.cape_length;
     sc = min(max(s, 0), p.crest_length);
