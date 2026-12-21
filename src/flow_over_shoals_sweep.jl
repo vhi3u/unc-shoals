@@ -154,7 +154,6 @@ const Q_in = sum(v_jet(x) * (Lx / Nx) * (Lz / Nz)
 @inline v_target(x, y, z, t) = v_jet(x)
 @inline T_target(x, y, z, t) = T_profile(z)
 @inline S_target(x, y, z, t) = S_profile(z)
-@inline dye_target(x, y, z, t) = break_sigmoid(x)
 
 south_mask = PiecewiseLinearMask{:y}(center=0.0, width=strip_width)
 north_mask = PiecewiseLinearMask{:y}(center=Ly, width=strip_width)
@@ -178,7 +177,6 @@ forcing = (u = RUN.outflow_sponge ? (south(0.0), north(0.0, RUN.outflow_sponge_h
 @inline v_exterior(x, z, t) = v_jet(x)
 @inline T_exterior(x, z, t) = T_profile(z)
 @inline S_exterior(x, z, t) = S_profile(z)
-@inline dye_exterior(x, z, t) = break_sigmoid(x)
 @inline V_exterior(i, k, grid, clock, fields) = v_jet(xnode(i, grid, Center())) * static_column_depthᶜᶜᵃ(i, 1, grid)
 @inline η_exterior(i, k, grid, clock, fields) = η_geo(xnode(i, grid, Center()))
 
@@ -229,17 +227,6 @@ z_fine = range(-Lz, 0, length=2001)
 tracer_weno(profile, scale) = RUN.bounded_tracers && scale != 0 ? bounded_weno(extrema(profile.(z_fine))) : WENO(order=5)
 tracers = (:T, :S)
 tracer_advection = (T=tracer_weno(T_profile, T_scale), S=tracer_weno(S_profile, S_scale))
-
-# cape_dye: 1 in the water that enters inshore of the jet's edge, 0 elsewhere.
-if RUN.cape_dye
-    tracers = (tracers..., :dye)
-    tracer_advection = (; tracer_advection..., dye=bounded_weno((0.0, 1.0)))
-    forcing = (; forcing..., dye=south(dye_target))
-    boundary_conditions = (; boundary_conditions..., dye=FieldBoundaryConditions(;
-        east=ValueBoundaryCondition(0.0; scheme=reservoir),
-        south=ValueBoundaryCondition(dye_exterior; scheme=reservoir),
-        north=ValueBoundaryCondition(0.0; scheme=reservoir)))
-end
 
 model = HydrostaticFreeSurfaceModel(ib_grid; momentum_advection=WENO(order=5), tracer_advection,
                                     free_surface=SplitExplicitFreeSurface(ib_grid; cfl=0.7),
@@ -323,14 +310,9 @@ average_fields = (; u_c, v_c, w_c,
                   uv=Field(u_c * v_c), uw=Field(u_c * w_c), vw=Field(v_c * w_c), T, S,
                   uT=Field(u_c * T), uS=Field(u_c * S), vT=Field(v_c * T), vS=Field(v_c * S),
                   wT=Field(w_c * T), wS=Field(w_c * S), b=Field(b_op), bb=Field(b_op * b_op))
-average_interval = RUN.cape_dye ? 5days : 10days
+average_interval = 5days
 simulation.output_writers[:time_avg_3d] = NetCDFWriter(model, average_fields; filename="time_avg_3d_$(run_tag).nc",
     schedule=AveragedTimeInterval(average_interval, window=average_interval), overwrite_files=true)
-
-if RUN.cape_dye
-    include(joinpath(@__DIR__, "cape_dye_output.jl"))
-    add_cape_dye_output!(simulation, x_break, strip_width; overwrite_files=true, interval=average_interval)
-end
 
 # The run's settings, and the names the MATLAB tools read
 NCDataset("sweep_metadata_$(run_tag).nc", "c") do ds
