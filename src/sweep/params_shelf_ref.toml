@@ -31,6 +31,10 @@
 # (min_frac 0.5) cut the floor to -25.5 m: a false half-metre step along x = 20.5 km
 # and around the shoal, seen as a seam in C_BC.
 #
+# The patch stayed in run 8. Cause (check_ncorner, 2026-12-21): grid-scale internal
+# waves that the time stepping amplified, dt being capped at 5 min; now 90 s at 250 m.
+# All output from before has the longer dt.
+#
 #   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
 #   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
 #                 the coast to Zsh = -24.75 m over 10 km (shoreface_L), centred at

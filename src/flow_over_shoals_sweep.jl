@@ -249,10 +249,14 @@ model = HydrostaticFreeSurfaceModel(ib_grid; momentum_advection=WENO(order=5), t
 # ═══════════════════════════════════════════════════════════════════════════
 # Time stepping
 # ═══════════════════════════════════════════════════════════════════════════
-# max_Δt scales with dx, so the CFL ceiling is the same at every resolution.
+# max_Δt = 90 s at dx = 250 m, scaled with dx: Adams-Bashforth 2 amplifies grid-scale
+# internal waves (mode-1 speed c = 0.41 m/s in 50 m) when Δt is too long for them, which
+# the advective CFL of the wizard does not see. In a box of still water at 250 m they
+# grow at Δt >= 150 s and decay at <= 120 s. With 5 min, as before 2026-12-21, they grew
+# offshore: rms w' 3 mm/s and a false C_BC patch in the north corner.
 # min_change 0.2, checked every 5 steps: with dz << dx a spike in w can cut the
 # stable Δt by 4 at once, which the default 0.5 cannot follow.
-max_Δt = 10minutes * (RUN.dx / 500)
+max_Δt = 90seconds * (RUN.dx / 250)
 simulation = Simulation(model, Δt=1minutes, stop_time=RUN.sim_days * days)
 conjure_time_step_wizard!(simulation, IterationInterval(5); cfl=0.7, max_Δt, min_change=0.2)
 
