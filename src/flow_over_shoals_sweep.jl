@@ -24,6 +24,7 @@ using Oceananigans.Operators: Δzᶠᶜᶜ, Δzᶜᶠᶜ
 using Oceananigans.OutputWriters
 using Oceananigans.TurbulenceClosures
 using Oceanostics: RossbyNumber, KineticEnergy, ErtelPotentialVorticity
+using Oceanostics.ProgressMessengers: TimedMessenger
 using NCDatasets
 using Printf: @sprintf
 using CUDA: has_cuda_gpu
@@ -280,15 +281,9 @@ function check_finite(sim)
 end
 simulation.callbacks[:check_finite] = Callback(check_finite, IterationInterval(10))
 
-# One line per simulated day.
-const wall_start = Ref(time_ns())
-function print_day(sim)
-    u, v, w = sim.model.velocities
-    @info @sprintf("day %5.1f of %g | wall %5.1f min | Δt %5.1f s | max |u| %.2f, |v| %.2f m/s, |w| %.1e m/s",
-                   time(sim) / days, RUN.sim_days, (time_ns() - wall_start[]) / 6e10, sim.Δt,
-                   maximum(abs, u), maximum(abs, v), maximum(abs, w))
-end
-simulation.callbacks[:progress] = Callback(print_day, TimeInterval(1day))
+# Oceanostics' progress messenger, once per simulated day: iteration, % done, time,
+# Δt, wall time (total and per step), max velocities, CFL numbers, max viscosity.
+simulation.callbacks[:progress] = Callback(TimedMessenger(), TimeInterval(1day))
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Output
