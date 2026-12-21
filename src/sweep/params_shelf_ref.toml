@@ -33,12 +33,15 @@
 #                 sponge_test run 25), the north strip's u (6 h before) and
 #                 its T, S (24 h before). Both strips stay for the wind runs:
 #                 they hold the up- and downwelling response at the y ends
-#   numerics      dx 500 m, dz 1 m, nu4 = dx^4 / 1 day = 7.23e5 (4.5e4 at
-#                 250 m: sponge_test runs 26-27 overshot T at twice that)
+#   numerics      dx 500 m, dz 1 m, no horizontal viscosity (nu4 = 0, _nu0 in
+#                 the labels): as the old 500 m sweeps, only WENO and CATKE
+#                 dissipate. (At 250 m, nu4 = 0 left grid-scale noise in w and
+#                 beads on the thermocline: params_paper_fix_test2.toml.)
 #
 # History: until 2026-12-20 this table began with SH_Zs5_Ls40_dx500 (the same
-# shoal, crest_length 30 km, on a tanh ramp steepest at the coast), and the
-# runs here were numbered 2-6; the reference's output is in sweep_002_*.
+# shoal, crest_length 30 km, on a tanh ramp steepest at the coast), then
+# SH_ramp10_Zs*_Ls*_dx500, these runs with nu4 = dx^4 / 1 day = 7.2e5: C_BC
+# about twice C_BT on the shelf, nu4 suspected of damping the jet's shear.
 #
 # Submit:  bash src/sweep/submit_shelf_ref.sh         (run 1, then its animation)
 #          bash src/sweep/submit_shelf_ref_sweep.sh   (runs 2-5, then theirs)
@@ -46,7 +49,7 @@
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls40_dx500"
+run_label = "SH_ramp10_Zs5_Ls40_dx500_nu0"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -93,11 +96,11 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
-nu4 = 723380.0
+nu4 = 0.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs10_Ls40_dx500"
+run_label = "SH_ramp10_Zs10_Ls40_dx500_nu0"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -144,11 +147,11 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
-nu4 = 723380.0
+nu4 = 0.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs15_Ls40_dx500"
+run_label = "SH_ramp10_Zs15_Ls40_dx500_nu0"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -195,11 +198,11 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
-nu4 = 723380.0
+nu4 = 0.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls30_dx500"
+run_label = "SH_ramp10_Zs5_Ls30_dx500_nu0"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -246,11 +249,11 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
-nu4 = 723380.0
+nu4 = 0.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls20_dx500"
+run_label = "SH_ramp10_Zs5_Ls20_dx500_nu0"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -297,5 +300,5 @@ min_frac = 0.5
 drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
-nu4 = 723380.0
+nu4 = 0.0
 kappa4 = 0.0

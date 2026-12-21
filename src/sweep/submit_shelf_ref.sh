@@ -1,6 +1,6 @@
 #!/bin/bash
 # submit_shelf_ref.sh -- the shelf_ref reference run (params_shelf_ref.toml,
-# SH_ramp10_Zs5_Ls40_dx500), then its animation.
+# SH_ramp10_Zs5_Ls40_dx500_nu0), then its animation.
 #
 #   bash src/sweep/submit_shelf_ref.sh
 #
@@ -11,7 +11,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 d=src/sweep
 mkdir -p out/sweep/shelf_ref
-rid=$(qsub "$d/shelf_ref.pbs.template"); echo "queued ${rid}  SH_ramp10_Zs5_Ls40_dx500"
+rid=$(qsub "$d/shelf_ref.pbs.template"); echo "queued ${rid}  SH_ramp10_Zs5_Ls40_dx500_nu0"
 vid=$(qsub -W depend=afterany:${rid} "$d/vis_shelf_ref.pbs.template")
 echo "queued ${vid}  (vis_shelf_ref.pbs.template), held until the run finishes"
-echo "Logs: out/sweep/shelf_ref/shelf_ref_1.log, vis_SH_ramp10_Zs5_Ls40_dx500.log; output sweep_output/shelf_ref/"
+echo "Logs: out/sweep/shelf_ref/shelf_ref_1.log, vis_SH_ramp10_Zs5_Ls40_dx500_nu0.log; output sweep_output/shelf_ref/"

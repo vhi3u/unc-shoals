@@ -9,9 +9,9 @@
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# shelf_ref run 1 (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx500, the old shelf
+# shelf_ref run 1 (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx500_nu0, the old shelf
 # (step ramp from 0 m over 10 km, break at 63.5 km) with the new shoal, Lx 100 km,
-# Ly 150 km, 500 m, v0 0.1, no wind, 50 d. Submit from the repo root:
+# Ly 150 km, 500 m, no nu4, v0 0.1, no wind, 50 d. Submit from the repo root:
 # bash src/sweep/submit_shelf_ref.sh
 # Log out/sweep/shelf_ref/shelf_ref_1.log; output sweep_output/shelf_ref/.
 RUN=1
