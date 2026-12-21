@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #PBS -A UOSC0040
-#PBS -N shelfref
+#PBS -N shelfsweep
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
@@ -8,17 +8,17 @@
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
+#PBS -J 2-5
 
-# shelf_ref run 2 (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx500, the old shelf
-# (step ramp from 0 m over 10 km, break at 63.5 km) with the new shoal, Lx 100 km,
-# Ly 150 km, 500 m, v0 0.1, no wind, 50 d. Submit from the repo root:
-# bash src/sweep/submit_shelf_ref2.sh
-# Log out/sweep/shelf_ref/shelf_ref_2.log; output sweep_output/shelf_ref/.
-RUN=2
+# shelf_ref runs 2-5 (params_shelf_ref.toml): the reference (run 1) with
+# Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 500 m, 50 d.
+# Submit from the repo root: bash src/sweep/submit_shelf_ref_sweep.sh
+# Logs out/sweep/shelf_ref/shelf_ref_sweep_<N>.log; output sweep_output/shelf_ref/.
+RUN=$PBS_ARRAY_INDEX
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
 mkdir -p out/sweep/shelf_ref
-log="out/sweep/shelf_ref/shelf_ref_${RUN}.log"
+log="out/sweep/shelf_ref/shelf_ref_sweep_${RUN}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge

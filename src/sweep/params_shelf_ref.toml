@@ -1,20 +1,23 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# SHELF_REF: the old reference shelf with the new shoal, at v0 = 0.1 m/s
+# SHELF_REF: the default setup, a 10 km coastal ramp and a shoal, v0 = 0.1 m/s
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# 2026-12-18. The reference for the Zs (-5, -10, -15 m) x Ls (20, 30, 40 km)
-# and small-wind sweep, at 500 m first (250 m later if needed).
+# The Z_s and L_s sweep at 500 m (250 m later if needed). Run 1 is the reference;
+# the runs differ ONLY in Zs and L_s:
+#   1  Zs  -5, L_s 40 km  (reference)
+#   2  Zs -10, L_s 40 km        4  Zs -5, L_s 30 km
+#   3  Zs -15, L_s 40 km        5  Zs -5, L_s 20 km
 #
 #   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
-#   shelf         shelf_profile "tanh": Zsh tanh(x / 4 km), 0 m at the coast
-#                 (no -5 m cap; within 0.5 % of Zsh = -25 m by 12 km), flat to
-#                 the break, a tanh step to -50 m at 63.5 km, half-width 5 km:
-#                 the old reference's (SR_Zs5_Ls40k_v010) flat shelf of ~40 km
-#                 (12 to ~53 km) and its break, deep floor from ~74 km
-#   shoal         capeprofile, from 0 m at the coast (1 km shoulder) to Zs,
-#                 flat crest at Zs (tip_depth = Zs), cosine taper of 10 km to
-#                 the shelf, ending at L_s = crest + taper; sigma 8 km (the
-#                 old reference's), centred at y = 50 km
+#   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
+#                 the coast to Zsh = -25 m over 10 km (shoreface_L), centred at
+#                 x = 5 km; flat from ~10 to ~53 km; the break a tanh step to
+#                 -50 m at 63.5 km, half-width 5 km
+#   shoal         capeprofile: a flat crest at Zs, cosine taper of 10 km to the
+#                 shelf, Gaussian in y (sigma 8 km, centred at y = 50 km). L_s
+#                 runs from the ramp's centre (5 km) to the end of the taper,
+#                 x = 45, 35 or 25 km; the driver derives crest_length = 5 km +
+#                 L_s - taper_length and tip_depth = Zs
 #   flow          v0 = 0.1 m/s, depth-uniform on the shelf, no wind
 #   drag          log-law per cell (z0 2.5e-4) EVERYWHERE, offshore included
 #                 (offshore_free_slip = false): offshore drag damped the
@@ -33,76 +36,14 @@
 #   numerics      dx 500 m, dz 1 m, nu4 = dx^4 / 1 day = 7.23e5 (4.5e4 at
 #                 250 m: sponge_test runs 26-27 overshot T at twice that)
 #
-# Runs 2-6, SH_ramp10_Zs*_Ls*_dx500: run 1 with the 10 km coastal ramp, the
-# Zs and L_s sweep about run 2 (the reference). Runs 2-6 differ ONLY in Zs and
-# L_s; shelf, sigma, taper, shoulder, flow and boundaries are the same.
-#   2  Zs  -5, L_s 40 km  (reference)
-#   3  Zs -10, L_s 40 km        5  Zs -5, L_s 30 km
-#   4  Zs -15, L_s 40 km        6  Zs -5, L_s 20 km
-# shelf_profile "step": a tanh step from 0 m at the coast to Zsh over 10 km
-# (shoreface_L), centred at x = 5 km: a shallow lip (< 2.3 m to 3 km), the drop
-# at 4-7 km, -24.2 m at 8 km, flat beyond.
-# L_s runs from the ramp's centre (5 km) to the end of the shoal's taper; the
-# driver derives crest_length = 5 km + L_s - taper_length and tip_depth = Zs, so
-# the shoals end at x = 45, 35 and 25 km. (Before 2026-12-20 run 2 was
-# SH_step_Zs5_Ls40_dx500, crest_length 30 km: L_s = 35 km by this rule.)
+# History: until 2026-12-20 this table began with SH_Zs5_Ls40_dx500 (the same
+# shoal, crest_length 30 km, on a tanh ramp steepest at the coast), and the
+# runs here were numbered 2-6; the reference's output is in sweep_002_*.
 #
-# Submit:  bash src/sweep/submit_shelf_ref.sh   (run 1, then its animation)
-#          bash src/sweep/submit_shelf_ref2.sh  (run 2, then its animation)
+# Submit:  bash src/sweep/submit_shelf_ref.sh         (run 1, then its animation)
+#          bash src/sweep/submit_shelf_ref_sweep.sh   (runs 2-5, then theirs)
 # Output: sweep_output/shelf_ref/; logs out/sweep/shelf_ref/.
 # ═══════════════════════════════════════════════════════════════════════════
-
-[[runs]]
-run_label = "SH_Zs5_Ls40_dx500"
-bathy = "capeprofile"
-shelf_profile = "tanh"
-cape_length = 0.0
-cape_angle = 34.0
-Zs = -5.0
-tip_depth = -5.0
-crest_length = 30000.0
-shoulder_length = 1000.0
-taper_length = 10000.0
-sigma = 8000.0
-Zsh = -25.0
-shoreface_L = 4000.0
-break_distance = 63500.0
-rise_width = 5000.0
-h_deep = -50.0
-Lx = 100000.0
-Ly = 150000.0
-shoal_y0 = 50000.0
-open_y = true
-outflow_sponge = true
-outflow_sponge_v = false
-outflow_sponge_hours = 48.0
-north_ts_hours = 48.0
-inflow_tau_hours = 48.0
-open_east = true
-east_u_gradient = true
-east_ts_gradient = true
-east_v_radiation = false
-east_sponge_width = 10000.0
-east_sponge_shape = "cos2"
-east_sponge_visc = 20.0
-east_sponge_nudge = false
-east_eta_geo = true
-sim_days = 50.0
-v0 = 0.10
-wind_stress = 0.0
-strat_scale_T = 8.59
-strat_scale_S = 1.0
-dx = 500.0
-dz = 1.0
-bounded_tracers = true
-cape_dye = true
-partial_cells = true
-min_frac = 0.5
-drag_per_cell = true
-offshore_free_slip = false
-z0 = 0.00025
-nu4 = 723380.0
-kappa4 = 0.0
 
 [[runs]]
 run_label = "SH_ramp10_Zs5_Ls40_dx500"
