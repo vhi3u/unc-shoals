@@ -102,6 +102,9 @@ julia --project=. -e 'using Oceananigans; println(pkgversion(Oceananigans))'
 qsub src/sweep/submit_cape_export_derecho.pbs.template
 ```
 
+This sweep and its job script need the older model code: check out the git tag
+`pre-cleanup-2026-12-20` first. The current model runs `src/sweep/params_shelf_ref.toml`.
+
 To preview a run, open MATLAB from the checkout with the `cmocean` toolbox on
 the path. This example shows cross-shore velocity and relative vorticity
 alongside temperature and salinity. Change the label and numbered output
