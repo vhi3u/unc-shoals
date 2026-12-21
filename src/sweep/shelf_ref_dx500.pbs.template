@@ -1,17 +1,17 @@
 #!/bin/bash -l
 #PBS -A UOSC0040
-#PBS -N shelfsig8
+#PBS -N shelf500
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=04:00:00
+#PBS -l walltime=02:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# shelf_ref run 9 (params_shelf_ref.toml), a reference: SH_ramp10_Zs5_Ls40_sig8_dx250,
-# run 1 (50 d) with the shoal sigma 8 km instead of 5 km. From the repo root:
-# qsub src/sweep/shelf_ref_sig8.pbs.template
+# shelf_ref run 9 (params_shelf_ref.toml), a reference: SH_ramp10_Zs5_Ls40_sig5_dx500,
+# run 1 (50 d) at 500 m, nu4 7.2e5. From the repo root:
+# qsub src/sweep/shelf_ref_dx500.pbs.template
 # Log out/sweep/shelf_ref/shelf_ref_9.log, ending with the plotting commands;
 # output sweep_output/shelf_ref/.
 RUN=9
