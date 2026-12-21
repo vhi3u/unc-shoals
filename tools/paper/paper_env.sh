@@ -34,6 +34,9 @@ PF_OPTS="'cluster', '${CLUSTER}'"
 [ -n "${PF_ROOT:-}" ] && PF_OPTS="${PF_OPTS}, 'root', '${PF_ROOT}'"
 [ -n "${PF_SPAN:-}" ] && PF_OPTS="${PF_OPTS}, 'span', [${PF_S0} ${PF_S1}], 'outdir', '${OUTDIR}'"
 
+# PF_XMAX=100: maps out to x = 100 km (default by cluster, ps_config.m)
+[ -n "${PF_XMAX:-}" ] && PF_OPTS="${PF_OPTS}, 'Xmax', ${PF_XMAX}"
+
 pf_run() {
     local name="$1" call="$2" log="${LOGDIR}/$1.log"
     echo "=== ${name} (${CLUSTER}) $(date) ===" | tee "$log"
