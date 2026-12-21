@@ -26,9 +26,14 @@
 # deep_strat_frac 0.1 is the default since the same day, in runs 1-5; runs 6 and 7
 # keep the 0 they ran with, and run 8 is now the first 25 days of run 1.
 #
+# Zsh: -24.75 m since 2026-12-21, was -25 (runs 6 and 7 keep it). -25 is a grid
+# face, so where the tanh went a hair below it the partial cell's minimum height
+# (min_frac 0.5) cut the floor to -25.5 m: a false half-metre step along x = 20.5 km
+# and around the shoal, seen as a seam in C_BC.
+#
 #   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
 #   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
-#                 the coast to Zsh = -25 m over 10 km (shoreface_L), centred at
+#                 the coast to Zsh = -24.75 m over 10 km (shoreface_L), centred at
 #                 x = 5 km; flat from ~10 to ~53 km; the break a tanh step to
 #                 -50 m at 63.5 km, half-width 5 km
 #   shoal         capeprofile: a flat crest at Zs, cosine taper of 10 km to the
@@ -88,7 +93,7 @@ L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
@@ -131,7 +136,7 @@ L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
@@ -174,7 +179,7 @@ L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
@@ -217,7 +222,7 @@ L_s = 30000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
@@ -260,7 +265,7 @@ L_s = 20000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0
@@ -380,7 +385,7 @@ z0 = 0.00025
 nu4 = 45000.0
 kappa4 = 0.0
 
-# Test, not part of the sweep: run 1 with a stable profile below -30 m.
+# Test, not part of the sweep: the first 25 days of run 1 (T, S stable below -30 m, Zsh -24.75).
 [[runs]]
 run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250_deep01"
 bathy = "capeprofile"
@@ -392,7 +397,7 @@ L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
 sigma = 5000.0
-Zsh = -25.0
+Zsh = -24.75
 shoreface_L = 10000.0
 break_distance = 63500.0
 rise_width = 5000.0

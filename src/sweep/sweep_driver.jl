@@ -26,7 +26,7 @@ const DEFAULTS = (
     shelf_profile = "step",
     Zs = -5.0,                     # crest depth (= h_deep: no shoal)
     L_s = 40e3,                    # shoal length, ramp centre to end of taper
-    Zsh = -25.0,                   # shelf depth
+    Zsh = -24.75,                  # shelf depth, off the grid faces (see params_shelf_ref.toml)
     h_deep = -50.0,                # depth beyond the break
     shoreface_L = 10e3,            # width of the coastal ramp
     break_distance = 63.5e3,       # shelf break, from the coast or cape point
