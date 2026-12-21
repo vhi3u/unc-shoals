@@ -1,7 +1,7 @@
 function pf_streamfunction(varargin)
 % pf_streamfunction(...)   paper figure: the reference run's time-mean circulation
 %
-% Over c.span (default days 20-50):
+% Over c.span (default days 40-50):
 %   (a-c) recirculation, the depth-integrated streamfunction
 %         psi(x, y) = int_0^x V dx'  (mSv; psi = 0 at the coast), for PS_R,
 %         its cape-only twin PS_cape, and their difference (the shoal's

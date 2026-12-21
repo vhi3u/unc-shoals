@@ -65,7 +65,10 @@ r.dx = r.x(2) - r.x(1); r.dy = r.y(2) - r.y(1);
 r.nx = find(r.x <= c.Xmax * 1e3, 1, 'last');
 t = double(ncread(f, 'time')) / 86400; r.t = t(:);
 r.use = find(r.t > c.span(1) + 1e-6 & r.t <= c.span(2) + 1e-6);
-if isempty(r.use), r.use = numel(r.t); end
+if isempty(r.use)          % a shorter run: its own last diff(c.span) days
+    r.use = find(r.t > r.t(end) - diff(c.span) + 1e-6);
+    fprintf('ps_run: %s ends on day %g, before the span; using its last %g days\n', r.label, r.t(end), diff(c.span));
+end
 r.days = [r.t(r.use(1)) - (r.t(min(2, end)) - r.t(1)) * (numel(r.t) > 1), r.t(r.use(end))];
 s = c.strip * 1e3;
 [~, r.jin] = min(abs(r.y - (s + 1e3)));

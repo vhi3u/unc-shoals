@@ -49,7 +49,7 @@ if ~c.refresh && isfile(cf)
         F.r = r; return;
     end
 end
-fprintf('ps_fields: %s (days %g-%g, %d windows) ... ', label, c.span, numel(r.use)); t0 = tic;
+fprintf('ps_fields: %s (days %g-%g, %d windows) ... ', label, r.days, numel(r.use)); t0 = tic;
 
 f = r.favg; nx = r.nx; ny = numel(r.y); nz = numel(r.z);
 nu = pick_(f, {'u_c', 'u'}); nv = pick_(f, {'v_c', 'v'}); nw = pick_(f, {'w_c', 'w'});

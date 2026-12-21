@@ -37,7 +37,7 @@ if ~c.refresh && isfile(cf)
         M = L.M; M.r = r; return;
     end
 end
-fprintf('ps_energy_maps: %s (days %g-%g, %d windows) ... ', label, c.span, numel(r.use)); t0 = tic;
+fprintf('ps_energy_maps: %s (days %g-%g, %d windows) ... ', label, r.days, numel(r.use)); t0 = tic;
 
 f = r.favg; nx = r.nx; ny = numel(r.y); nz = numel(r.z);
 info = ncinfo(f); have = {info.Variables.Name};

@@ -33,7 +33,7 @@ if ~c.refresh && isfile(cf)
         E = L.E; E.r = r; return;
     end
 end
-fprintf('ps_energy: %s (y %g-%g km, days %g-%g) ... ', label, yband, c.span); t0 = tic;
+fprintf('ps_energy: %s (y %g-%g km, days %g-%g) ... ', label, yband, r.days); t0 = tic;
 
 f = r.favg; nx = r.nx; nz = numel(r.z);
 jb = find(r.y >= yband(1) * 1e3 & r.y <= yband(2) * 1e3);
