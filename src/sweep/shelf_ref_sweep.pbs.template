@@ -4,14 +4,14 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=02:00:00
+#PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 #PBS -J 2-5
 
 # shelf_ref runs 2-5 (params_shelf_ref.toml): the reference (run 1) with
-# Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 500 m, 50 d.
+# Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 250 m, 50 d.
 # Submit from the repo root: bash src/sweep/submit_shelf_ref_sweep.sh
 # Logs out/sweep/shelf_ref/shelf_ref_sweep_<N>.log; output sweep_output/shelf_ref/.
 RUN=$PBS_ARRAY_INDEX

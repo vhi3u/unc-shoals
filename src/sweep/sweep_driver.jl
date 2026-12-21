@@ -100,3 +100,13 @@ mkpath(OUTPUT_DIR)
 cd(OUTPUT_DIR)
 
 include(joinpath(ROOT, "src", "flow_over_shoals_sweep.jl"))
+
+# A single run: how to plot it. (A sweep's array job has its own plotting job.)
+if !haskey(ENV, "PBS_ARRAY_INDEX")
+    println("""
+
+    $(RUN.run_label) is done. To plot it, from the repo root:
+      animation:    ./tools/run_vishoals.sh sweep_$(RUN.run_label) $CLUSTER
+      energy maps:  PF_PDF=0 PF_RUNS="$(RUN.run_label)" bash tools/paper/run_pf_energy_maps.sh $CLUSTER
+    """)
+end

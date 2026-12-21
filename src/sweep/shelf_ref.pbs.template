@@ -4,16 +4,16 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=02:00:00
+#PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# shelf_ref run 1 (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx500_nu0, the old shelf
-# (step ramp from 0 m over 10 km, break at 63.5 km) with the new shoal, Lx 100 km,
-# Ly 150 km, 500 m, no nu4, v0 0.1, no wind, 50 d. Submit from the repo root:
+# shelf_ref run 1, the reference (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx250,
+# 250 m, nu4 4.5e4, v0 0.1, no wind, 50 d. Submit from the repo root:
 # bash src/sweep/submit_shelf_ref.sh
-# Log out/sweep/shelf_ref/shelf_ref_1.log; output sweep_output/shelf_ref/.
+# Log out/sweep/shelf_ref/shelf_ref_1.log, ending with the plotting commands;
+# output sweep_output/shelf_ref/.
 RUN=1
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"

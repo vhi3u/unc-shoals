@@ -4,7 +4,7 @@
 #
 #   bash src/sweep/submit_shelf_ref_sweep.sh
 #
-# The runs as an array on develop (shelf_ref_sweep.pbs.template, 2 h each), then
+# The runs as an array on develop (shelf_ref_sweep.pbs.template, 4 h each), then
 # the animations on CPU nodes (vis_shelf_ref_sweep.pbs.template, afterany).
 # Run from the repo root on a Derecho login node.
 set -eu
