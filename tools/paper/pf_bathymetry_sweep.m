@@ -2,7 +2,7 @@ function pf_bathymetry_sweep(varargin)
 % pf_bathymetry_sweep(...)   the shelf_ref sweep's bathymetry, drawn as pf_bathymetry
 %
 % From the sweep table (src/sweep/params_<cluster>.toml) with ps_zbot, so it
-% needs no model output. The reference run ('ref', default SH_ramp10_Zs5_Ls40_dx250,
+% needs no model output. The reference run ('ref', default SH_ramp10_Zs5_Ls40_sig5_dx250,
 % the step coastal ramp) and the sweep about it, built from the reference by
 % changing only the shoal: Z_s (a flat crest, tip_depth = Z_s) and L_s,
 % measured from the centre of the coastal ramp (x_ramp = shoreface_L / 2 on a step
@@ -23,7 +23,7 @@ function pf_bathymetry_sweep(varargin)
 % 'Ls' (km, [20 30 40]), 'land_h' (m, 0). Writes pf_bathymetry_sweep.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'ref', 'SH_ramp10_Zs5_Ls40_dx250');
+addParameter(ip, 'ref', 'SH_ramp10_Zs5_Ls40_sig5_dx250');
 addParameter(ip, 'Zs_ref', -5);
 addParameter(ip, 'Ls_ref', 40);
 addParameter(ip, 'Zs', [-5 -10 -15]);

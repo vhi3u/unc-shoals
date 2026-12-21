@@ -14,7 +14,7 @@
 #                 x = 5 km; flat from ~10 to ~53 km; the break a tanh step to
 #                 -50 m at 63.5 km, half-width 5 km
 #   shoal         capeprofile: a flat crest at Zs, cosine taper of 10 km to the
-#                 shelf, Gaussian in y (sigma 8 km, centred at y = 50 km). L_s
+#                 shelf, Gaussian in y (sigma 5 km, centred at y = 50 km). L_s
 #                 runs from the ramp's centre (5 km) to the end of the taper,
 #                 x = 45, 35 or 25 km; the driver derives crest_length = 5 km +
 #                 L_s - taper_length and tip_depth = Zs
@@ -41,6 +41,9 @@
 #   SH_ramp10_Zs5_Ls40_dx500      this reference at 500 m, nu4 7.2e5
 #   SH_ramp10_Zs5_Ls40_dx500_nu0  the same, nu4 0: noise offshore of the break;
 #                                 C_BC / C_BT 1.74 against 1.81 with nu4
+#   SH_ramp10_Zs5_Ls40_dx250      this reference with sigma 8 km (if it was run).
+#   All of the above have sigma 8 km; 5 km since, close to Diamond Shoals
+#   (pf_bathymetry_diamond)
 #
 # Submit:  bash src/sweep/submit_shelf_ref.sh         (run 1; prints the plotting commands)
 #          bash src/sweep/submit_shelf_ref_sweep.sh   (runs 2-5, then theirs)
@@ -48,7 +51,7 @@
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls40_dx250"
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -57,7 +60,7 @@ Zs = -5.0
 L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
-sigma = 8000.0
+sigma = 5000.0
 Zsh = -25.0
 shoreface_L = 10000.0
 break_distance = 63500.0
@@ -91,7 +94,7 @@ nu4 = 45000.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs10_Ls40_dx250"
+run_label = "SH_ramp10_Zs10_Ls40_sig5_dx250"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -100,7 +103,7 @@ Zs = -10.0
 L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
-sigma = 8000.0
+sigma = 5000.0
 Zsh = -25.0
 shoreface_L = 10000.0
 break_distance = 63500.0
@@ -134,7 +137,7 @@ nu4 = 45000.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs15_Ls40_dx250"
+run_label = "SH_ramp10_Zs15_Ls40_sig5_dx250"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -143,7 +146,7 @@ Zs = -15.0
 L_s = 40000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
-sigma = 8000.0
+sigma = 5000.0
 Zsh = -25.0
 shoreface_L = 10000.0
 break_distance = 63500.0
@@ -177,7 +180,7 @@ nu4 = 45000.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls30_dx250"
+run_label = "SH_ramp10_Zs5_Ls30_sig5_dx250"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -186,7 +189,7 @@ Zs = -5.0
 L_s = 30000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
-sigma = 8000.0
+sigma = 5000.0
 Zsh = -25.0
 shoreface_L = 10000.0
 break_distance = 63500.0
@@ -220,7 +223,7 @@ nu4 = 45000.0
 kappa4 = 0.0
 
 [[runs]]
-run_label = "SH_ramp10_Zs5_Ls20_dx250"
+run_label = "SH_ramp10_Zs5_Ls20_sig5_dx250"
 bathy = "capeprofile"
 shelf_profile = "step"
 cape_length = 0.0
@@ -229,7 +232,7 @@ Zs = -5.0
 L_s = 20000.0
 shoulder_length = 1000.0
 taper_length = 10000.0
-sigma = 8000.0
+sigma = 5000.0
 Zsh = -25.0
 shoreface_L = 10000.0
 break_distance = 63500.0

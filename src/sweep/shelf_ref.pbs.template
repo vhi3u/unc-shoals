@@ -9,7 +9,7 @@
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# shelf_ref run 1, the reference (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_dx250,
+# shelf_ref run 1, the reference (params_shelf_ref.toml): SH_ramp10_Zs5_Ls40_sig5_dx250,
 # 250 m, nu4 4.5e4, v0 0.1, no wind, 50 d. Submit from the repo root:
 # bash src/sweep/submit_shelf_ref.sh
 # Log out/sweep/shelf_ref/shelf_ref_1.log, ending with the plotting commands;

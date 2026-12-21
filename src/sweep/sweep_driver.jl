@@ -33,7 +33,7 @@ const DEFAULTS = (
     rise_width = 5e3,              # half-width of the break
     taper_length = 10e3,           # cosine taper at the shoal's end
     shoulder_length = 1e3,
-    sigma = 8e3,                   # Gaussian width of the shoal in y
+    sigma = 5e3,                   # Gaussian width of the shoal in y
     shoal_y0 = 50e3,
     cape_length = 0.0,             # land cape (0 = straight coast)
     cape_angle = 34.0,
