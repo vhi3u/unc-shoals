@@ -47,7 +47,7 @@ const DEFAULTS = (
     wind_stress = 0.0,             # N/m^2, steady, > 0 toward +y (upwelling)
     # water: scale the T, S departures from their surface values
     strat_scale_T = 8.59, strat_scale_S = 1.0,
-    deep_strat_frac = 0.0,
+    deep_strat_frac = 0.1,         # T, S slope below -30 m, of the slope above it
     bounded_tracers = true,
     cape_dye = true,
     # bottom drag and horizontal mixing

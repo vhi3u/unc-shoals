@@ -23,6 +23,8 @@
 # smooth_profile). Output from before has the old profile: up to 0.27 C different on
 # the shelf, 1% in its surface-to-bottom buoyancy difference, and top-heavy at 0 to
 # -3 m and -32 to -40 m.
+# deep_strat_frac 0.1 is the default since the same day, in runs 1-5; runs 6 and 7
+# keep the 0 they ran with, and run 8 is now the first 25 days of run 1.
 #
 #   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
 #   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
@@ -52,6 +54,10 @@
 #                 sponge_test run 25), the north strip's u (6 h before) and
 #                 its T, S (24 h before). Both strips stay for the wind runs:
 #                 they hold the up- and downwelling response at the y ends
+#   T, S          straight lines through 3 points, corners smoothed in slope:
+#                 24.54, 22.56, 14.86 C and 35.58, 36.00, 36.18 psu at -5, -15,
+#                 -30 m; constant above, a tenth of the last slope below
+#                 (deep_strat_frac 0.1), 13.84 C and 36.20 psu at -50 m
 #   numerics      dx 250 m, dz 1 m, nu4 = 4.5e4 m^4/s (dx^4 / 1 day, momentum
 #                 only) against grid-scale noise offshore
 #
@@ -101,6 +107,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.1
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -143,6 +150,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.1
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -185,6 +193,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.1
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -227,6 +236,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.1
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -269,6 +279,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.1
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -312,6 +323,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.0
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
@@ -355,6 +367,7 @@ v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
+deep_strat_frac = 0.0
 dx = 250.0
 dz = 1.0
 bounded_tracers = true
