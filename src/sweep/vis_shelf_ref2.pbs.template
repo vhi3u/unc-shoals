@@ -9,11 +9,11 @@
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# The animation of shelf_ref run 2 (SH_step_Zs5_Ls40_dx500) on a CPU node. Queued
+# The animation of shelf_ref run 2 (SH_ramp10_Zs5_Ls40_dx500) on a CPU node. Queued
 # by src/sweep/submit_shelf_ref2.sh to start once the run has finished
 # (afterany). By hand, after the run: qsub src/sweep/vis_shelf_ref2.pbs.template
 # Log: out/sweep/shelf_ref/vis_<label>.log.
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
 mkdir -p out/sweep/shelf_ref
-label=SH_step_Zs5_Ls40_dx500
+label=SH_ramp10_Zs5_Ls40_dx500
 ./tools/run_vishoals.sh "sweep_${label}" shelf_ref > "out/sweep/shelf_ref/vis_${label}.log" 2>&1

@@ -49,6 +49,8 @@ q.x_break = q.cape_length + q.break_distance;
 % step shelf (shelf_ref, 2026-12-20: the ramp is shoreface_L wide, centred at
 % shoreface_L / 2); 0 else
 q.x_ramp = 0; if strcmp(q.shelf_profile, 'step'), q.x_ramp = q.shoreface_L / 2; end
+Ls = km('L_s', NaN);       % the table's own L_s: crest and tip follow, as sweep_driver.jl
+if ~isnan(Ls), q.crest_length = q.x_ramp + Ls - q.taper_length; q.tip_depth = q.Zs; end
 if oldrule, q.Ls = q.crest_length + 2.5; else, q.Ls = q.crest_length + q.taper_length - q.x_ramp; end
 end
 

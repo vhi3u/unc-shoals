@@ -95,6 +95,9 @@ const sweep_shoal_y0 = parse(Float64, get(ENV, "SWEEP_SHOAL_Y0", string(sweep_Ly
 # slope reaches Zs; shoal_length is then derived (see dshoal_param_bottom).
 # 0 (the default) keeps shoal_length as given, as in every earlier run.
 const sweep_crest_length = parse(Float64, get(ENV, "SWEEP_CREST_LENGTH", "0.0"))
+# The table's L_s, from which the driver derived crest_length (NaN = not declared);
+# only recorded in the output.
+const SWEEP_L_S = parse(Float64, get(ENV, "SWEEP_L_S", "NaN"))
 # Disturbance in the inflow nudging targets, as a fraction of v0 (0 = none,
 # every run before 2026-11-26). See the inflow-noise block by the sponges.
 const INFLOW_NOISE = parse(Float64, get(ENV, "SWEEP_INFLOW_NOISE", "0.0"))
@@ -1680,6 +1683,7 @@ NCDatasets.Dataset("sweep_metadata_$(run_tag).nc", "c") do ds
         shoal_crest_start(sweep_Zs, sweep_Zsh, sweep_shelf_break_end, sweep_rise_mid, sweep_rise_width, sweep_h_deep) + sweep_crest_length :
         sweep_shoal_length                                # where the crest ENDS (derived if crest_length set)
     ds.attrib["crest_length"] = sweep_crest_length        # 0 = not declared; length = shoal_length - crest_start
+    isnan(SWEEP_L_S) || (ds.attrib["L_s"] = SWEEP_L_S)     # shoal length from the ramp's centre
     ds.attrib["crest_start"] = CAPE_BATHY ? DS_CAPE_LENGTH :
         shoal_crest_start(sweep_Zs, sweep_Zsh, sweep_shelf_break_end, sweep_rise_mid, sweep_rise_width, sweep_h_deep)
     ds.attrib["Ly"] = sweep_Ly

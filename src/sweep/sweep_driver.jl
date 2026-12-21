@@ -219,6 +219,19 @@ run_cape_angle = Float64(get(this_run, "cape_angle", 34.0))
 run_shoulder_length = Float64(get(this_run, "shoulder_length", 1000.0))
 # capeprofile only: "param" = the shoal on dshoal_vn_param.jl's shelf.
 run_shelf_profile = String(get(this_run, "shelf_profile", "capeprofile"))
+# L_s (m): the shoal's length, from the centre of the coastal ramp (shoreface_L / 2
+# on a "step" shelf, the coast or cape tip on the others) to where the taper ends.
+# With it, crest_length and tip_depth (= Zs, a flat crest) are derived, so a sweep
+# changes only Zs and L_s. NaN = not declared: both keys as given, as before.
+run_L_s = Float64(get(this_run, "L_s", NaN))
+if !isnan(run_L_s)
+    run_bathy == "capeprofile" || error("L_s needs bathy = \"capeprofile\"")
+    (haskey(this_run, "crest_length") || haskey(this_run, "tip_depth")) &&
+        error("L_s sets crest_length and tip_depth: remove them from the run")
+    run_crest_length = (run_shelf_profile == "step" ? run_shoreface_L / 2 : 0.0) + run_L_s - run_taper_length
+    run_crest_length > 0 || error("L_s = $(run_L_s) m leaves no crest (taper $(run_taper_length) m)")
+    run_tip_depth = sweep_Zs
+end
 run_north_ts_hours = Float64(get(this_run, "north_ts_hours", 24.0))
 
 @info """
@@ -243,7 +256,7 @@ run_north_ts_hours = Float64(get(this_run, "north_ts_hours", 24.0))
  y boundaries:    $(sweep_open_y ? "open (inflow south, outflow north)" : "periodic")$(sweep_open_y && run_outflow_sponge ? (run_outflow_sponge_v ? ", velocity sponge (u, v) in the outflow strip" : ", u-only sponge in the outflow strip (v free)") * (run_outflow_sponge_hours != 6 ? " at $(run_outflow_sponge_hours) h" : "") : "")$(sweep_open_y && run_north_ts_hours != 24 ? ", north strip T/S $(run_north_ts_hours) h" : "")
  east boundary:   exterior η $(run_east_eta_geo ? "η_geo(Lx)" : "0")$(run_east_sponge_width > 0 ? ", $(run_east_sponge_nudge ? "nudging" : "viscous-only") strip $(run_east_sponge_width / 1e3) km at 1/$(run_east_sponge_days) d $(run_east_sponge_shape)$(run_east_sponge_u ? "" : " (u free)")$(run_east_sponge_v ? "" : " (v free)")$(run_east_sponge_visc > 0 ? ", viscosity $(run_east_sponge_visc) m^2/s" : "")" : "")$(run_east_u_inflow_days != 1 ? ", u inflow $(run_east_u_inflow_days) d" : "")$(run_east_ekman ? ", Ekman exterior u (d = $(run_east_ekman_depth) m)" : "")$(run_east_v_radiation ? ", radiation on v" : "")$(run_east_u_clamp ? ", u clamped" : "")$(run_east_ekman_slab ? " (slab)" : "")$(run_east_u_gradient ? ", u zero gradient" : "")$(run_east_ts_gradient ? ", T/S zero gradient" : "")$(run_open_east ? "" : " -- WALL (open_east = false)")$(run_inflow_tau_hours != 6 ? "; inflow strip $(run_inflow_tau_hours) h" : "")
  Lx x Ly:         $(run_Lx / 1e3) x $(run_Ly / 1e3) km, shoal at y = $(run_shoal_y0 / 1e3) km
- crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")
+ crest_length:    $(run_crest_length > 0 ? "$(run_crest_length / 1e3) km" : "not declared (shoal_length used)")$(isnan(run_L_s) ? "" : " (from L_s = $(run_L_s / 1e3) km)")
  inflow_noise:    $(run_inflow_noise) x v0
  bottom drag:     $(run_free_slip ? "none (free slip)" : (run_offshore_free_slip ? "shelf only (free slip offshore)" : "everywhere")), z0 $(run_z0) m$(run_drag_per_cell ? ", log law per bottom cell" : "")
  horizontal nu4:  $(run_nu4 > 0 ? "$(run_nu4) m^4/s (biharmonic, momentum)" : "none"); tracers $(run_kappa4 < 0 ? (run_nu4 > 0 ? "the same" : "none") : (run_kappa4 > 0 ? "$(run_kappa4) m^4/s" : "none"))
@@ -332,6 +345,7 @@ ENV["SWEEP_LY"] = string(run_Ly)
 ENV["SWEEP_LX"] = string(run_Lx)
 ENV["SWEEP_SHOAL_Y0"] = string(run_shoal_y0)
 ENV["SWEEP_CREST_LENGTH"] = string(run_crest_length)
+ENV["SWEEP_L_S"] = string(run_L_s)
 ENV["SWEEP_INFLOW_NOISE"] = string(run_inflow_noise)
 ENV["SWEEP_OFFSHORE_FREE_SLIP"] = string(run_offshore_free_slip)
 ENV["SWEEP_PARTIAL_CELLS"] = string(run_partial_cells)

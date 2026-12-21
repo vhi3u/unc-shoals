@@ -49,6 +49,7 @@ r.y0 = g('shoal_y0', r.Ly / 2);
 r.x_line = g('jet_xs', r.cape_length + g('break_distance', 22500));
 r.iscape = r.Zs <= -39;
 r.Ls_km = (~r.iscape) * (r.crest / 1e3 + 2.5);
+Ls = g('L_s', NaN); if ~isnan(Ls), r.Ls_km = (~r.iscape) * Ls / 1e3; end   % declared (shelf_ref)
 r.b = r.cape_length / tand(r.cape_angle);
 r.p = p;
 
