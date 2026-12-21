@@ -2,8 +2,7 @@ function S = ps_style()
 % S = ps_style()   the paper figures' look, matched to vishoals_still.m
 %
 % Fonts: one size, S.fs = 18 (vishoals' largest), for ticks, labels (bold),
-% titles (bold), colorbars, panel letters and annotations; S.fs_small = 14
-% for contour labels and crowded legends.
+% titles (bold), colorbars, annotations, legends and contour labels.
 % Boxes on, line width 0.8, black axes. Land and immersed cells gray
 % [0.9 0.9 0.9] as vishoals' XZ panels. Colormaps as vishoals: cmocean
 % 'thermal' (T), 'haline' (S), 'balance' (u, v, w, Ro, streamfunctions,
@@ -15,7 +14,7 @@ function S = ps_style()
 S.fs = 18;                          % THE font size of every paper figure: change it here
 S.fs_ax = S.fs; S.fs_lab = S.fs; S.fs_title = S.fs; S.fs_cb = S.fs; S.fs_letter = S.fs;
 S.fs_text = S.fs;                   % annotations, legends
-S.fs_small = S.fs - 4;              % dense labels: contour labels, crowded legends
+S.fs_small = S.fs;                  % contour labels, crowded legends: 18 too (2026-12-20)
 S.lw_box = 0.8; S.lw = 1.8; S.ms = 8;
 S.land = [0.9 0.9 0.9];
 S.sand = [0.87 0.78 0.60];         % land in the bathymetry figures

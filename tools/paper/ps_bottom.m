@@ -12,7 +12,7 @@ function q = ps_bottom(c, label)
 %   q.Ls        the shoal's length (km): crest_length + 2.5 in paper_sweep*
 %               (their rule), else crest_length + taper_length (where the
 %               shoal ends: paper_main), less x_ramp on a step shelf (from
-%               the end of the coastal ramp), or shoal_length for 'param'
+%               the centre of the coastal ramp), or shoal_length for 'param'
 % plus the capeprofile_bottom fields (for 'param' only the shared ones:
 % Zs, Zsh, h_deep, sigma, cape_length = 0, y0, Ly).
 persistent T toml
@@ -45,9 +45,10 @@ q = struct('bathy', 'capeprofile', 'Zs', m('Zs', d.Zs), 'tip_depth', m('tip_dept
     'cape_length', km('cape_length', d.cape_length), 'cape_angle', m('cape_angle', d.cape_angle), ...
     'y0', km('shoal_y0', 80), 'Ly', km('Ly', 160), 'shelf_profile', val_(t, 'shelf_profile', 'capeprofile'));
 q.x_break = q.cape_length + q.break_distance;
-% x_ramp: where the coastal ramp ends (km), the start of L_s on a step shelf
-% (shelf_ref, 2026-12-18: L_s is measured from the end of the ramp); 0 else
-q.x_ramp = 0; if strcmp(q.shelf_profile, 'step'), q.x_ramp = q.shoreface_L; end
+% x_ramp: the centre of the coastal ramp's tanh step (km), the start of L_s on a
+% step shelf (shelf_ref, 2026-12-20: the ramp is shoreface_L wide, centred at
+% shoreface_L / 2); 0 else
+q.x_ramp = 0; if strcmp(q.shelf_profile, 'step'), q.x_ramp = q.shoreface_L / 2; end
 if oldrule, q.Ls = q.crest_length + 2.5; else, q.Ls = q.crest_length + q.taper_length - q.x_ramp; end
 end
 
