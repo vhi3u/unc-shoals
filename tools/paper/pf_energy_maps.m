@@ -11,6 +11,8 @@ function pf_energy_maps(varargin)
 %   pf_conversion_maps   rows C_BT, C_BC (mW/m^2), cmocean 'balance', one
 %                        symmetric scale for both rows (the 99th percentile of
 %                        |C|), so the two conversions compare directly
+% The files end in the sweep's name, pf_conversion_maps_<cluster>.png, and in
+% _days<from>-<to> when the span is not the default 20-50.
 % The log has the shelf means (x < x_line, between the strips) per run.
 % Options: as ps_config, and
 %   'runs'   labels (default: PS_R, PS_cape, PS_Wp02, PS_Wm02 for the paper
@@ -20,6 +22,7 @@ ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'runs', {});
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
+tag = ['_' c.cluster]; if ~isequal(c.span, [20 50]), tag = sprintf('%s_days%g-%g', tag, c.span); end
 runs = o.runs;
 if isempty(runs)
     if startsWith(c.cluster, 'paper_sweep'), runs = {'PS_R', 'PS_cape', 'PS_Wp02', 'PS_Wm02'};
@@ -40,12 +43,12 @@ if n == 0, error('pf_energy_maps: none of the runs could be read'); end
 
 % ── shelf means, for the log ─────────────────────────────────────────────
 fprintf('\npf_energy_maps: shelf means (x < x_line, between the strips), days %g-%g\n', c.span);
-fprintf('  %-20s %8s %8s %8s %8s | %8s %8s\n', 'run', 'MKE', 'EKE', 'MAPE', 'EAPE', 'C_BT', 'C_BC');
+fprintf('  %-20s %8s %8s %8s %8s | %8s %8s %8s\n', 'run', 'MKE', 'EKE', 'MAPE', 'EAPE', 'C_BT', 'C_BC', 'BC/BT');
 for k = 1:n
     m = M{k}; sh = shelf_(m, c);
     sm = @(a) mean(a(sh), 'omitnan');
-    fprintf('  %-20s %8.1f %8.2f %8.2f %8.2f | %8.3f %8.3f\n', m.label, sm(m.MKE), sm(m.EKE), sm(m.MAPE), ...
-            sm(m.EAPE), 1e3 * sm(m.CBT), 1e3 * sm(m.CBC));
+    fprintf('  %-20s %8.1f %8.2f %8.2f %8.2f | %8.5f %8.5f %8.2f\n', m.label, sm(m.MKE), sm(m.EKE), sm(m.MAPE), ...
+            sm(m.EAPE), 1e3 * sm(m.CBT), 1e3 * sm(m.CBC), sm(m.CBC) / sm(m.CBT));
 end
 fprintf('  (J/m^2; conversions mW/m^2)\n');
 nob = cellfun(@(m) ~m.hasb, M);
@@ -56,12 +59,12 @@ rows = {'MKE', 'EKE', 'MAPE'};
 if any(cellfun(@(m) m.hasb, M)), rows{end + 1} = 'EAPE'; end
 lab = struct('MKE', 'MKE', 'EKE', 'EKE', 'MAPE', 'MAPE', 'EAPE', 'EAPE');
 f = grid_(c, S, M, rows, lab, 'J m^{-2}', S.ke, @(m, q) m.(q), 'seq');
-ps_save(f, c, 'pf_energy_maps', S);
+ps_save(f, c, ['pf_energy_maps' tag], S);
 
 % ── conversions ──────────────────────────────────────────────────────────
 lab = struct('CBT', 'C_{BT}', 'CBC', 'C_{BC}');
 f = grid_(c, S, M, {'CBT', 'CBC'}, lab, 'mW m^{-2}', S.balance, @(m, q) 1e3 * m.(q), 'div');
-ps_save(f, c, 'pf_conversion_maps', S);
+ps_save(f, c, ['pf_conversion_maps' tag], S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
