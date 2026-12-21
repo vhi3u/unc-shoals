@@ -63,19 +63,23 @@ const f₀ = 2 * 7.292115e-5 * sind(latitude)                # 8.42e-5 s⁻¹
 const inertial_period = 2π / f₀                            # 20.74 h
 buoyancy = SeawaterBuoyancy()                              # linear equation of state
 
-# Initial and inflow T(z), S(z): the CTD profiles south of the cape, smoothed
-# piecewise linear, with the departures from the surface values scaled.
+# Initial and inflow T(z), S(z): the CTD profiles south of the cape as straight
+# lines through three points (-5, -15, -30 m), constant above and with deep_frac of
+# the last slope below, the departures from the surface values scaled.
 const T_surface, S_surface = 24.5378, 35.5830
 const T_scale, S_scale, deep_frac = RUN.strat_scale_T, RUN.strat_scale_S, RUN.deep_strat_frac
 
-@inline smooth_step_z(z, z0) = 0.5 * (1.0 - tanh((z - z0) / 2.5))
+# The corners are rounded over ~2.5 m by smoothing the slope, not the values, so
+# T and S have no overshoot there (blending the lines themselves, as before
+# 2026-12-21, left colder water over warmer at 0 to -3 m and -32 to -40 m).
+# depth_below: the depth below z0, going smoothly to 0 above it.
+@inline depth_below(z, z0) = 1.25 * log1p(exp(-(z - z0) / 1.25))
 @inline function smooth_profile(z, v1, v2, v3)
     z1, z2, z3 = -5.0, -15.0, -30.0
     m12 = (v2 - v1) / (z2 - z1)
     m23 = (v3 - v2) / (z3 - z2)
-    w1, w2, w3 = smooth_step_z(z, z1), smooth_step_z(z, z2), smooth_step_z(z, z3)
-    return v1 * (1 - w1) + (v1 + m12 * (z - z1)) * (w1 - w2) + (v2 + m23 * (z - z2)) * (w2 - w3) +
-           (v3 + deep_frac * m23 * (z - z3)) * w3
+    d1, d2, d3 = depth_below(z, z1), depth_below(z, z2), depth_below(z, z3)
+    return v1 - m12 * (d1 - d2) - m23 * (d2 - d3) - deep_frac * m23 * d3
 end
 @inline T_profile(z) = T_scale == 0 ? T_surface :
     smooth_profile(z, T_surface, T_surface + T_scale * (24.3073 - T_surface), T_surface + T_scale * (23.4116 - T_surface))

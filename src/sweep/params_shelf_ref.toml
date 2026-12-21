@@ -16,8 +16,13 @@
 # deep_strat_frac 0.1: with 0 the T, S profile is constant below -30 m and its
 # blend is top-heavy at -32 to -40 m (N^2 down to -9e-5 s^-2, 0.18 C colder over
 # warmer), in the initial state, the strips and the water outside both open ends.
-# Only the water beyond the break is that deep. 0.1 makes N^2 > 0 at every level
-# (9e-5 at depth) and changes T above -25 m by less than 0.01 C.
+# Only the water beyond the break is that deep. 0.1 gives N^2 9e-5 at depth.
+#
+# T, S smoothing: since 2026-12-21 the profile's corners are smoothed in slope, so
+# N^2 >= 0 at every level with either deep_strat_frac (flow_over_shoals_sweep.jl,
+# smooth_profile). Output from before has the old profile: up to 0.27 C different on
+# the shelf, 1% in its surface-to-bottom buoyancy difference, and top-heavy at 0 to
+# -3 m and -32 to -40 m.
 #
 #   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
 #   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
