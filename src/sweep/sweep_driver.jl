@@ -63,7 +63,7 @@ const DEFAULTS = (
     outflow_sponge_v = false,      # north: v as well
     outflow_sponge_hours = 48.0,
     north_ts_hours = 48.0,         # north: T, S
-    east_sponge_width = 10e3,      # east: a viscosity rising to east_sponge_visc (m^2/s)
+    east_sponge_width = 0.0,       # east: > 0 adds a viscosity rising to east_sponge_visc (m^2/s)
     east_sponge_visc = 20.0,
 )
 

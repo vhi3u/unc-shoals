@@ -185,7 +185,7 @@ V_flather = GravityWaveRadiationBoundaryCondition((V_exterior, η_exterior); tar
 
 # East: zero gradient on u, T and S, so the wind's Ekman layer leaves and enters
 # freely; v free; no net transport, with the jet's η outside. A viscous strip
-# inside it (below) damps the small scales that collect there.
+# inside it (east_sponge_width > 0, below; off by default) damps small scales there.
 @inline u_east(j, k, grid, clock, fields) = @inbounds fields.u[grid.Nx, j, k]
 
 u_bcs = FieldBoundaryConditions(; immersed=u_bed, bottom=floor_drag, top=no_flux,
@@ -341,7 +341,8 @@ end
 set!(model, u=0.0, v=(x, y, z) -> v_jet(x), T=(x, y, z) -> T_profile(z), S=(x, y, z) -> S_profile(z), e=1e-6)
 set!(model, η=(x, y, z) -> η_geo(x))
 
-strips = "strips $(RUN.inflow_tau_hours) h south, $(RUN.north_ts_hours) h north, viscous $(RUN.east_sponge_width / 1e3) km east"
+strips = "strips $(RUN.inflow_tau_hours) h south, $(RUN.north_ts_hours) h north, " *
+         (RUN.east_sponge_width > 0 ? "viscous $(RUN.east_sponge_width / 1e3) km east" : "none east")
 drag = RUN.free_slip ? "none" : (RUN.offshore_free_slip ? "shelf only" : "everywhere") * ", z0 = $(RUN.z0) m"
 @info """
 $(RUN.run_label)  ($(PARAMS_NAME) run $(RUN.run_index), on $(arch isa GPU ? "GPU" : "CPU"))
