@@ -90,6 +90,10 @@
 #          qsub src/sweep/shelf_ref_wind_down.pbs.template    (run 14)
 #          qsub src/sweep/shelf_ref_north.pbs.template   (run 7; run 6 before)
 # Output: sweep_output/shelf_ref/; logs out/sweep/shelf_ref/.
+# Length: 80 days, analysed over days 50-80 (the plotting default). C_BC and EKE
+# build until about day 50 (runs 10, 11: 100 d at 500, 250 m; days 30-50 sit
+# 15-40 % below days 50-100). Runs 2-5 are 80 d; run 1 stays the 50-day original:
+# for the reference over days 50-80 use run 11, identical over its first 80 days.
 # ═══════════════════════════════════════════════════════════════════════════
 
 [[runs]]
@@ -159,7 +163,7 @@ outflow_sponge_hours = 48.0
 north_ts_hours = 48.0
 inflow_tau_hours = 48.0
 east_sponge_width = 0.0
-sim_days = 50.0
+sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -201,7 +205,7 @@ outflow_sponge_hours = 48.0
 north_ts_hours = 48.0
 inflow_tau_hours = 48.0
 east_sponge_width = 0.0
-sim_days = 50.0
+sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -243,7 +247,7 @@ outflow_sponge_hours = 48.0
 north_ts_hours = 48.0
 inflow_tau_hours = 48.0
 east_sponge_width = 0.0
-sim_days = 50.0
+sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59
@@ -285,7 +289,7 @@ outflow_sponge_hours = 48.0
 north_ts_hours = 48.0
 inflow_tau_hours = 48.0
 east_sponge_width = 0.0
-sim_days = 50.0
+sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.0
 strat_scale_T = 8.59

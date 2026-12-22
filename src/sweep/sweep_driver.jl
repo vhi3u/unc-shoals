@@ -41,7 +41,7 @@ const DEFAULTS = (
     Lx = 100e3, Ly = 150e3, Lz = 50.0,
     dx = 500.0, dz = 1.0,
     partial_cells = true, min_frac = 0.5,
-    sim_days = 50.0,
+    sim_days = 80.0,
     # forcing
     v0 = 0.1,                      # inflow, m/s
     wind_stress = 0.0,             # N/m^2, steady, > 0 toward +y (upwelling)

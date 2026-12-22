@@ -12,7 +12,7 @@ function pf_energy_maps(varargin)
 %                        symmetric scale for both rows (the 99th percentile of
 %                        |C|), so the two conversions compare directly
 % The files end in the sweep's name, pf_conversion_maps_<cluster>.png, and in
-% the run's label if 'runs' names a single one, and in _days<from>-<to> when the span is not the default 40-50.
+% the run's label if 'runs' names a single one, and in _days<from>-<to> when the span is not the default 50-80.
 % The log has the shelf means (x < x_line, between the strips) per run.
 % Options: as ps_config, and
 %   'runs'   labels (default: PS_R, PS_cape, PS_Wp02, PS_Wm02 for the paper
@@ -23,7 +23,7 @@ addParameter(ip, 'runs', {});
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 tag = ['_' c.cluster]; if numel(o.runs) == 1, tag = [tag '_' o.runs{1}]; end
-if ~isequal(c.span, [40 50]), tag = sprintf('%s_days%g-%g', tag, c.span); end
+if ~isequal(c.span, [50 80]), tag = sprintf('%s_days%g-%g', tag, c.span); end
 runs = o.runs;
 if isempty(runs)
     if startsWith(c.cluster, 'paper_sweep'), runs = {'PS_R', 'PS_cape', 'PS_Wp02', 'PS_Wm02'};

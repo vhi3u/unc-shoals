@@ -11,7 +11,7 @@
 #PBS -J 2-5
 
 # shelf_ref runs 2-5 (params_shelf_ref.toml): the reference (run 1) with
-# Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 250 m, 50 d.
+# Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 250 m, 80 d (analysed days 50-80).
 # Submit from the repo root: bash src/sweep/submit_shelf_ref_sweep.sh
 # Logs out/sweep/shelf_ref/shelf_ref_sweep_<N>.log; output sweep_output/shelf_ref/.
 RUN=$PBS_ARRAY_INDEX

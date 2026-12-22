@@ -5,9 +5,9 @@ function c = ps_config(varargin)
 %   'cluster'  sweep_output folder and plots/ subfolder (default 'paper_sweep')
 %   'root'     sweep_output root (default: derecho scratch, or ../../sweep_output)
 %   'outdir'   where figures go (default plots/<cluster>)
-%   'span'     analysed days, [from to] (default [40 50]: the last 10 days of a
-%              50-day run, two 5-day windows; a shorter run uses its own last
-%              10 days, ps_run)
+%   'span'     analysed days, [from to] (default [50 80]: an 80-day run after its
+%              ~50-day spin-up, six 5-day windows; a shorter run uses its own last
+%              30 days, ps_run)
 %   'strip'    relaxation strip width at each y end, km (default 20)
 %   'Xmax'     offshore end of maps and sums, km (default 90 for paper_sweep,
 %              where x > 90 km is the east boundary's region; 55 for later
@@ -34,7 +34,7 @@ if isfolder(scratch), root0 = scratch; else, root0 = fullfile(repo, 'sweep_outpu
 addParameter(ip, 'cluster', 'paper_sweep');
 addParameter(ip, 'root', root0);
 addParameter(ip, 'outdir', '');
-addParameter(ip, 'span', [40 50]);
+addParameter(ip, 'span', [50 80]);
 addParameter(ip, 'strip', 20);
 addParameter(ip, 'Xmax', []);          % [] = by cluster (90 or 55)
 addParameter(ip, 'eps', 0.645);

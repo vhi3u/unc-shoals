@@ -15,7 +15,7 @@ CLUSTER="${1:-paper_sweep}"
 PAPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLDIR="$(dirname "$PAPER_DIR")"
 REPO="$(dirname "$TOOLDIR")"
-# PF_SPAN="20 50": average over those days instead of the default 40-50; the
+# PF_SPAN="20 50": average over those days instead of the default 50-80; the
 # figures then go to plots/<cluster>/span20-50, beside the default ones.
 OUTDIR="${REPO}/plots/${CLUSTER}"
 if [ -n "${PF_SPAN:-}" ]; then

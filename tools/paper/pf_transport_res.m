@@ -2,7 +2,7 @@ function pf_transport_res(varargin)
 % pf_transport_res(...)   cross-shelf transport against y along x = 'x_line',
 % one panel per run (default the shelf_ref reference at 250 m, then 500 m).
 %
-% From the time-mean u over c.span (default days 40-50; the mean of the
+% From the time-mean u over c.span (default days 50-80; the mean of the
 % time_avg_3d windows), at the grid column nearest x_line, wet cells only:
 %   net       U(y)  = int u dz                    (m^2/s, > 0 offshore)
 %   offshore  U+(y) = int max(u, 0) dz            (positive velocities only,
@@ -15,7 +15,7 @@ function pf_transport_res(varargin)
 %   'runs'     labels, one panel each, top to bottom
 %   'x_line'   km (default 60)
 % Writes pf_transport_res_<cluster>.png (and _days<from>-<to> when the span
-% is not the default 40-50).
+% is not the default 50-80).
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'runs', {'SH_ramp10_Zs5_Ls40_sig5_dx250', 'SH_ramp10_Zs5_Ls40_sig5_dx500'});
@@ -23,7 +23,7 @@ addParameter(ip, 'x_line', 60);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 tag = ['_' c.cluster];
-if ~isequal(c.span, [40 50]), tag = sprintf('%s_days%g-%g', tag, c.span); end
+if ~isequal(c.span, [50 80]), tag = sprintf('%s_days%g-%g', tag, c.span); end
 
 n = numel(o.runs);
 P = struct('y', {}, 'in', {}, 'U', {}, 'Up', {}, 'dx', {}, 'xl', {}, 'Ly', {}, 'Qnet', {}, 'Qoff', {}, 'days', {});

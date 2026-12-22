@@ -43,10 +43,11 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_upwelling` | not in the suite (not used); surface ΔT against the inflow, and w with isotherms on the shoal axis |
 | `pf_friction` | Q_s against z_0; the leak against C_d u_b² L_s / f; u_b and C_d; shelf EKE |
 
-Time means are over days 40–50 (`'span'`), the last 10 days: two 5-day
-windows. EKE is rebuilt over the whole span from the window means of uu and
-vv, so this is the same as one 10-day average. A run shorter than the span
-uses its own last 10 days.
+Time means are over days 50–80 (`'span'`): runs are 80 days, and the eddy
+field (C_BC, EKE) is still building until about day 50 (shelf_ref runs 10
+and 11, 100 days at 500 and 250 m). EKE is rebuilt over the whole span from
+the window means of uu and vv, so this is the same as one 30-day average. A
+run shorter than the span uses its own last 30 days.
 
 ## Shared pieces
 
