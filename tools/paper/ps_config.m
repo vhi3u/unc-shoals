@@ -50,6 +50,7 @@ if strcmp(c.cluster, 'shoal_ref') && isempty(ip.Results.Xmax), c.Xmax = 80; end 
 if strcmp(c.cluster, 'shoal_ds') && isempty(ip.Results.Xmax), c.Xmax = 35; end
 if strcmp(c.cluster, 'paper_main') && isempty(ip.Results.Xmax), c.Xmax = 50; end    % its east strip starts at x = 50 km
 if strcmp(c.cluster, 'shelf_ref') && isempty(ip.Results.Xmax), c.Xmax = 90; end     % its east strip starts at x = 90 km
+if strcmp(c.cluster, 'paper_sweep_main') && isempty(ip.Results.Xmax), c.Xmax = 90; end   % the shelf_ref setup
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
 end
