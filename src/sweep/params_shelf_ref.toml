@@ -85,6 +85,7 @@
 #          qsub src/sweep/shelf_ref_dx500.pbs.template   (run 9)
 #          qsub src/sweep/shelf_ref_dx500_100d.pbs.template   (run 10)
 #          qsub src/sweep/shelf_ref_100d.pbs.template         (run 11)
+#          qsub src/sweep/shelf_ref_wind.pbs.template         (run 12)
 #          qsub src/sweep/shelf_ref_north.pbs.template   (run 7; run 6 before)
 # Output: sweep_output/shelf_ref/; logs out/sweep/shelf_ref/.
 # ═══════════════════════════════════════════════════════════════════════════
@@ -555,4 +556,47 @@ drag_per_cell = true
 offshore_free_slip = false
 z0 = 0.00025
 nu4 = 45000.0
+kappa4 = 0.0
+
+# Run 10 with an upwelling-favourable wind, tau = +0.02 N/m^2 toward +y (Ekman transport 0.23 m^2/s offshore).
+[[runs]]
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx500_100d_Wp02"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 48.0
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 100.0
+v0 = 0.10
+wind_stress = 0.02
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 500.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 720000.0
 kappa4 = 0.0
