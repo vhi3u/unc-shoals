@@ -13,15 +13,25 @@ function pf_sections_energy(varargin)
 %           Shared y limits.
 % The shelf-break gate x = 47.5 km dashed. x <= c.Xmax.
 % Options: as ps_config, and
-%   'runs'    labels (default {PS_R, PS_Wp02, PS_Wm02, PS_cape})
-%   'yband'   [from to] km (default [60 140])
+%   'runs'    labels (default {PS_R, PS_Wp02, PS_Wm02, PS_cape} in the old sweeps;
+%             else the reference, then the wind runs of c.sweeps)
+%   'yband'   [from to] km (default [60 140] in the old sweeps, the shoal at
+%             y0 = 60 km to the outflow strip; else [40 130], y0 = 50 km)
 %   'rho_step' sigma_0 contour step (kg/m^3), [] = automatic
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'runs', {'PS_R', 'PS_Wp02', 'PS_Wm02', 'PS_cape'});
-addParameter(ip, 'yband', [60 140]); addParameter(ip, 'rho_step', []);
+addParameter(ip, 'runs', {});
+addParameter(ip, 'yband', []); addParameter(ip, 'rho_step', []);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
+if isempty(o.runs)
+    if c.legacy, o.runs = {'PS_R', 'PS_Wp02', 'PS_Wm02', 'PS_cape'};
+    else
+        w = c.sweeps(strcmp({c.sweeps.key}, 'tau')); o.runs = {c.ref};
+        if ~isempty(w), o.runs = [o.runs, flip(setdiff(w.labels, {c.ref}, 'stable'))]; end
+    end
+end
+if isempty(o.yband), if c.legacy, o.yband = [60 140]; else, o.yband = [40 130]; end, end
 yb = [max(o.yband(1), c.strip), o.yband(2)];
 
 runs = o.runs(~ismember(o.runs, c.exclude));

@@ -2,7 +2,7 @@ function c = ps_config(varargin)
 % c = ps_config(...)   settings shared by the paper figures (tools/paper/fig*.m)
 %
 % Options (every fig*.m passes its own name-value pairs through here):
-%   'cluster'  sweep_output folder and plots/ subfolder (default 'paper_sweep')
+%   'cluster'  sweep_output folder and plots/ subfolder (default 'paper_sweep_main')
 %   'root'     sweep_output root (default: derecho scratch, or ../../sweep_output)
 %   'outdir'   where figures go (default plots/<cluster>)
 %   'span'     analysed days, [from to] (default [50 80]: an 80-day run after its
@@ -21,9 +21,11 @@ function c = ps_config(varargin)
 %              downwelling wind runs, whose east boundary upwells a front,
 %              2026-12-13; none for paper_sweep2 and later; {} keeps all)
 %
-% c.sweeps: the paper sweep's one-at-a-time sweeps about PS_R
-% (src/sweep/params_paper_sweep.toml), each with its cape-only twins
-% ('' = none). c.cache: per-run .mat files of the reduced fields (ps_fields),
+% c.sweeps: the one-at-a-time sweeps about the reference, each with its
+% cape-only twins ('' = none). The old paper sweeps (paper_sweep, paper_sweep2;
+% c.legacy): PS_R and its listed sweeps. Any other cluster: the table's first
+% run is the reference, and each run that differs from it in exactly one of
+% Zs, L_s, v0, wind_stress joins that sweep (ordered by value), no twins. c.cache: per-run .mat files of the reduced fields (ps_fields),
 % kept out of the figure folder, in <root>/../paper_cache/<cluster>/span<from>-<to>.
 
 ip = inputParser; ip.KeepUnmatched = true;
@@ -31,7 +33,7 @@ here = fileparts(mfilename('fullpath'));
 repo = fullfile(here, '..', '..');
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
 if isfolder(scratch), root0 = scratch; else, root0 = fullfile(repo, 'sweep_output'); end
-addParameter(ip, 'cluster', 'paper_sweep');
+addParameter(ip, 'cluster', 'paper_sweep_main');
 addParameter(ip, 'root', root0);
 addParameter(ip, 'outdir', '');
 addParameter(ip, 'span', [50 80]);
@@ -45,6 +47,7 @@ addParameter(ip, 'exclude', 'default');   % 'default' = by cluster
 parse(ip, varargin{:});
 c = ip.Results;
 old = strcmp(c.cluster, 'paper_sweep');       % the first sweep (old east boundary)
+c.legacy = ismember(c.cluster, {'paper_sweep', 'paper_sweep2'});   % the old PS_* sweeps
 if isempty(c.Xmax), if old, c.Xmax = 90; else, c.Xmax = 55; end, end
 if strcmp(c.cluster, 'shoal_ref') && isempty(ip.Results.Xmax), c.Xmax = 80; end   % its east strip starts at x = 80 km
 if strcmp(c.cluster, 'shoal_ds') && isempty(ip.Results.Xmax), c.Xmax = 35; end
@@ -67,7 +70,7 @@ c.toml = fullfile(c.repo, 'src', 'sweep', ['params_' c.cluster '.toml']);
 % the reference run and its cape-only twin: PS_R, PS_cape in the paper sweeps;
 % elsewhere the table's first run, no twin ('': the figures compare with the
 % same bottom without the shoal)
-if startsWith(c.cluster, 'paper_sweep'), c.ref = 'PS_R'; c.ref_cape = 'PS_cape';
+if c.legacy, c.ref = 'PS_R'; c.ref_cape = 'PS_cape';
 else, T0 = read_sweep_table(c.toml); c.ref = T0(1).run_label; c.ref_cape = ''; end
 c.rho0 = 1024; c.f = 8.4168e-5; c.kappa = 0.41;
 
@@ -80,7 +83,8 @@ c.sweeps = [ ...
     sw('z0',  'roughness',    'z_0',    'm',        'log',    {'PS_fs', 'PS_R', 'PS_z3', 'PS_z2'}, {'PS_fs_cape', 'PS_cape', 'PS_z3_cape', 'PS_z2_cape'}), ...
     sw('tau', 'wind stress',  '\tau',   'N m^{-2}', 'linear', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}, ...
                                                               {'PS_Wm02_cape', '', '', 'PS_cape', '', '', 'PS_Wp02_cape'})];
-if ~old    % paper_sweep2: tau = -+0.05 with cape twins (params_paper_sweep2.toml)
+if ~c.legacy, c.sweeps = table_sweeps_(c, sw); end
+if c.legacy && ~old    % paper_sweep2: tau = -+0.05 with cape twins (params_paper_sweep2.toml)
     k = numel(c.sweeps);
     c.sweeps(k).labels = [{'PS_Wm05'}, c.sweeps(k).labels, {'PS_Wp05'}];
     c.sweeps(k).twins = [{'PS_Wm05_cape'}, c.sweeps(k).twins, {'PS_Wp05_cape'}];
@@ -94,4 +98,31 @@ for k = 1:numel(c.sweeps)
     c.sweeps(k).twins = c.sweeps(k).twins(keep);
     c.sweeps(k).twins(ismember(c.sweeps(k).twins, c.exclude)) = {''};
 end
+end
+
+function out = table_sweeps_(c, sw)
+% the one-at-a-time sweeps of a table about its first run (no twins)
+T = read_sweep_table(c.toml); R = T(1);
+keys = {'Zs', 'Zs', 'crest depth', 'Z_s', 'm'; 'L_s', 'Ls', 'shoal length', 'L_s', 'km'; ...
+        'v0', 'v0', 'inflow', 'v_0', 'm s^{-1}'; 'wind_stress', 'tau', 'wind stress', '\tau', 'N m^{-2}'};
+skip = {'run_label', 'sim_days'};
+out = sw('', '', '', '', '', {}, {}); out(1) = [];
+for k = 1:size(keys, 1)
+    lab = {R.run_label}; val = val_(R, keys{k, 1});
+    for m = 2:numel(T)
+        f = setdiff(fieldnames(T(m)), skip); d = {};
+        for j = 1:numel(f)
+            a = T(m).(f{j}); b = []; if isfield(R, f{j}), b = R.(f{j}); end
+            if ~isequal(a, b), d{end + 1} = f{j}; end %#ok<AGROW>
+        end
+        if isequal(d, keys(k, 1)), lab{end + 1} = T(m).run_label; val(end + 1) = val_(T(m), keys{k, 1}); end %#ok<AGROW>
+    end
+    if numel(lab) < 2, continue; end
+    [~, o] = sort(val); lab = lab(o);
+    out(end + 1) = sw(keys{k, 2}, keys{k, 3}, keys{k, 4}, keys{k, 5}, 'linear', lab, repmat({''}, 1, numel(lab))); %#ok<AGROW>
+end
+end
+
+function v = val_(r, key)
+if isfield(r, key), v = r.(key); elseif strcmp(key, 'wind_stress'), v = 0; else, v = NaN; end
 end

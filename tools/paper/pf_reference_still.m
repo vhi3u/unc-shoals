@@ -26,6 +26,7 @@ addParameter(ip, 'ftop', ''); addParameter(ip, 'fmidy', '');
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 lab = o.run; if isempty(lab), lab = c.ref; end
+if isinf(o.day) && ~c.legacy, o.day = c.span(2); end   % the day the sweep runs end, not the 100-day reference's
 ft = o.ftop; fy = o.fmidy;
 if isempty(ft) || isempty(fy)
     r = ps_run(c, lab); ft = r.ftop; fy = r.fmidy;

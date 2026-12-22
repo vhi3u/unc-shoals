@@ -26,7 +26,7 @@ tag = ['_' c.cluster]; if numel(o.runs) == 1, tag = [tag '_' o.runs{1}]; end
 if ~isequal(c.span, [50 80]), tag = sprintf('%s_days%g-%g', tag, c.span); end
 runs = o.runs;
 if isempty(runs)
-    if startsWith(c.cluster, 'paper_sweep'), runs = {'PS_R', 'PS_cape', 'PS_Wp02', 'PS_Wm02'};
+    if c.legacy, runs = {'PS_R', 'PS_cape', 'PS_Wp02', 'PS_Wm02'};
     else, T = read_sweep_table(c.toml); runs = {T.run_label}; end
 end
 runs = runs(~ismember(runs, c.exclude));

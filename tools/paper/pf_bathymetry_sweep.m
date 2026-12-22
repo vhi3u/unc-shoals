@@ -23,7 +23,7 @@ function pf_bathymetry_sweep(varargin)
 % 'Ls' (km, [20 30 40]), 'land_h' (m, 0). Writes pf_bathymetry_sweep.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'ref', 'SH_ramp10_Zs5_Ls40_sig5_dx250');
+addParameter(ip, 'ref', '');
 addParameter(ip, 'Zs_ref', -5);
 addParameter(ip, 'Ls_ref', 40);
 addParameter(ip, 'Zs', [-5 -10 -15]);
@@ -31,6 +31,7 @@ addParameter(ip, 'Ls', [20 30 40]);
 addParameter(ip, 'land_h', 0);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
+if isempty(o.ref), o.ref = c.ref; end
 p0 = ps_bottom(c, o.ref);
 variant = @(Zs, Ls) setfield(setfield(setfield(setfield(p0, 'Zs', Zs), 'tip_depth', Zs), ...
                              'crest_length', p0.x_ramp + Ls - p0.taper_length), 'Ls', Ls);     %#ok<SFLD>

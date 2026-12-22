@@ -1,10 +1,12 @@
 #!/bin/bash
 # run_paper_figs.sh -- every paper figure, one after another, into plots/<cluster>/.
 #
-#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep; the redone sweep: paper_sweep2)
+#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep_main; the old
+#                                                         PS_* sweeps: paper_sweep, paper_sweep2)
 #   REFRESH=1 bash tools/paper/run_paper_figs.sh          rebuild the cached run fields
-#   PF_SPAN="45 50" bash tools/paper/run_paper_figs.sh    time means over days 45-50 (the last
-#                                                         5-day window), into plots/<cluster>/span45-50/
+#   PF_SPAN="50 80" bash tools/paper/run_paper_figs.sh    time means over other days (default 50-80),
+#                                                         into plots/<cluster>/span<from>-<to>/
+#   PF_PDF=1 bash tools/paper/run_paper_figs.sh           PDFs as well as PNGs
 #
 # Runs each tools/paper/run_pf_*.sh in the order below, each in its own MATLAB
 # session with its own log (plots/<cluster>/logs/<name>.log), and carries on
@@ -12,18 +14,32 @@
 # plots/<cluster>/logs/run_paper_figs.log. To redo one figure, run its script:
 #   bash tools/paper/run_pf_<name>.sh [cluster]
 # The first figure to need a run reads its time_avg_3d windows once into
-# sweep_output/../paper_cache/<cluster>/span<from>-<to>/<run>.mat; later figures reuse it (rebuilt only if the
-# model output is newer). The first pass over all 28 runs takes a while.
-# To add or reorder figures: edit FIGS. pf_vorticity_downwelling is out until
-# the downwelling runs are redone (east-boundary front, 2026-12-13).
-# Left out (2026-12-13): pf_bathymetry and pf_plan_view (done; run their own
-# scripts if the bottom changes) and pf_upwelling (not used in the paper).
-FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
-      pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
-      pf_sections_energy pf_energy_maps pf_theory pf_scalings pf_friction)
-CLUSTER="${1:-paper_sweep}"
-# paper_sweep2 on: the downwelling runs are good again (fixed east boundary)
-if [ "$CLUSTER" != paper_sweep ]; then
+# sweep_output/../paper_cache/<cluster>/span<from>-<to>/<run>.mat; later figures
+# reuse it (rebuilt only if the model output is newer).
+#
+# paper_sweep_main (params_paper_sweep_main.toml: the reference, Z_s, L_s, wind,
+# v0), in the order of the results: the setup (bathymetry, a reference snapshot,
+# its circulation), Q_off and EKE across the sweeps, their maps, then the
+# energetics (sections with C_BT, C_BC; the reservoir and conversion maps, whose
+# log has the shelf means of every run) and the wind runs' vorticity.
+# Left out there: pf_theory, pf_scalings, pf_friction (they need the no-shoal
+# twins and the roughness runs of the old sweeps), and the exploration tools
+# pf_transport_res, pf_ratio_window (run their own scripts).
+if [ "${1:-paper_sweep_main}" = paper_sweep ] || [ "${1:-}" = paper_sweep2 ]; then
+    # the old PS_* sweeps, as before. pf_vorticity_downwelling is out of paper_sweep
+    # (east-boundary front, 2026-12-13); pf_bathymetry, pf_plan_view, pf_upwelling left out.
+    FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
+          pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
+          pf_sections_energy pf_energy_maps pf_theory pf_scalings pf_friction)
+else
+    FIGS=(pf_bathymetry_sweep pf_reference_still pf_streamfunction
+          pf_transport_eke pf_cross_shelf_u pf_surface_eke pf_surface_eke_log
+          pf_sections_energy pf_energy_maps
+          pf_vorticity_upwelling pf_vorticity_downwelling)
+fi
+CLUSTER="${1:-paper_sweep_main}"
+# paper_sweep2: the downwelling runs are good again (fixed east boundary)
+if [ "$CLUSTER" = paper_sweep2 ]; then
     F2=(); for f in "${FIGS[@]}"; do F2+=("$f"); [ "$f" = pf_vorticity_upwelling ] && F2+=(pf_vorticity_downwelling); done
     FIGS=("${F2[@]}")
 fi

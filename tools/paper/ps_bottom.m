@@ -17,7 +17,7 @@ function q = ps_bottom(c, label)
 % Zs, Zsh, h_deep, sigma, cape_length = 0, y0, Ly).
 persistent T toml
 if isempty(T) || ~strcmp(toml, c.toml), T = read_sweep_table(c.toml); toml = c.toml; end
-q = bottom_params_(T, label, startsWith(c.cluster, 'paper_sweep'));
+q = bottom_params_(T, label, ismember(c.cluster, {'paper_sweep', 'paper_sweep2'}));
 end
 
 function q = bottom_params_(T, label, oldrule)

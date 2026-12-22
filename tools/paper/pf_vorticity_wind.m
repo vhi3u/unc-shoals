@@ -17,8 +17,16 @@ parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 if strcmp(o.sign, 'up'), labs = {'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}; nm = 'upwelling';
 else, labs = {'PS_R', 'PS_Wm005', 'PS_Wm01', 'PS_Wm02'}; nm = 'downwelling'; end
-if ~strcmp(c.cluster, 'paper_sweep')        % paper_sweep2 on: |tau| = 0.05 too
+if strcmp(c.cluster, 'paper_sweep2')        % |tau| = 0.05 too
     labs{end + 1} = strrep(labs{end}, '02', '05');
+end
+if ~c.legacy     % the reference, then the table's winds of this sign, weakest first
+    w = c.sweeps(strcmp({c.sweeps.key}, 'tau')); labs = {c.ref};
+    if ~isempty(w)
+        i0 = find(strcmp(w.labels, c.ref));
+        if strcmp(o.sign, 'up'), labs = [labs, w.labels(i0 + 1:end)]; else, labs = [labs, flip(w.labels(1:i0 - 1))]; end
+    end
+    if isinf(o.day), o.day = c.span(2); end   % the same day in every run (the reference runs longer)
 end
 n = numel(labs); D = cell(1, n);
 for k = 1:n

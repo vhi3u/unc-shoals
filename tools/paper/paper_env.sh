@@ -1,7 +1,7 @@
 #!/bin/bash
 # paper_env.sh -- sourced by the run_pf_*.sh scripts. Not run on its own.
 #
-# Sets CLUSTER (first argument of the calling script, default paper_sweep),
+# Sets CLUSTER (first argument of the calling script, default paper_sweep_main),
 # OUTDIR=plots/<cluster> and LOGDIR=plots/<cluster>/logs, loads MATLAB
 # (tools/load_matlab.sh), and defines
 #     pf_run <name> "<matlab call>"
@@ -11,7 +11,7 @@
 # REFRESH=1 in the environment rebuilds the per-run cache (sweep_output/../paper_cache);
 # PF_ROOT=<dir> reads sweep_output from <dir> instead of Derecho scratch.
 # PF_SPAN="<from> <to>" (days) averages over that span; output in plots/<cluster>/span<from>-<to>.
-CLUSTER="${1:-paper_sweep}"
+CLUSTER="${1:-paper_sweep_main}"
 PAPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLDIR="$(dirname "$PAPER_DIR")"
 REPO="$(dirname "$TOOLDIR")"
@@ -30,7 +30,7 @@ if [ -z "${PF_MATLAB_LOADED:-}" ]; then
 fi
 PF_OPTS="'cluster', '${CLUSTER}'"
 [ "${REFRESH:-0}" = 1 ] && PF_OPTS="${PF_OPTS}, 'refresh', true"
-[ "${PF_PDF:-1}" = 0 ] && PF_OPTS="${PF_OPTS}, 'pdf', false"     # PF_PDF=0: PNG only, for quick drafts
+[ "${PF_PDF:-0}" = 0 ] && PF_OPTS="${PF_OPTS}, 'pdf', false"     # PNG only by default; PF_PDF=1 also writes PDFs
 [ -n "${PF_ROOT:-}" ] && PF_OPTS="${PF_OPTS}, 'root', '${PF_ROOT}'"
 [ -n "${PF_SPAN:-}" ] && PF_OPTS="${PF_OPTS}, 'span', [${PF_S0} ${PF_S1}], 'outdir', '${OUTDIR}'"
 

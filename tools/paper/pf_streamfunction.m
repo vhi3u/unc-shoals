@@ -17,17 +17,28 @@ function pf_streamfunction(varargin)
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
-A = ps_fields(c, c.ref); B = ps_fields(c, c.ref_cape);
-f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
-tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
-P = {A.psi / 1e3, B.psi / 1e3, (A.psi - B.psi) / 1e3};
-ttl = {'PS\_R (cape + shoal)', 'PS\_cape (cape only)', 'shoal part: R - cape'};
+twin = ~isempty(c.ref_cape);    % no twin (the clusters after the PS_* sweeps): the reference alone
+A = ps_fields(c, c.ref);
+if twin
+    B = ps_fields(c, c.ref_cape);
+    f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
+    tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
+    P = {A.psi / 1e3, B.psi / 1e3, (A.psi - B.psi) / 1e3};
+    ttl = {'PS\_R (cape + shoal)', 'PS\_cape (cape only)', 'shoal part: R - cape'};
+    G = {A, B}; nm = {'PS\_R', 'PS\_cape'};
+    mt = @(k) 1 + 2 * (k - 1); st = @(k) 13 + 3 * (k - 1); ms = [2 2]; ss = [1 3];
+else
+    f = figure('Color', 'w', 'Position', [40 40 700 1250], 'Visible', 'off');
+    tl = tiledlayout(f, 3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+    P = {A.psi / 1e3}; ttl = {'Reference'}; G = {A}; nm = {'Reference'};
+    mt = @(k) 1; st = @(k) 5; ms = [2 2]; ss = [1 2];
+end
 iy = A.y >= c.strip * 1e3 & A.y <= A.r.Ly - c.strip * 1e3;
-pm = max(abs([P{1}(:, iy); P{2}(:, iy)]), [], 'all', 'omitnan');
-dm = max(abs(P{3}(:, iy)), [], 'all', 'omitnan');
-for k = 1:3
-    ax = nexttile(tl, 1 + 2 * (k - 1), [2 2]);
-    m = pm; if k == 3, m = dm; end
+pm = max(abs(cell2mat(cellfun(@(p) p(:, iy), P(1:min(2, end)), 'UniformOutput', false)')), [], 'all', 'omitnan');
+dm = max(abs(P{end}(:, iy)), [], 'all', 'omitnan');
+for k = 1:numel(P)
+    ax = nexttile(tl, mt(k), ms);
+    m = pm; if k == 3, m = dm; end   % the difference on its own scale
     ps_map(ax, A, P{k}, S, 'cmap', S.balance, 'clim', [-m m], 'x_line', A.r.x_line / 1e3, ...
            'ylabels', k == 1, 'title', ttl{k}, 'strip', c.strip, 'isobaths', []);
     lv = nice_levels_(m, 20);
@@ -38,12 +49,11 @@ for k = 1:3
     cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
     cb.Label.String = sprintf('\\psi, days %g-%g (mSv)', c.span); cb.Label.FontSize = S.fs_cb;
 end
-Tc = [A.sig_ax(:); B.sig_ax(:)]; Tl = prctile(Tc(isfinite(Tc)), [1 99]);
-Pm = max(abs([A.Psi_ax(:); B.Psi_ax(:)]), [], 'omitnan');
-G = {A, B}; nm = {'PS\_R', 'PS\_cape'};
-for k = 1:2
+Tc = cell2mat(cellfun(@(F) F.sig_ax(:), G(:), 'UniformOutput', false)); Tl = prctile(Tc(isfinite(Tc)), [1 99]);
+Pm = max(abs(cell2mat(cellfun(@(F) F.Psi_ax(:), G(:), 'UniformOutput', false))), [], 'omitnan');
+for k = 1:numel(G)
     F = G{k};
-    ax = nexttile(tl, 13 + 3 * (k - 1), [1 3]); hold(ax, 'on');
+    ax = nexttile(tl, st(k), ss); hold(ax, 'on');
     x = F.x / 1e3; z = F.z;
     hp = pcolor(ax, x, z, F.sig_ax'); set(hp, 'EdgeColor', 'none');
     set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, Tl);
@@ -55,7 +65,7 @@ for k = 1:2
         stp = sprintf(' (contours every %.2g m^2 s^{-1})', lv(2) - lv(1));
     else, stp = ' (none)'; end
     xline(ax, F.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
-    xlim(ax, [F.r.cape_length / 1e3 - 2, 65]); ylim(ax, [F.r.h_deep 0]);
+    xlim(ax, [F.r.cape_length / 1e3 - 2, max(65, F.r.x_line / 1e3 + 5)]); ylim(ax, [F.r.h_deep 0]);
     ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''), ...
             'title', sprintf('%s: overturning on the shoal axis%s', nm{k}, stp));
     cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
