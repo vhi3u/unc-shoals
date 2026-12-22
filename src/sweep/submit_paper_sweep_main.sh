@@ -6,15 +6,24 @@
 #
 #   bash src/sweep/submit_paper_sweep_main.sh
 #
-# The runs as an array on develop (paper_sweep_main.pbs.template, 4 h each), then
-# the animations on one CPU node (vis_paper_sweep_main.pbs.template, 2 h, afterany
-# on the whole array).
+# develop refuses large arrays, so the runs go as two arrays of four (4 h each):
+#   paper_sweep_main_bathy.pbs.template     runs 2-5  (Zs, L_s)
+#   paper_sweep_main_forcing.pbs.template   runs 6-9  (wind, v0)
+# If develop refuses the second while the first is queued, it is held until
+# the first has finished. Then the animations on one CPU node
+# (vis_paper_sweep_main.pbs.template, 2 h, afterany on both arrays).
 # Run from the repo root on a Derecho login node.
 set -eu
 cd "$(dirname "$0")/../.."
 d=src/sweep
 mkdir -p out/sweep/paper_sweep_main
-rid=$(qsub "$d/paper_sweep_main.pbs.template"); echo "queued ${rid}  paper_sweep_main runs 2-9"
-vid=$(qsub -W depend=afterany:${rid} "$d/vis_paper_sweep_main.pbs.template")
-echo "queued ${vid}  (vis_paper_sweep_main.pbs.template), held until all the runs finish"
+a=$(qsub "$d/paper_sweep_main_bathy.pbs.template"); echo "queued ${a}  runs 2-5 (paper_sweep_main_bathy)"
+if b=$(qsub "$d/paper_sweep_main_forcing.pbs.template"); then
+    echo "queued ${b}  runs 6-9 (paper_sweep_main_forcing)"
+else
+    b=$(qsub -W depend=afterany:${a} "$d/paper_sweep_main_forcing.pbs.template")
+    echo "queued ${b}  runs 6-9 (paper_sweep_main_forcing), held until runs 2-5 finish"
+fi
+v=$(qsub -W depend=afterany:${a}:${b} "$d/vis_paper_sweep_main.pbs.template")
+echo "queued ${v}  (vis_paper_sweep_main.pbs.template), held until all the runs finish"
 echo "Logs: out/sweep/paper_sweep_main/paper_sweep_main_2.log .. _9.log, vis_<label>.log; output sweep_output/paper_sweep_main/"

@@ -12,7 +12,7 @@
 # The animations of paper_sweep_main runs 2-9, the last 30 days of each (days
 # 50-80), all eight at once on one CPU node. Queued by
 # src/sweep/submit_paper_sweep_main.sh to start once EVERY run has finished
-# (afterany on the whole array). By hand, after the runs:
+# (afterany on both run arrays). By hand, after the runs:
 #   qsub src/sweep/vis_paper_sweep_main.pbs.template
 # Logs: out/sweep/paper_sweep_main/vis_<label>.log; animations in animations/.
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
