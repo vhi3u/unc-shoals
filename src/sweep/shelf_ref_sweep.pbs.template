@@ -13,12 +13,12 @@
 # shelf_ref runs 2-5 (params_shelf_ref.toml): the reference (run 1) with
 # Zs -10 or -15 m, or L_s 30 or 20 km, nothing else changed. 250 m, 80 d (analysed days 50-80).
 # Submit from the repo root: bash src/sweep/submit_shelf_ref_sweep.sh
-# Logs out/sweep/paper_sweep_main/shelf_ref_sweep_<N>.log; output sweep_output/paper_sweep_main/.
+# Logs out/sweep/shelf_ref/shelf_ref_sweep_<N>.log; output sweep_output/shelf_ref/.
 RUN=$PBS_ARRAY_INDEX
 set -eo pipefail
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
-mkdir -p out/sweep/paper_sweep_main
-log="out/sweep/paper_sweep_main/shelf_ref_sweep_${RUN}.log"
+mkdir -p out/sweep/shelf_ref
+log="out/sweep/shelf_ref/shelf_ref_sweep_${RUN}.log"
 {
     printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
     module --force purge
@@ -29,6 +29,6 @@ log="out/sweep/paper_sweep_main/shelf_ref_sweep_${RUN}.log"
 } >> "$log" 2>&1
 
 export SWEEP_PARAMS=params_shelf_ref.toml
-export SWEEP_CLUSTER=paper_sweep_main
+export SWEEP_CLUSTER=shelf_ref
 export AUTO_VIS=0
 peak_memusage julia --project=. src/sweep/sweep_driver.jl "$RUN" 2>&1 | tee -a "$log"

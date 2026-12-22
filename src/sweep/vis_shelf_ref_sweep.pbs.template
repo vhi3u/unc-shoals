@@ -13,8 +13,8 @@
 # The animations of shelf_ref runs 2-5, one CPU job each. Queued by
 # src/sweep/submit_shelf_ref_sweep.sh to start once the runs have finished
 # (afterany). By hand, after the runs: qsub src/sweep/vis_shelf_ref_sweep.pbs.template
-# Logs: out/sweep/paper_sweep_main/vis_<label>.log.
+# Logs: out/sweep/shelf_ref/vis_<label>.log.
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
-mkdir -p out/sweep/paper_sweep_main
+mkdir -p out/sweep/shelf_ref
 label=$(awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_shelf_ref.toml | sed -n "${PBS_ARRAY_INDEX}p")
-./tools/run_vishoals.sh "sweep_${label}" paper_sweep_main > "out/sweep/paper_sweep_main/vis_${label}.log" 2>&1
+./tools/run_vishoals.sh "sweep_${label}" shelf_ref > "out/sweep/shelf_ref/vis_${label}.log" 2>&1
