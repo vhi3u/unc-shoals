@@ -42,6 +42,10 @@ CLUSTER="${2:-}"
 # Override for a one-off: CLIMRO="[-0.5, 0.5]" ./run_vishoals.sh <tag>
 CLIMRO="${CLIMRO:-[-1.0, 1.0]}"
 
+# Animate only the last N days of the run (vishoals 'last_days'); default the whole run.
+# LAST_DAYS=30 ./run_vishoals.sh <tag> [cluster]
+LAST_DAYS="${LAST_DAYS:-Inf}"
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Run output is on scratch on Casper; locally it is the repo's sweep_output/.
 SWEEP_ROOT="/glade/derecho/scratch/nguyen/unc-shoals/sweep_output"
@@ -127,6 +131,7 @@ echo "    Data dir:   ${DATADIR}"
 echo "    Output dir: ${OUTDIR}"
 echo "    Panels:     full_panel (6 columns: T, S, u, v, Ro, KE)"
 echo "    climRo:     ${CLIMRO}"
+echo "    last_days:  ${LAST_DAYS}"
 
 cd "${TOOLDIR}"
 
@@ -147,7 +152,8 @@ matlab -nodisplay -nosplash -r "\
             'full_panel', true, \
             'fps', 15, \
             'climRo', ${CLIMRO}, \
-            'clipped', true); \
+            'clipped', true, \
+            'last_days', ${LAST_DAYS}); \
     catch ME, \
         fprintf('Error: %s\n', ME.message); \
         fprintf('%s\n', getReport(ME, 'extended')); \
