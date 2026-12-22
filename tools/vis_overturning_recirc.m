@@ -12,7 +12,10 @@ function vis_overturning_recirc(cluster_name, varargin)
 %           rho = rho0 [ 1 - alpha (T - T_ref) + beta (S - S_ref) ]
 %       (T_ref, S_ref = section means, so the mean density is rho0), with the
 %       alongshore-integrated overturning streamfunction (contours)
-%           Ψ(x,z) = -∫_y ∫_{-H}^{z} u dz' dy          [m^3 s^-1]
+%           Ψ(x,z) = -∫_{y1}^{y2} ∫_{-H}^{z} u dz' dy  [m^3 s^-1]
+%       over y_range, by default the domain less the 'strip' km
+%       relaxation strips at each end (20 to 130 km for Ly = 150 km);
+%       panel (b) shows the same alongshore range
 %       so that u = -(1/L_y) ∂Ψ/∂z. Positive Ψ (solid) = clockwise in the
 %       x–z plane (offshore at the top, onshore below); negative (dashed) =
 %       counter-clockwise.
@@ -39,7 +42,8 @@ addParameter(p, 'sweep_root', '/glade/derecho/scratch/nguyen/unc-shoals/sweep_ou
 addParameter(p, 'outdir', '/glade/work/nguyen/unc-shoals/plots', @ischar);
 addParameter(p, 'run', 'Zs5_Ls40k', @ischar);
 addParameter(p, 'clipped', true, @(x)islogical(x)&&isscalar(x));
-addParameter(p, 'y_range', [], @(v)isempty(v) || (isnumeric(v) && numel(v)==2));  % km; [] = whole domain
+addParameter(p, 'y_range', [], @(v)isempty(v) || (isnumeric(v) && numel(v)==2));  % km; [] = the domain less the strips
+addParameter(p, 'strip', 20, @(x)isnumeric(x)&&isscalar(x)&&x>=0);                % relaxation strip width at each y end, km
 addParameter(p, 'n_psi', 8, @(x)isnumeric(x)&&isscalar(x)&&x>=1);               % contour levels per sign
 addParameter(p, 'climRho', [], @(v)isempty(v) || (isnumeric(v) && numel(v)==2));
 addParameter(p, 'climPsi', [], @(v)isempty(v) || (isnumeric(v) && numel(v)==2));
@@ -69,18 +73,18 @@ dz = cell_widths(fname, zc, {'zF','z_aaf','zf'});
 xc_km = xc / 1000;
 yc_km = yc / 1000;
 
-% Alongshore range used for the overturning integral / density average
-if isempty(y_range)
-    iy_ot = 1:numel(yc);
-else
-    iy_ot = find(yc_km >= y_range(1) & yc_km <= y_range(2));
-end
+% Alongshore range used for the overturning integral / density average:
+% by default the whole shelf less the relaxation strips at the y ends
+% (strip km from each end; for Ly = 150 km, 20 to 130 km)
+Ly_km = sum(dy) / 1000;
+if isempty(y_range), y_range = [p.Results.strip, Ly_km - p.Results.strip]; end
+iy_ot = find(yc_km >= y_range(1) & yc_km <= y_range(2));
 
 % Display clipping (same as the other figures)
 ix_show = 1:numel(xc);
 iy_show = 1:numel(yc);
 clip_x = [0 100];   % km
-clip_y = [20 200];  % km
+clip_y = y_range;   % km: the same alongshore range as the overturning
 if clipped
     ix_show = find(xc_km >= clip_x(1) & xc_km <= clip_x(2));
     iy_show = find(yc_km >= clip_y(1) & yc_km <= clip_y(2));
@@ -214,11 +218,6 @@ set(ax2, 'FontSize', 14);
 xlim(ax2, [min(xs), max(xs)]);
 ylim(ax2, [min(ys), max(ys)]);
 
-% Mark the alongshore range used in (a), if restricted
-if ~isempty(y_range)
-    yline(ax2, y_range(1), ':', 'Color', [0.2 0.2 0.2], 'LineWidth', 1.2);
-    yline(ax2, y_range(2), ':', 'Color', [0.2 0.2 0.2], 'LineWidth', 1.2);
-end
 
 % ---------- colorbars (outside, full panel height) ----------
 cb1.Units = 'pixels';  cb1.Position = pos_ca;
