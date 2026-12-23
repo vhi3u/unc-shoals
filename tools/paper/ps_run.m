@@ -11,6 +11,9 @@ function r = ps_run(c, label)
 %   r.nx       x cells with x <= c.Xmax
 
 r.label = label;
+if isfield(c, 'exclude') && ismember(label, c.exclude)   % e.g. a run still being written: never touch its files
+    error('ps_run: %s is excluded (c.exclude), its files are not opened', label);
+end
 r.dir = find_run_(c, label);
 fa = dir(fullfile(r.dir, 'time_avg_3d_*.nc'));
 ft = dir(fullfile(r.dir, 'top_*.nc'));

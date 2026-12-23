@@ -19,7 +19,9 @@ function c = ps_config(varargin)
 %   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
 %   'exclude'  runs left out of every sweep (default for paper_sweep: the
 %              downwelling wind runs, whose east boundary upwells a front,
-%              2026-12-13; none for paper_sweep2 and later; {} keeps all)
+%              2026-12-13; for paper_sweep_main: wind runs 10-13 while they
+%              run, 2026-12-22; none otherwise; {} keeps all). ps_run refuses
+%              an excluded run, so its files are never opened.
 %
 % c.sweeps: the one-at-a-time sweeps about the reference, each with its
 % cape-only twins ('' = none). The old paper sweeps (paper_sweep, paper_sweep2;
@@ -56,6 +58,9 @@ if strcmp(c.cluster, 'shelf_ref') && isempty(ip.Results.Xmax), c.Xmax = 90; end 
 if strcmp(c.cluster, 'paper_sweep_main') && isempty(ip.Results.Xmax), c.Xmax = 90; end   % the shelf_ref setup
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
+    % paper_sweep_main runs 10-13 (wind -0.03, -0.01, +0.01, +0.03) are running (2026-12-22):
+    % never open their files (ps_run refuses them). Delete this line once they are done.
+    if strcmp(c.cluster, 'paper_sweep_main'), c.exclude = strcat('SH_ramp10_Zs5_Ls40_sig5_dx250_', {'Wm03', 'Wm01', 'Wp01', 'Wp03'}); end
 end
 c.repo = char(java.io.File(repo).getCanonicalPath());
 if isempty(c.outdir), c.outdir = fullfile(c.repo, 'plots', c.cluster); end
