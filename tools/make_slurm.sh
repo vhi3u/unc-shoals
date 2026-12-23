@@ -15,7 +15,8 @@
 #                           (the PBS values unless slurm_settings overrides them)
 #   -J a-b                  --array=a-b;  $PBS_ARRAY_INDEX -> $SLURM_ARRAY_TASK_ID
 #   -M, -m abe              --mail-user, --mail-type
-#   -o dir, -j oe           --output=dir/%x_%A_%a.out (arrays) or %x_%j.out
+#   -o dir, -j oe           --output=dir/%x_%a.out (arrays) or %x.out: no job id, so a rerun
+#                           overwrites its own log (--open-mode=truncate), as on PBS
 #   extra options           SLURM_GPU_EXTRA (GPU jobs) / SLURM_CPU_EXTRA (CPU jobs)
 #   Derecho's modules       SLURM_GPU_SETUP (GPU jobs) / SLURM_CPU_SETUP (CPU jobs);
 #                           peak_memusage dropped (NCAR only)
@@ -84,10 +85,11 @@ for t in src/sweep/*.pbs.template; do
         [ -n "$gres" ] && echo "#SBATCH --gres=$gres"
         if [ -n "$arr" ]; then
             echo "#SBATCH --array=$arr"
-            echo "#SBATCH --output=$odir/%x_%A_%a.out"
+            echo "#SBATCH --output=$odir/%x_%a.out"
         else
-            echo "#SBATCH --output=$odir/%x_%j.out"
+            echo "#SBATCH --output=$odir/%x.out"
         fi
+        echo "#SBATCH --open-mode=truncate"
         [ -n "${SLURM_MAIL_USER:-}" ] && echo "#SBATCH --mail-user=$SLURM_MAIL_USER"
         [ -n "${SLURM_MAIL_TYPE:-}" ] && echo "#SBATCH --mail-type=$SLURM_MAIL_TYPE"
         if [ -n "$extra" ]; then
