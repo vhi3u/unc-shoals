@@ -4,7 +4,7 @@ function pf_energy_sweep(varargin)
 % Laid out as pf_sections_energy: one column per run of a sweep. Top: the
 % map of the depth-integrated conversion to eddy kinetic energy (time mean
 % over c.span, ps_energy_maps), one symmetric colour scale per figure
-% (W m^-2, cmocean 'balance', > 0 feeds the eddies), isobaths and the gate
+% (W m^-2, cmocean 'curl', > 0 feeds the eddies), isobaths and the gate
 % x = x_line dashed. Below each map: the same conversion averaged in y
 % between the strips, against x, on one y-axis for the figure.
 % Sweeps (each run that differs from the reference in one parameter):
