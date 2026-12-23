@@ -78,3 +78,8 @@
 # Local LES output (src/les_shoal.jl writes to scratch on Casper)
 /les_output
 paper_cache/
+
+# ── SLURM cluster (tools/make_slurm.sh) ────────────────────────────────
+# The cluster's account and paths, filled in by hand; the job scripts made from them.
+/slurm_settings
+/src/sweep/slurm/

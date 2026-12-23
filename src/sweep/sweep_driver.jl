@@ -88,11 +88,13 @@ isempty(ARGS) && error("usage: julia --project=. src/sweep/sweep_driver.jl <run 
 const PARAMS_NAME = get(ENV, "SWEEP_PARAMS", "params_paper_sweep_main.toml")
 const RUN = read_run(joinpath(@__DIR__, PARAMS_NAME), parse(Int, ARGS[1]))
 
-# Output goes to scratch on the HPC, to <repo>/sweep_output elsewhere.
+# Output goes to scratch on Derecho, to $SWEEP_OUTPUT_ROOT when set (other
+# clusters: tools/make_slurm.sh exports it from slurm_settings), to <repo>/sweep_output elsewhere.
 const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 isfile(joinpath(ROOT, "Project.toml")) || error("$ROOT is not the project root")
 const SCRATCH = "/glade/derecho/scratch/nguyen"
-const OUTPUT_ROOT = isdir(SCRATCH) ? joinpath(SCRATCH, "unc-shoals", "sweep_output") : joinpath(ROOT, "sweep_output")
+const OUTPUT_ROOT = !isempty(get(ENV, "SWEEP_OUTPUT_ROOT", "")) ? ENV["SWEEP_OUTPUT_ROOT"] :
+                    isdir(SCRATCH) ? joinpath(SCRATCH, "unc-shoals", "sweep_output") : joinpath(ROOT, "sweep_output")
 const CLUSTER = get(ENV, "SWEEP_CLUSTER", replace(PARAMS_NAME, r"^params_" => "", r"\.toml$" => ""))
 const OUTPUT_DIR = joinpath(OUTPUT_ROOT, CLUSTER, "sweep_$(lpad(RUN.run_index, 3, '0'))_$(RUN.run_label)")
 mkpath(OUTPUT_DIR)

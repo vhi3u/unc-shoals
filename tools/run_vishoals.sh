@@ -53,6 +53,8 @@ SWEEP_ROOT="/glade/derecho/scratch/nguyen/unc-shoals/sweep_output"
 # /glade/derecho/scratch/nguyen/unc-shoals; locally they are in the repo's nc/.
 DATA_ROOT="/glade/derecho/scratch/nguyen/unc-shoals"
 if [ ! -d "/glade/derecho/scratch/nguyen" ]; then SWEEP_ROOT="${ROOT}/sweep_output"; DATA_ROOT="${ROOT}/nc"; fi
+# Another cluster (tools/make_slurm.sh exports it from slurm_settings): the sweep output there.
+if [ -n "${SWEEP_OUTPUT_ROOT:-}" ]; then SWEEP_ROOT="${SWEEP_OUTPUT_ROOT}"; fi
 OUTDIR="${ROOT}/animations/"
 TOOLDIR="${ROOT}/tools"
 
