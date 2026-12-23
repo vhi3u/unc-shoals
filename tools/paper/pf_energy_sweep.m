@@ -18,7 +18,8 @@ function pf_energy_sweep(varargin)
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'q', {'CBC', 'CBT'});
 addParameter(ip, 'sweeps', {'Zs', 'Ls', 'v0', 'upwelling', 'downwelling'});
-parse(ip, varargin{:}); qs = cellstr(ip.Results.q); tags = cellstr(ip.Results.sweeps);
+addParameter(ip, 'cmap', 'balance');      % a cmocean name; not 'balance': its name ends the file name
+parse(ip, varargin{:}); qs = cellstr(ip.Results.q); tags = cellstr(ip.Results.sweeps); cm = ip.Results.cmap;
 c = ps_config(varargin{:}); S = ps_style();
 for t = 1:numel(tags)
     [labels, key] = sweep_(c, tags{t});
@@ -29,12 +30,12 @@ for t = 1:numel(tags)
         catch err, fprintf('pf_energy_sweep: %s left out (%s)\n', labels{m}, err.message); end
     end
     if isempty(E), continue; end
-    for i = 1:numel(qs), one_(c, S, E, key, qs{i}, tags{t}); end
+    for i = 1:numel(qs), one_(c, S, E, key, qs{i}, tags{t}, cm); end
 end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function one_(c, S, E, key, q, tag)
+function one_(c, S, E, key, q, tag, cm)
 lab = struct('CBC', 'C_{BC}', 'CBT', 'C_{BT}'); col = struct('CBC', S.col_eke, 'CBT', S.col_Q);
 n = numel(E); v = []; P = cell(1, n); top = 0;
 for k = 1:n
@@ -50,7 +51,7 @@ t = max(prctile(abs(v), 99), eps);
 for k = 1:n
     e = E{k}; [~, s] = ps_value(e.r, key);
     ax = axes(f, 'Position', pos(1, k));
-    ps_map(ax, e, e.(q), S, 'cmap', S.balance, 'clim', [-t t], 'x_line', e.r.x_line / 1e3, ...
+    ps_map(ax, e, e.(q), S, 'cmap', cmocean(cm, 256), 'clim', [-t t], 'x_line', e.r.x_line / 1e3, ...
            'ylabels', k == 1, 'xlabels', false, 'title', s, 'strip', c.strip, 'equal', false);
     xlim(ax, [0 c.Xmax]); ax.Position = pos(1, k);
     if k == n, ps_cbar(ax, L, S, sprintf('%s (W m^{-2})', lab.(q))); end
@@ -66,7 +67,8 @@ for k = 1:n
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(2, k);
 end
 fprintf('pf_energy_sweep: %s %s, %d runs; maps to +-%.2g W/m^2, mean over y to +-%.2g W/m^2\n', tag, q, n, t, top);
-ps_save(f, c, sprintf('pf_energy_sweep_%s_%s', tag, q), S);
+nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
+ps_save(f, c, nm, S);
 end
 
 function [L, key] = sweep_(c, tag)
