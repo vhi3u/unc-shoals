@@ -7,9 +7,10 @@ function pf_sections_energy(varargin)
 % y0 = 60 km and its wake, to the outflow strip). From ps_energy.
 %   top     alongshore velocity v (cm/s), sigma_0 contours (kg/m^3); one
 %           colour scale for all columns
-%   bottom  depth-integrated conversions to eddy kinetic energy (W/m^2) against x:
-%           C_BT barotropic, -rho0 int <u_h'u_h'> : grad_h u_h dz (blue)
-%           C_BC baroclinic, rho0 int <w'b'> dz (red); > 0 feeds the eddies.
+%   bottom  depth-integrated conversions to eddy kinetic energy per unit density
+%           (m^3 s^-3, as Zhao et al. Fig. 9; ps_energy's W/m^2 over rho0) against x:
+%           C_BT barotropic, -int <u_h'u_h'> : grad_h u_h dz (blue)
+%           C_BC baroclinic, int <w'b'> dz (red); > 0 feeds the eddies.
 %           Shared y limits.
 % The shelf-break gate x = 47.5 km dashed. x <= c.Xmax.
 % Options: as ps_config, and
@@ -41,9 +42,10 @@ for k = 1:numel(runs)
     catch err
         fprintf('pf_sections_energy: %s skipped (%s)\n', runs{k}, err.message); continue;
     end
+    e.CBT = e.CBT / c.rho0; e.CBC = e.CBC / c.rho0;            % W/m^2 -> m^3 s^-3
     E{end + 1} = e; ttl{end + 1} = name_(e.r); %#ok<AGROW>
-    fprintf('pf_sections_energy: %-10s C_BT %+.3g, C_BC %+.3g mW/m^2 (mean over x <= %g km)\n', runs{k}, ...
-            1e3 * mean(e.CBT, 'omitnan'), 1e3 * mean(e.CBC, 'omitnan'), c.Xmax);
+    fprintf('pf_sections_energy: %-10s C_BT %+.3g, C_BC %+.3g m^3/s^3 (mean over x <= %g km)\n', runs{k}, ...
+            mean(e.CBT, 'omitnan'), mean(e.CBC, 'omitnan'), c.Xmax);
 end
 n = numel(E);
 if n == 0, error('pf_sections_energy: none of the runs could be read'); end
@@ -81,11 +83,11 @@ for k = 1:n
 
     ax = axes(f, 'Position', pos(2, k)); hold(ax, 'on');
     yline(ax, 0, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8);
-    h1 = plot(ax, x, e.CBT, '-', 'Color', S.col_Q, 'LineWidth', S.lw_line);        % W/m^2
+    h1 = plot(ax, x, e.CBT, '-', 'Color', S.col_Q, 'LineWidth', S.lw_line);        % m^3 s^-3
     h2 = plot(ax, x, e.CBC, '-', 'Color', S.col_eke, 'LineWidth', S.lw_line);
     xline(ax, e.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
     xlim(ax, [0 c.Xmax]); ylim(ax, [-cm cm]);
-    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'Conversion (W m^{-2})', ''));
+    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'Conversion (m^3 s^{-3})', ''));
     ax.YAxis.Exponent = floor(log10(cm));
     if k > 1, set(ax, 'YTickLabel', []); end
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);

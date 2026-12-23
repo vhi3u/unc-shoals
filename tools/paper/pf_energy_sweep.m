@@ -4,7 +4,7 @@ function pf_energy_sweep(varargin)
 % Laid out as pf_sections_energy: one column per run of a sweep. Top: the
 % map of the depth-integrated conversion to eddy kinetic energy (time mean
 % over c.span, ps_energy_maps), one symmetric colour scale per figure
-% (W m^-2, cmocean 'curl', > 0 feeds the eddies), isobaths and the gate
+% (W m^-2, cmocean 'balance', > 0 feeds the eddies), isobaths and the gate
 % x = x_line dashed. Below each map: the same conversion averaged in y
 % between the strips, against x, on one y-axis for the figure.
 % Sweeps (each run that differs from the reference in one parameter):
@@ -18,7 +18,7 @@ function pf_energy_sweep(varargin)
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'q', {'CBC', 'CBT'});
 addParameter(ip, 'sweeps', {'Zs', 'Ls', 'v0', 'upwelling', 'downwelling'});
-addParameter(ip, 'cmap', 'curl');         % a cmocean name (curl: green < 0, maroon > 0); not 'curl': its name ends the file name
+addParameter(ip, 'cmap', 'balance');      % a cmocean name; not 'balance': its name ends the file name
 parse(ip, varargin{:}); qs = cellstr(ip.Results.q); tags = cellstr(ip.Results.sweeps); cm = ip.Results.cmap;
 c = ps_config(varargin{:}); S = ps_style();
 for t = 1:numel(tags)
@@ -67,7 +67,7 @@ for k = 1:n
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(2, k);
 end
 fprintf('pf_energy_sweep: %s %s, %d runs; maps to +-%.2g W/m^2, mean over y to +-%.2g W/m^2\n', tag, q, n, t, top);
-nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'curl'), nm = [nm '_' cm]; end
+nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
 ps_save(f, c, nm, S);
 end
 
