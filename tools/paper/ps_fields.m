@@ -35,6 +35,9 @@ function F = ps_fields(c, label)
 %   PsiE         bottom Ekman transport Cd ub^2 / f (m^2/s)
 %   QEk          Ekman transport tau L / (rho0 f) over the coast between the
 %                strips (mSv; > 0 offshore)
+% Bottom cell of each column (maps, NaN on land; for the eddy energy lost to drag):
+%   eke_b   EKE in the bottom wet cell (m^2/s^2)
+%   sb      rms speed there, sqrt(<uu> + <vv>), mean flow and eddies (m/s)
 
 r = ps_run(c, label);
 cf = fullfile(c.cache, [label '.mat']);
@@ -45,6 +48,9 @@ if ~c.refresh && isfile(cf)
         F = S.F;
         if ~isfield(F, 'sig_ax')                    % older cache: add the density section
             F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
+        end
+        if ~isfield(F, 'eke_b')                     % older cache: add the bottom-cell fields
+            F = bottom_read_(F, r); save(cf, 'F', '-v7.3');
         end
         F.r = r; return;
     end
@@ -123,6 +129,7 @@ F.ub = sqrt(mean(s2));
 if r.free_slip, F.Cd = 0; else, F.Cd = (c.kappa / log(0.5 * mean(dzb) / r.z0)) ^ 2; end
 F.PsiE = F.Cd * F.ub ^ 2 / c.f;
 F.QEk = r.tau * (r.Ly - 2 * c.strip * 1e3) / (c.rho0 * c.f) / 1e3;
+[F.eke_b, F.sb] = bottom_(u, v, uu, vv, wet);
 F = sig_ax_(F, r);
 save(cf, 'F', '-v7.3');
 F.r = r;
@@ -144,6 +151,32 @@ for k = 1:numel(names)
     if any(strcmp(have, names{k})), n = names{k}; return; end
 end
 error('none of {%s} in %s', strjoin(names, ', '), f);
+end
+
+function [eb, sb] = bottom_(u, v, uu, vv, wet)
+% EKE and rms speed in the bottom wet cell of each column
+[nx, ny, nz] = size(wet);
+[~, kb] = max(wet, [], 3); dry = ~any(wet, 3);
+ind = sub2ind([nx ny nz], repmat((1:nx)', 1, ny), repmat(1:ny, nx, 1), kb);
+eb = 0.5 * max(uu(ind) - u(ind) .^ 2 + vv(ind) - v(ind) .^ 2, 0);
+sb = sqrt(max(uu(ind) + vv(ind), 0));
+eb(dry) = NaN; sb(dry) = NaN;
+end
+
+function F = bottom_read_(F, r)
+% the bottom-cell fields for a cache made before they were added: the span's
+% windows read again (u, v, uu, vv, T), the means as in the full build
+fprintf('ps_fields: %s, adding the bottom-cell fields ... ', F.label); t0 = tic;
+nx = numel(F.x); ny = numel(F.y); nz = numel(F.z); f = r.favg;
+nu = pick_(f, {'u_c', 'u'}); nv = pick_(f, {'v_c', 'v'});
+rd = @(name, m) double(ncread(f, name, [1 1 1 m], [nx ny nz 1]));
+z3 = zeros(nx, ny, nz); u = z3; v = z3; uu = z3; vv = z3; T = z3; nw = numel(r.use);
+for m = r.use(:)'
+    u = u + rd(nu, m) / nw; v = v + rd(nv, m) / nw; uu = uu + rd('uu', m) / nw; vv = vv + rd('vv', m) / nw;
+    T = T + rd('T', m) / nw;
+end
+[F.eke_b, F.sb] = bottom_(u, v, uu, vv, T ~= 0);
+fprintf('%.0f s\n', toc(t0));
 end
 
 function F = sig_ax_(F, r)

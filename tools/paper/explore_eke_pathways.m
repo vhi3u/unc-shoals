@@ -14,6 +14,10 @@ function T = explore_eke_pathways(varargin)
 %     lambda_adv  = Vbar / L_box      eddies carried out of the box alongshore
 %                                     (Vbar the box-mean alongshore speed)
 %     lambda_th   = lambda_drag + lambda_adv
+%     lambda_bot  = < 2 C_d s_b EKE_b > / EKE   quadratic drag on the eddies
+%                   where they are: the bottom cell's EKE and rms speed
+%                   (ps_fields eke_b, sb), box mean, over the depth-integrated
+%                   EKE. diag / bot near 1: the loss is bottom drag.
 % THE SOURCES, each a reservoir times a rate, one constant each (the log
 % mean of model / scaling over the runs where both are > 0):
 %     C_BC = a_BC f MAPE              baroclinic: APE of the mean state (exact
@@ -22,6 +26,10 @@ function T = explore_eke_pathways(varargin)
 %     C_BT = a_BT MKE S               barotropic: mean KE times the rms lateral
 %                                     shear S of the depth-mean flow,
 %                                     S^2 = <(dv/dx + du/dy)^2> over the box
+% BAROCLINIC EFFICIENCY e = C_BC / (f MAPE), unforced runs, fitted as
+%     a d^m   d = -Z_S / H0, the crest depth as a fraction of the shelf depth
+%     a s^n   s = alpha N0 / f, alpha = (H0 + Z_S) / L_S (Zhao's slope Burger number)
+%     a d^m s^n
 % WIND, as a source of APE: upwelling Ekman transport lifts the front at a rate
 %     P_w = tau g'_0 H0 / (2 rho0 f W)   (W = x_line; g'_0 from the initial
 %                                         profile over the shelf depth H0)
@@ -45,7 +53,7 @@ for s = c.sweeps
 end
 n = numel(labs);
 nan_ = nan(n, 1);
-[EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb] = deal(nan_);
+[EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 ok = false(n, 1);
 for k = 1:n
     try
@@ -68,6 +76,12 @@ for k = 1:n
     okf = bf & isfinite(s2); Sh(k) = sqrt(mean(s2(okf)));
     okv = bf & isfinite(F.V) & F.h > 0; Vb(k) = sum(F.V(okv)) / sum(F.h(okv));
     ub(k) = F.ub; Cd(k) = F.Cd;
+    okb = bf & isfinite(F.eke_b) & isfinite(F.sb);
+    Dbot(k) = mean(2 * F.Cd * F.sb(okb) .* F.eke_b(okb));          % m^3/s^3 per unit area (per rho0)
+    ekb(k) = mean(F.eke_b(okb)); sbb(k) = mean(F.sb(okb));
+    dcr(k) = -r.Zs / -r.Zsh;
+    al = 0; if r.Ls_km > 0, al = (-r.Zsh + r.Zs) / (r.Ls_km * 1e3); end
+    sB(k) = al * sqrt(M.N0sq) / f0;
     tau(k) = r.tau; v0(k) = r.v0; W(k) = r.x_line; Lb(k) = r.Ly - 2 * c.strip * 1e3;
     H0(k) = -r.Zsh;
     zt = max(M.z); gp0(k) = interp1(M.z, M.b0, zt) - interp1(M.z, M.b0, r.Zsh);
@@ -77,6 +91,7 @@ pick = @(a) a(ok);
 EKE = pick(EKE); MKE = pick(MKE); MAPE = pick(MAPE); EAPE = pick(EAPE); CBC = pick(CBC); CBT = pick(CBT);
 H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = pick(tau); v0 = pick(v0);
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
+Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
 if n == 0, error('explore_eke_pathways: no runs'); end
 
 % ── budget and closures ─────────────────────────────────────────────────
@@ -84,11 +99,21 @@ lam_diag = (CBC + CBT) ./ EKE;
 lam_drag = 2 * Cd .* ub ./ H;
 lam_adv = abs(Vb) ./ Lb;
 lam_th = lam_drag + lam_adv;
+lam_bot = Dbot ./ EKE;
 xbc = f0 * MAPE; xbt = MKE .* Sh;
 a_bc = slope0_(xbc, CBC); a_bt = slope0_(xbt, CBT);
 Cbc_p = a_bc * xbc; Cbt_p = a_bt * xbt;
 EKE_p = (Cbc_p + Cbt_p) ./ lam_th;
 EKE_b = (CBC + CBT) ./ lam_th;                      % the budget alone, with the diagnosed sources
+EKE_bb = (CBC + CBT) ./ lam_bot;                    % the same with the bottom-cell drag
+% baroclinic efficiency against the crest depth and s (unforced runs)
+eff = CBC ./ (f0 * MAPE); un = tau == 0 & eff > 0;
+fe = struct();
+fe.d = plfit_(log(dcr), [], log(eff), un); fe.s = plfit_(log(sB), [], log(eff), un);
+fe.ds = plfit_(log(dcr), log(sB), log(eff), un);
+eff_d = exp(fe.d.p(1)) * dcr .^ fe.d.p(2);
+Cbc_d = eff_d .* f0 .* MAPE;
+EKE_d = (Cbc_d + CBT) ./ lam_bot;                   % C_BC from a d^m f MAPE, C_BT as diagnosed
 phi = CBC ./ (CBC + CBT); phi_p = Cbc_p ./ (Cbc_p + Cbt_p);
 Pw = tau .* gp0 .* H0 ./ (2 * rho0 * f0 .* W);
 iref = find(strcmp(labs, c.ref), 1);
@@ -98,22 +123,29 @@ gam = NaN; sel = iw & tau ~= 0 & isfinite(dCbc); if any(sel), gam = sum(Pw(sel) 
 
 T = table(labs', grp', false(n, 1), tau, v0, EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, gp0, ...
           lam_diag, lam_drag, lam_adv, Cbc_p, Cbt_p, EKE_p, EKE_b, phi, phi_p, Pw, dCbc, ...
+    lam_bot, ekb, sbb, EKE_bb, dcr, sB, eff, eff_d, EKE_d, ...
     'VariableNames', {'run', 'sweep', 'cape_only', 'tau', 'v0', 'EKE', 'MKE', 'MAPE', 'EAPE', 'CBC', 'CBT', 'H', ...
     'ub', 'Cd', 'Vbar', 'S', 'gp0', 'lam_diag', 'lam_drag', 'lam_adv', 'CBC_pred', 'CBT_pred', 'EKE_pred', ...
-    'EKE_budget', 'phi', 'phi_pred', 'Pw', 'dCBC'});
+    'EKE_budget', 'phi', 'phi_pred', 'Pw', 'dCBC', 'lam_bot', 'eke_bot', 'sb_box', 'EKE_budget_bot', ...
+    'd', 's', 'eff', 'eff_d', 'EKE_d'});
 report_(T, a_bc, a_bt, gam, c);
+report2_(T, fe);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
 fg = figure('Color', 'w', 'Position', [40 40 1900 1250], 'Visible', 'off');
 tl = tiledlayout(fg, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 d = 86400;
-ps_scatter(nexttile(tl), T, d * lam_th, d * lam_diag, S, c, '\lambda_{drag} + \lambda_{adv} (day^{-1})', ...
+ps_scatter(nexttile(tl), T, d * lam_bot, d * lam_diag, S, c, '\langle2 C_d s_b EKE_b\rangle / EKE (day^{-1})', ...
            '(C_{BC} + C_{BT}) / EKE (day^{-1})', 'Loss Rate', 'log', true, 'legend', true);
 ps_scatter(nexttile(tl), T, Cbc_p, CBC, S, c, sprintf('%.2g f MAPE (m^3 s^{-3})', a_bc), ...
            'C_{BC} (m^3 s^{-3})', 'Baroclinic Pathway', 'log', true);
-ps_scatter(nexttile(tl), T, Cbt_p, CBT, S, c, sprintf('%.2g MKE S (m^3 s^{-3})', a_bt), ...
-           'C_{BT} (m^3 s^{-3})', 'Barotropic Pathway', 'log', true);
+ax = nexttile(tl);
+ps_scatter(ax, T, dcr, 1e3 * eff, S, c, 'd = -Z_S / H_0', 'C_{BC} / (f MAPE) (\times10^{-3})', ...
+           'Baroclinic Efficiency', 'oneone', false);
+dd = linspace(min(dcr) * 0.9, max(dcr) * 1.1, 50);
+plot(ax, dd, 1e3 * exp(fe.d.p(1)) * dd .^ fe.d.p(2), 'k--', 'LineWidth', 1.4);
+text(ax, 0.05, 0.92, sprintf('%.2g d^{%.2f}', exp(fe.d.p(1)), fe.d.p(2)), 'Units', 'normalized', 'FontSize', S.fs);
 ax = nexttile(tl);
 ps_scatter(ax, T(iw, :), Pw(iw), dCbc(iw), S, c, 'P_w = \tau g''_0 H_0 / (2 \rho_0 f W) (m^3 s^{-3})', ...
            'C_{BC} - C_{BC,ref} (m^3 s^{-3})', 'Wind Input', 'oneone', false);
@@ -122,8 +154,8 @@ if isfinite(gam)
     text(ax, 0.05, 0.92, sprintf('\\gamma = %.2g', gam), 'Units', 'normalized', 'FontSize', S.fs);
 end
 yline(ax, 0, 'Color', [0.5 0.5 0.5]); xline(ax, 0, 'Color', [0.5 0.5 0.5]);
-ps_scatter(nexttile(tl), T, EKE_p, EKE, S, c, 'EKE, two pathways (m^3 s^{-2})', 'EKE (m^3 s^{-2})', ...
-           'EKE', 'log', true);
+ps_scatter(nexttile(tl), T, EKE_d, EKE, S, c, '(a d^m f MAPE + C_{BT}) / \lambda_{bot} (m^3 s^{-2})', ...
+           'EKE (m^3 s^{-2})', 'EKE', 'log', true);
 ax = nexttile(tl);
 ps_scatter(ax, T, phi_p, phi, S, c, '\phi, closures', '\phi = C_{BC} / (C_{BC} + C_{BT})', 'Pathway Fraction');
 xlim(ax, [0 1]); ylim(ax, [0 1]);
@@ -137,6 +169,38 @@ function a = slope0_(x, y)
 k = isfinite(x) & isfinite(y) & x > 0 & y > 0;
 a = exp(mean(log(y(k) ./ x(k))));
 if ~any(k), a = NaN; end
+end
+
+function F = plfit_(x1, x2, y, k)
+% log y = p1 + p2 x1 (+ p3 x2): least squares over k; rms log10 error
+X = [ones(nnz(k), 1), x1(k)]; if ~isempty(x2), X = [X, x2(k)]; end
+ok = all(isfinite(X), 2) & isfinite(y(k));
+yy = y(k); X = X(ok, :); yy = yy(ok);
+if size(X, 1) < size(X, 2) + 1, F.p = nan(1, size(X, 2)); F.e = NaN; F.n = size(X, 1); return; end
+F.p = (X \ yy)'; F.e = sqrt(mean((X * F.p' - yy) .^ 2)) / log(10); F.n = size(X, 1);
+end
+
+function report2_(T, fe)
+d = 86400;
+fprintf('\n  BOTTOM DRAG ON THE EDDIES: lambda_bot = <2 C_d s_b EKE_b> / EKE (box means; day^-1)\n');
+fprintf('  %-34s %8s %8s %8s %9s %9s %8s %8s\n', 'run', 'diag', 'bot', 'diag/bot', 'EKE_b', 'EKE/H', 'b/mean', 's_b box');
+for k = 1:height(T)
+    fprintf('  %-34s %8.3f %8.3f %8.2f %9.2e %9.2e %8.2f %8.3f\n', T.run{k}, d * T.lam_diag(k), d * T.lam_bot(k), ...
+            T.lam_diag(k) / T.lam_bot(k), T.eke_bot(k), T.EKE(k) / T.H(k), T.eke_bot(k) / (T.EKE(k) / T.H(k)), T.sb_box(k));
+end
+fprintf('  (EKE_b the bottom cell''s, EKE/H the depth mean: b/mean < 1 = surface-intensified eddies; s_b box against u_b on the flank)\n');
+fprintf('  budget (C_BC + C_BT) / lambda_bot: rms log10 error %.2f (with lambda_drag + lambda_adv: %.2f)\n', ...
+        rmsl_(T.EKE_budget_bot, T.EKE), rmsl_(T.EKE_budget, T.EKE));
+
+fprintf('\n  BAROCLINIC EFFICIENCY e = C_BC / (f MAPE), fitted over the unforced runs (rms log10 error, n runs)\n');
+fprintf('    a d^m       a = %.3g  m = %+.2f            err %.2f  (n %d)\n', exp(fe.d.p(1)), fe.d.p(2), fe.d.e, fe.d.n);
+fprintf('    a s^n       a = %.3g  n = %+.2f            err %.2f  (n %d)\n', exp(fe.s.p(1)), fe.s.p(2), fe.s.e, fe.s.n);
+fprintf('    a d^m s^n   a = %.3g  m = %+.2f  n = %+.2f  err %.2f  (n %d)\n', exp(fe.ds.p(1)), fe.ds.p(2), fe.ds.p(3), fe.ds.e, fe.ds.n);
+fprintf('  %-34s %6s %6s %9s %9s\n', 'run', 'd', 's', 'e', 'a d^m');
+for k = 1:height(T)
+    fprintf('  %-34s %6.2f %6.3f %9.2e %9.2e\n', T.run{k}, T.d(k), T.s(k), T.eff(k), T.eff_d(k));
+end
+fprintf('  EKE = (a d^m f MAPE + C_BT) / lambda_bot (C_BT as diagnosed): rms log10 error %.2f\n', rmsl_(T.EKE_d, T.EKE));
 end
 
 function e = rmsl_(p, m)
