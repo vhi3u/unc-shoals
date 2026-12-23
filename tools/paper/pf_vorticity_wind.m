@@ -41,30 +41,38 @@ if all(cellfun(@isempty, D)), error('pf_vorticity_wind: no run could be read'); 
 Ta = cell2mat(cellfun(@(d) d.T(isfinite(d.T)), D(~cellfun(@isempty, D))', 'UniformOutput', false));
 Tl = prctile(Ta, [0.5 99.5]);
 
-f = figure('Color', 'w', 'Position', [40 40 360 * n + 160, 1060], 'Visible', 'off');   % two rows of 90 x 120 km maps
-tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
+[~, ~, L0] = ps_layout(1, 1); close(gcf);              % panels the size of pf_reference_still's maps
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), [L0.map_h L0.map_h], 'gy', L0.gy, ...
+                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 90 L0.top]);
 for row = 1:2
     axl = [];
     for k = 1:n
-        ax = nexttile(tl, (row - 1) * n + k);
+        ax = axes(f, 'Position', pos(row, k));
         d = D{k};
         if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
         [~, s] = ps_value(d.F.r, 'tau');
         if row == 1
             ps_map(ax, d.F, d.Ro, S, 'cmap', S.balance, 'clim', o.climRo, 'x_line', d.F.r.x_line / 1e3, ...
                    'ylabels', k == 1, 'xlabels', false, 'title', sprintf('%s, day %.0f', s, d.day), ...
-                   'letter', char('a' + k - 1), 'strip', c.strip);
+                   'strip', c.strip, 'equal', false);
         else
             ps_map(ax, d.F, d.T, S, 'cmap', S.thermal, 'clim', Tl, 'x_line', d.F.r.x_line / 1e3, ...
-                   'ylabels', k == 1, 'xlabels', true, 'letter', char('a' + n + k - 1), 'strip', c.strip);
+                   'ylabels', k == 1, 'xlabels', true, 'strip', c.strip, 'equal', false);
         end
+        ax.Position = pos(row, k);
         axl = ax;                                   % the row's last drawn map: its colours go on the bar
     end
-    cb = colorbar(axl); cb.FontSize = S.fs_cb;
-    if row == 1, cb.Label.String = '\zeta / f'; else, cb.Label.String = 'Surface T (°C)'; end
-    cb.Label.FontSize = S.fs_cb;
+    if isempty(axl), continue; end
+    % the bar beside the row's last column (its full height), coloured as the last drawn map
+    if row == 1, lb = '\zeta / f'; else, lb = 'Surface T (°C)'; end
+    ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(row, n)));
 end
 ps_save(f, c, ['pf_vorticity_' nm], S);
+end
+
+function a = axes_at_(f, P)
+% a hidden axes at P, to place a bar against the last column even when its run is missing
+a = axes(f, 'Position', P, 'Visible', 'off', 'HitTest', 'off');
 end
 
 function d = snap_(F, day)

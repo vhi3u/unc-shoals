@@ -58,11 +58,12 @@ vm = max(vm, 1e-5); cm = 1.1 * max(cm, 1e-9);
 lv = levels_(sg, o.rho_step);
 zmin = min(cellfun(@(e) min(e.z(any(e.wet, 1))), E)) - 0.5;
 
-f = figure('Color', 'w', 'Position', [40 40 430 * n + 220 640], 'Visible', 'off');
-tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
+[~, ~, L0] = ps_layout(1, 1); close(gcf);              % panels the size of pf_reference_still's x-z sections
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), [L0.xz_h L0.xz_h], 'gy', 44, ...
+                        'margin', [L0.left + 25 L0.bottom L0.cb_gap + L0.cb_w + 95 L0.top + 46]);
 for k = 1:n
     e = E{k}; x = e.x / 1e3;
-    ax = nexttile(tl, k); hold(ax, 'on');
+    ax = axes(f, 'Position', pos(1, k)); hold(ax, 'on');
     V = e.v'; V(~e.wet') = NaN;                                 % m/s
     hp = pcolor(ax, x, e.z, V); set(hp, 'EdgeColor', 'none');
     Sg = e.sig'; Sg(~e.wet') = NaN;
@@ -75,12 +76,10 @@ for k = 1:n
     ps_axes(ax, S, 'ylabel', ternary_(k == 1, 'z (m)', ''), 'title', ttl{k});
     set(ax, 'XTickLabel', []);
     if k > 1, set(ax, 'YTickLabel', []); end
-    if k == n
-        cb = colorbar(ax); cb.Layout.Tile = 'east';
-        cb.Label.String = 'v (m s^{-1})'; cb.FontSize = S.fs; cb.Label.FontSize = S.fs;
-    end
+    ax.Position = pos(1, k);
+    if k == n, ps_cbar(ax, L, S, 'v (m s^{-1})'); end
 
-    ax = nexttile(tl, n + k); hold(ax, 'on');
+    ax = axes(f, 'Position', pos(2, k)); hold(ax, 'on');
     yline(ax, 0, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8);
     h1 = plot(ax, x, e.CBT, '-', 'Color', S.col_Q, 'LineWidth', S.lw_line);        % W/m^2
     h2 = plot(ax, x, e.CBC, '-', 'Color', S.col_eke, 'LineWidth', S.lw_line);
@@ -91,6 +90,7 @@ for k = 1:n
     if k > 1, set(ax, 'YTickLabel', []); end
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);
     if k == 1, legend(ax, [h1 h2], {'C_{BT}', 'C_{BC}'}, 'Location', 'best', 'FontSize', S.fs_small); end
+    ax.Position = pos(2, k);
 end
 fprintf('pf_sections_energy: y %g-%g km, days %g-%g; v to +-%.2g m/s; isopycnals every %.2g kg/m^3\n', ...
         yb, c.span, vm, median(diff(lv)));
@@ -100,9 +100,9 @@ end
 % ═════════════════════════════════════════════════════════════════════════
 function s = name_(r)
 if r.iscape, s = 'Cape only';
-elseif r.tau > 0, s = sprintf('Upwelling, \\tau = %g N m^{-2}', r.tau);
-elseif r.tau < 0, s = sprintf('Downwelling, \\tau = %g N m^{-2}', r.tau);
-else, s = 'No wind stress';
+elseif r.tau > 0, s = {'Upwelling', sprintf('\\tau = %g N m^{-2}', r.tau)};      % two lines: the panels are narrow
+elseif r.tau < 0, s = {'Downwelling', sprintf('\\tau = %g N m^{-2}', r.tau)};
+else, s = {'No wind stress', ''};
 end
 end
 

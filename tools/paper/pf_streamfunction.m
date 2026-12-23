@@ -78,26 +78,30 @@ ps_save(f, c, 'pf_streamfunction', S);
 end
 
 function single_(c, A, S)
-% the reference alone: recirculation (narrow) | overturning (twice as wide),
+% the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
-f = figure('Color', 'w', 'Position', [40 40 1900 720], 'Visible', 'off');
-tl = tiledlayout(f, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+% fixed panels (ps_layout): the recirculation the size of pf_reference_still's
+% maps; the overturning as tall, shaped as its x-z sections (width/height 247/271)
+[~, ~, L0] = ps_layout(1, 1); close(gcf);
+wo = round(L0.map_h * L0.map_w / L0.xz_h);
+[f, pos, L] = ps_layout([L0.map_w wo], L0.map_h, 'gx', L0.cb_gap + L0.cb_w + 100 + 35, ...
+                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 100 L0.top]);
 iy = A.y >= c.strip * 1e3 & A.y <= A.r.Ly - c.strip * 1e3;
 P = A.psi / 1e3;                                                    % mSv
 m = max(abs(P(:, iy)), [], 'all', 'omitnan');
-ax = nexttile(tl, 1);
+ax = axes(f, 'Position', pos(1, 1));
 ps_map(ax, A, P, S, 'cmap', S.balance, 'clim', [-m m], 'x_line', A.r.x_line / 1e3, ...
        'ylabels', true, 'title', 'Recirculation', 'strip', c.strip, 'isobaths', [], 'equal', false);
+ax.Position = pos(1, 1);
 lv = nice_levels_(m, 20);
 x = A.x / 1e3; y = A.y(iy) / 1e3; Q = P(:, iy)';
 contour(ax, x, y, Q, lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
 contour(ax, x, y, Q, lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
 contour(ax, x, y, Q, [0 0], 'k-', 'LineWidth', S.lw_cont);
-cb = colorbar(ax, 'Location', 'eastoutside'); cb.FontSize = S.fs_cb;
-cb.Label.String = '\psi (mSv)'; cb.Label.FontSize = S.fs_cb;
+ps_cbar(ax, L, S, '\psi (mSv)');
 fprintf('pf_streamfunction: %s, days %g-%g; psi contours every %.3g mSv\n', A.label, c.span, lv(2) - lv(1));
 
-ax = nexttile(tl, 2, [1 2]); hold(ax, 'on');
+ax = axes(f, 'Position', pos(1, 2)); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
 hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
 Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
@@ -111,9 +115,8 @@ end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
-set(ax, 'Layer', 'top', 'Box', 'on');
-cb = colorbar(ax, 'Location', 'eastoutside'); cb.FontSize = S.fs_cb;
-cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
+set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
+ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
