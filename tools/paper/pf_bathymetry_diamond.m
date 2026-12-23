@@ -16,13 +16,14 @@ function pf_bathymetry_diamond(varargin)
 
 here = fileparts(mfilename('fullpath'));
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'ref', 'SH_ramp10_Zs5_Ls40_sig5_dx250');
+addParameter(ip, 'ref', '');   % '' = the cluster's reference
 addParameter(ip, 'Ls', 20);
 addParameter(ip, 'xs', 10);
 addParameter(ip, 'file', fullfile(here, '..', '..', 'GEBCO_01_Dec_2026_a0dfba029c18', 'gebco_2026_n36.0_s32.0_w-79.0_e-74.0.nc'));
 addParameter(ip, 'cape', [-75.525078, 35.221512]);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
+if isempty(o.ref), o.ref = c.ref; end
 p = ps_bottom(c, o.ref); y0 = p.y0;
 pL = p; pL.Ls = o.Ls; pL.crest_length = p.x_ramp + o.Ls - p.taper_length;
 
