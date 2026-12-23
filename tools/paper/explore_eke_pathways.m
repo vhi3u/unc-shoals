@@ -18,6 +18,16 @@ function T = explore_eke_pathways(varargin)
 %                   where they are: the bottom cell's EKE and rms speed
 %                   (ps_fields eke_b, sb), box mean, over the depth-integrated
 %                   EKE. diag / bot near 1: the loss is bottom drag.
+%     lambda_flux = EKE carried out of the box by the mean flow, over the box's
+%                   EKE: depth-mean velocity times depth-integrated EKE, through
+%                   the downstream row (y = Ly - strip, out), the upstream row
+%                   (y = strip, in) and the shelf break (x = x_line, offshore).
+%                   (A depth-mean approximation of int v e dz; the pressure
+%                   work <p'u'> is not in the output, so it is not counted.)
+%     lambda_trend = d<EKE>/dt / <EKE> over the span (the windows' shelf means,
+%                   ps_fields eke_win): energy going into growth, not lost
+%     residual    = diag - bot - flux - trend: interior dissipation (biharmonic,
+%                   vertical mixing), pressure work and the approximations
 % THE SOURCES, each a reservoir times a rate, one constant each (the log
 % mean of model / scaling over the runs where both are > 0):
 %     C_BC = a_BC f MAPE              baroclinic: APE of the mean state (exact
@@ -54,6 +64,7 @@ end
 n = numel(labs);
 nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
+[Fout, Fin, Foff, Etot, trd] = deal(nan_);
 ok = false(n, 1);
 for k = 1:n
     try
@@ -78,6 +89,18 @@ for k = 1:n
     ub(k) = F.ub; Cd(k) = F.Cd;
     okb = bf & isfinite(F.eke_b) & isfinite(F.sb);
     Dbot(k) = mean(2 * F.Cd * F.sb(okb) .* F.eke_b(okb));          % m^3/s^3 per unit area (per rho0)
+    % EKE fluxes through the box's open sides (m^5/s^3), > 0 out of the box
+    e2 = M.EKE / rho0; e2(~isfinite(e2)) = 0;                       % depth-integrated EKE, m^3/s^2
+    ix = find(M.x(:) <= r.x_line); jy = find(M.y(:) >= c.strip * 1e3 & M.y(:) <= r.Ly - c.strip * 1e3);
+    j1 = jy(1); j2 = jy(end); il = ix(end);
+    vm = vb; vm(~isfinite(vm)) = 0; um = ubr; um(~isfinite(um)) = 0;
+    Fout(k) = sum(vm(ix, j2) .* e2(ix, j2)) * r.dx;
+    Fin(k) = sum(vm(ix, j1) .* e2(ix, j1)) * r.dx;
+    Foff(k) = sum(um(il, jy) .* e2(il, jy)) * r.dy;
+    wb = box & isfinite(M.EKE); Etot(k) = sum(e2(wb)) * r.dx * r.dy;
+    % EKE trend over the span, from the windows' shelf means (1/s)
+    tw = r.t(r.use) * 86400; ew = F.eke_win(:);
+    if numel(ew) >= 2 && numel(tw) == numel(ew), pq = polyfit(tw(:), ew, 1); trd(k) = pq(1) / mean(ew); end
     ekb(k) = mean(F.eke_b(okb)); sbb(k) = mean(F.sb(okb));
     dcr(k) = -r.Zs / -r.Zsh;
     al = 0; if r.Ls_km > 0, al = (-r.Zsh + r.Zs) / (r.Ls_km * 1e3); end
@@ -91,6 +114,7 @@ pick = @(a) a(ok);
 EKE = pick(EKE); MKE = pick(MKE); MAPE = pick(MAPE); EAPE = pick(EAPE); CBC = pick(CBC); CBT = pick(CBT);
 H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = pick(tau); v0 = pick(v0);
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
+Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = pick(trd);
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
 if n == 0, error('explore_eke_pathways: no runs'); end
 
@@ -100,6 +124,12 @@ lam_drag = 2 * Cd .* ub ./ H;
 lam_adv = abs(Vb) ./ Lb;
 lam_th = lam_drag + lam_adv;
 lam_bot = Dbot ./ EKE;
+lam_out = Fout ./ Etot; lam_in = Fin ./ Etot; lam_off = Foff ./ Etot;
+lam_flux = lam_out - lam_in + lam_off;
+lam_trd = trd; lam_trd(~isfinite(lam_trd)) = 0;
+lam_meas = lam_bot + lam_flux + lam_trd;
+lam_res = lam_diag - lam_meas;
+EKE_m = (CBC + CBT) ./ lam_meas;                    % the budget with every measured loss
 xbc = f0 * MAPE; xbt = MKE .* Sh;
 a_bc = slope0_(xbc, CBC); a_bt = slope0_(xbt, CBT);
 Cbc_p = a_bc * xbc; Cbt_p = a_bt * xbt;
@@ -124,19 +154,22 @@ gam = NaN; sel = iw & tau ~= 0 & isfinite(dCbc); if any(sel), gam = sum(Pw(sel) 
 T = table(labs', grp', false(n, 1), tau, v0, EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, gp0, ...
           lam_diag, lam_drag, lam_adv, Cbc_p, Cbt_p, EKE_p, EKE_b, phi, phi_p, Pw, dCbc, ...
     lam_bot, ekb, sbb, EKE_bb, dcr, sB, eff, eff_d, EKE_d, ...
+    lam_out, lam_in, lam_off, lam_flux, lam_trd, lam_meas, lam_res, EKE_m, ...
     'VariableNames', {'run', 'sweep', 'cape_only', 'tau', 'v0', 'EKE', 'MKE', 'MAPE', 'EAPE', 'CBC', 'CBT', 'H', ...
     'ub', 'Cd', 'Vbar', 'S', 'gp0', 'lam_diag', 'lam_drag', 'lam_adv', 'CBC_pred', 'CBT_pred', 'EKE_pred', ...
     'EKE_budget', 'phi', 'phi_pred', 'Pw', 'dCBC', 'lam_bot', 'eke_bot', 'sb_box', 'EKE_budget_bot', ...
-    'd', 's', 'eff', 'eff_d', 'EKE_d'});
+    'd', 's', 'eff', 'eff_d', 'EKE_d', ...
+    'lam_out', 'lam_in', 'lam_off', 'lam_flux', 'lam_trend', 'lam_meas', 'lam_res', 'EKE_meas'});
 report_(T, a_bc, a_bt, gam, c);
 report2_(T, fe);
+report3_(T);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
 fg = figure('Color', 'w', 'Position', [40 40 1900 1250], 'Visible', 'off');
 tl = tiledlayout(fg, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 d = 86400;
-ps_scatter(nexttile(tl), T, d * lam_bot, d * lam_diag, S, c, '\langle2 C_d s_b EKE_b\rangle / EKE (day^{-1})', ...
+ps_scatter(nexttile(tl), T, d * lam_meas, d * lam_diag, S, c, 'Drag + Export + Trend (day^{-1})', ...
            '(C_{BC} + C_{BT}) / EKE (day^{-1})', 'Loss Rate', 'log', true, 'legend', true);
 ps_scatter(nexttile(tl), T, Cbc_p, CBC, S, c, sprintf('%.2g f MAPE (m^3 s^{-3})', a_bc), ...
            'C_{BC} (m^3 s^{-3})', 'Baroclinic Pathway', 'log', true);
@@ -201,6 +234,25 @@ for k = 1:height(T)
     fprintf('  %-34s %6.2f %6.3f %9.2e %9.2e\n', T.run{k}, T.d(k), T.s(k), T.eff(k), T.eff_d(k));
 end
 fprintf('  EKE = (a d^m f MAPE + C_BT) / lambda_bot (C_BT as diagnosed): rms log10 error %.2f\n', rmsl_(T.EKE_d, T.EKE));
+end
+
+function report3_(T)
+d = 86400;
+fprintf('\n  EKE BUDGET OF THE BOX (day^-1, each over the box''s EKE; > 0 a loss)\n');
+fprintf('  %-34s %7s | %7s %7s %7s %7s %7s %7s | %7s %7s %6s\n', 'run', 'diag', 'drag', 'out', '-in', 'offsh', 'trend', ...
+        'sum', 'resid', 'flux/v0', 'v0');
+for k = 1:height(T)
+    fprintf('  %-34s %7.3f | %7.3f %7.3f %7.3f %7.3f %7.3f %7.3f | %7.3f %7.2f %6.3f\n', T.run{k}, d * T.lam_diag(k), ...
+            d * T.lam_bot(k), d * T.lam_out(k), -d * T.lam_in(k), d * T.lam_off(k), d * T.lam_trend(k), ...
+            d * T.lam_meas(k), d * T.lam_res(k), d * T.lam_flux(k) / T.v0(k), T.v0(k));
+end
+fprintf('  (diag = (C_BC + C_BT) / EKE; out, in through the rows y = Ly - strip, strip; offsh through x = x_line;\n');
+fprintf('   trend: growth over the span; resid = diag - sum: interior dissipation, pressure work, approximations;\n');
+fprintf('   flux/v0 in day^-1 per m/s: constant = the export scales with the inflow)\n');
+fprintf('  share of the diagnosed loss: drag %.0f%%, export %.0f%%, trend %.0f%%, residual %.0f%% (medians over the runs)\n', ...
+        100 * median(T.lam_bot ./ T.lam_diag, 'omitnan'), 100 * median(T.lam_flux ./ T.lam_diag, 'omitnan'), ...
+        100 * median(T.lam_trend ./ T.lam_diag, 'omitnan'), 100 * median(T.lam_res ./ T.lam_diag, 'omitnan'));
+fprintf('  budget (C_BC + C_BT) / (drag + export + trend): rms log10 error %.2f\n', rmsl_(T.EKE_meas, T.EKE));
 end
 
 function e = rmsl_(p, m)

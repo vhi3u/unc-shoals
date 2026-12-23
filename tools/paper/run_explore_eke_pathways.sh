@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_explore_eke_pathways.sh -- two-pathway EKE budget: loss rate (bottom drag on the eddies), baroclinic efficiency against d and s, wind input
+# run_explore_eke_pathways.sh -- two-pathway EKE budget: losses (bottom drag, export through the box sides, trend), baroclinic efficiency against d and s, wind input
 #
 #   bash tools/paper/run_explore_eke_pathways.sh [cluster]       (default paper_sweep_main; Derecho/Casper login node)
 #
