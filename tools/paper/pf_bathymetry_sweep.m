@@ -87,7 +87,7 @@ for r = 1:2
     fill(ax, [xs; flipud(xs)], [ztop; flipud(zbare)], S.sand_dark, 'EdgeColor', 'none', 'HandleVisibility', 'off');
     zb = zbare; zb(~above_(ztop, zbare)) = NaN;          % the shelf under the shoals
     h0 = plot(ax, xs, zb, '-', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', 'No shoal');
-    isref = vals == pR.(strrep(sets{r, 2}, '_', ''));
+    isref = vals == pR.([sets{r, 2}(1) lower(sets{r, 2}(3))]);
     cols = zeros(numel(vals), 3); cols(isref, :) = repmat(cref, nnz(isref), 1);
     cols(~isref, :) = coth(mod(0:nnz(~isref) - 1, size(coth, 1)) + 1, :);
     h = gobjects(1, numel(vals));

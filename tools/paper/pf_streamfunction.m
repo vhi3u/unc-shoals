@@ -101,11 +101,12 @@ ax = nexttile(tl, 2, [1 2]); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
 hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
 Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-Pm = max(abs(A.Psi_ax(:)), [], 'omitnan'); lv = nice_levels_(Pm, 16);
+Ps = smooth_(A.Psi_ax, 9, 3);              % smoothed for the contours only (9 points in x, 3 in z)
+Pm = max(abs(Ps(:)), [], 'omitnan'); lv = nice_levels_(Pm, 6);
 if Pm > 1e-6
-    contour(ax, x, z, A.Psi_ax', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
-    contour(ax, x, z, A.Psi_ax', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
-    fprintf('pf_streamfunction: overturning contours every %.3g m^2/s (solid > 0, dashed < 0)\n', lv(2) - lv(1));
+    contour(ax, x, z, Ps', lv(lv > 0), 'k-', 'LineWidth', 2 * S.lw_cont);
+    contour(ax, x, z, Ps', lv(lv < 0), 'k--', 'LineWidth', 2 * S.lw_cont);
+    fprintf('pf_streamfunction: overturning contours (smoothed) every %.3g m^2/s (solid > 0, dashed < 0)\n', lv(2) - lv(1));
 end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
@@ -114,6 +115,13 @@ set(ax, 'Layer', 'top', 'Box', 'on');
 cb = colorbar(ax, 'Location', 'eastoutside'); cb.FontSize = S.fs_cb;
 cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
 ps_save(f, c, 'pf_streamfunction', S);
+end
+
+function B = smooth_(A, nx, nz)
+% running mean over nx-by-nz points (Hann weights), NaN (land) left out and kept as NaN
+w = @(n) sin(pi * (1:n)' / (n + 1)) .^ 2; K = w(nx) * w(nz)';
+m = isfinite(A); A0 = A; A0(~m) = 0;
+B = conv2(A0, K, 'same') ./ conv2(double(m), K, 'same'); B(~m) = NaN;
 end
 
 function lv = nice_levels_(m, n)

@@ -58,7 +58,7 @@ lv = o.rho_levels; if isempty(lv), lv = rho_levels_(sig{2}); end
 sc = S.fs / 14; fw = round(1350 * sc); fh = round(760 * sc);
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
-ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Vorticity/f', 'Kinetic Energy'};
+ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Local Rossby', 'Kinetic Energy'};
 unit = {'°C', 'psu', 'm s^{-1}', 'm s^{-1}', '', 'm^2 s^{-2}'};     % the titles name the field
 cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke};
 ax = gobjects(2, 6); cl = cell(2, 6);
