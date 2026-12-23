@@ -1,25 +1,28 @@
 function pf_energy_sweep(varargin)
-% pf_energy_sweep(...)   paper figures: eddy energy conversion across each sweep
+% pf_energy_sweep(...)   paper (SI) figures: eddy energy conversion across each sweep
 %
-% Laid out as pf_sections_energy: one column per run of a sweep. Top: the
-% map of the depth-integrated conversion to eddy kinetic energy (time mean
-% over c.span, ps_energy_maps), one symmetric colour scale per figure
-% (W m^-2, cmocean 'balance', > 0 feeds the eddies), isobaths and the gate
-% x = x_line dashed. Below each map: the same conversion averaged in y
-% between the strips, against x, on one y-axis for the figure.
+% One figure per sweep, one column per run (laid out as pf_sections_energy):
+%   row 1  map of the depth-integrated baroclinic conversion C_BC
+%   row 2  map of the depth-integrated barotropic conversion C_BT
+%   row 3  both averaged in y between the strips, against x
+% Time means over c.span (ps_energy_maps), per unit density (W m^-2 over
+% rho0 = m^3 s^-3, as pf_sections_energy and Zhao et al. Fig. 9). One
+% symmetric colour scale for both map rows (cmocean 'balance', > 0 feeds the
+% eddies), so C_BC and C_BT compare directly; one y-axis for the line panels.
+% Isobaths and the gate x = x_line dashed.
 % Sweeps (each run that differs from the reference in one parameter):
 %   Zs, Ls, v0      c.sweeps (the reference among them)
 %   upwelling       the reference (no wind), then the table's tau > 0, weakest first
 %   downwelling     the reference, then the table's tau < 0, weakest first
 % Runs not yet there are left out (named in the log).
-% One figure per sweep and conversion: pf_energy_sweep_<sweep>_<q>.png.
-% Options: as ps_config; 'q' (default {'CBC', 'CBT'}), 'sweeps' (default all five).
+% Writes pf_energy_sweep_<sweep>.png.
+% Options: as ps_config; 'sweeps' (default all five), 'cmap' (a cmocean name,
+% default 'balance'; another one ends the file name).
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'q', {'CBC', 'CBT'});
 addParameter(ip, 'sweeps', {'Zs', 'Ls', 'v0', 'upwelling', 'downwelling'});
-addParameter(ip, 'cmap', 'balance');      % a cmocean name; not 'balance': its name ends the file name
-parse(ip, varargin{:}); qs = cellstr(ip.Results.q); tags = cellstr(ip.Results.sweeps); cm = ip.Results.cmap;
+addParameter(ip, 'cmap', 'balance');
+parse(ip, varargin{:}); tags = cellstr(ip.Results.sweeps); cm = ip.Results.cmap;
 c = ps_config(varargin{:}); S = ps_style();
 for t = 1:numel(tags)
     [labels, key] = sweep_(c, tags{t});
@@ -30,45 +33,64 @@ for t = 1:numel(tags)
         catch err, fprintf('pf_energy_sweep: %s left out (%s)\n', labels{m}, err.message); end
     end
     if isempty(E), continue; end
-    for i = 1:numel(qs), one_(c, S, E, key, qs{i}, tags{t}, cm); end
+    one_(c, S, E, key, tags{t}, cm);
 end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function one_(c, S, E, key, q, tag, cm)
-lab = struct('CBC', 'C_{BC}', 'CBT', 'C_{BT}'); col = struct('CBC', S.col_eke, 'CBT', S.col_Q);
-n = numel(E); v = []; P = cell(1, n); top = 0;
+function one_(c, S, E, key, tag, cm)
+qs = {'CBC', 'CBT'}; lab = {'C_{BC}', 'C_{BT}'}; col = {S.col_eke, S.col_Q};
+n = numel(E); v = []; P = cell(2, n); top = 0;
 for k = 1:n
     e = E{k}; iy = e.y >= c.strip * 1e3 & e.y <= max(e.y) - c.strip * 1e3;
-    A = e.(q)(:, iy); v = [v; A(isfinite(A))]; %#ok<AGROW>
-    P{k} = mean(e.(q)(:, iy), 2, 'omitnan');
-    top = max([top; abs(P{k})]);
+    for i = 1:2
+        A = e.(qs{i}) / c.rho0; E{k}.(qs{i}) = A;            % W m^-2 -> m^3 s^-3
+        B = A(:, iy); v = [v; B(isfinite(B))]; %#ok<AGROW>
+        P{i, k} = mean(B, 2, 'omitnan'); top = max([top; abs(P{i, k})]);
+    end
 end
 t = max(prctile(abs(v), 99), eps);
+un = 'm^3 s^{-3}';
 [~, ~, L0] = ps_layout(1, 1); close(gcf);
-[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), [L0.map_h L0.xz_h], 'gy', 44, ...
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), [L0.map_h L0.map_h L0.xz_h], 'gy', [L0.gy 44], ...
                         'margin', [L0.left + 25 L0.bottom L0.cb_gap + L0.cb_w + 100 L0.top + 12]);
 for k = 1:n
     e = E{k}; [~, s] = ps_value(e.r, key);
-    ax = axes(f, 'Position', pos(1, k));
-    ps_map(ax, e, e.(q), S, 'cmap', cmocean(cm, 256), 'clim', [-t t], 'x_line', e.r.x_line / 1e3, ...
-           'ylabels', k == 1, 'xlabels', false, 'title', s, 'strip', c.strip, 'equal', false);
-    xlim(ax, [0 c.Xmax]); ax.Position = pos(1, k);
-    if k == n, ps_cbar(ax, L, S, sprintf('%s (W m^{-2})', lab.(q))); end
+    for i = 1:2
+        ax = axes(f, 'Position', pos(i, k));
+        ps_map(ax, e, e.(qs{i}), S, 'cmap', cmocean(cm, 256), 'clim', [-t t], 'x_line', e.r.x_line / 1e3, ...
+               'ylabels', k == 1, 'xlabels', false, 'title', ternary_(i == 1, s, ''), 'strip', c.strip, 'equal', false);
+        xlim(ax, [0 c.Xmax]); ax.Position = pos(i, k);
+        if k == 1
+            text(ax, 0.96, 0.97, lab{i}, 'Units', 'normalized', 'HorizontalAlignment', 'right', ...
+                 'VerticalAlignment', 'top', 'FontSize', S.fs, 'FontWeight', 'bold', ...
+                 'BackgroundColor', 'w', 'EdgeColor', 'k', 'Margin', 2);
+        end
+        if k == n && i == 1
+            ps_cbar(ax, L, S, sprintf('Conversion (%s)', un), 'to', axes_at_(f, pos(1, n, 2, 1)));
+        end
+    end
 
-    ax = axes(f, 'Position', pos(2, k)); hold(ax, 'on');
-    yline(ax, 0, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8);
-    plot(ax, e.x / 1e3, P{k}, '-', 'Color', col.(q), 'LineWidth', S.lw_line);
-    xline(ax, e.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
+    ax = axes(f, 'Position', pos(3, k)); hold(ax, 'on');
+    yline(ax, 0, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8, 'HandleVisibility', 'off');
+    h = gobjects(1, 2);
+    for i = 1:2, h(i) = plot(ax, e.x / 1e3, P{i, k}, '-', 'Color', col{i}, 'LineWidth', S.lw_line); end
+    xline(ax, e.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1, 'HandleVisibility', 'off');
     xlim(ax, [0 c.Xmax]); if top > 0, ylim(ax, 1.1 * [-top top]); end
-    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, sprintf('%s (W m^{-2})', lab.(q)), ''));
+    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, sprintf('Mean in y (%s)', un), ''));
     if top > 0, ax.YAxis.Exponent = floor(log10(top)); end
     if k > 1, set(ax, 'YTickLabel', []); end
-    grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(2, k);
+    if k == n, legend(ax, h, lab, 'Location', 'northeast', 'FontSize', S.fs, 'Box', 'off'); end
+    grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(3, k);
 end
-fprintf('pf_energy_sweep: %s %s, %d runs; maps to +-%.2g W/m^2, mean over y to +-%.2g W/m^2\n', tag, q, n, t, top);
-nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
+fprintf('pf_energy_sweep: %s, %d runs; maps to +-%.2g m^3/s^3, means over y to +-%.2g m^3/s^3\n', tag, n, t, top);
+nm = sprintf('pf_energy_sweep_%s', tag); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
 ps_save(f, c, nm, S);
+end
+
+function a = axes_at_(f, P)
+% a hidden axes at P, to place the bar beside both map rows
+a = axes(f, 'Position', P, 'Visible', 'off', 'HitTest', 'off');
 end
 
 function [L, key] = sweep_(c, tag)
