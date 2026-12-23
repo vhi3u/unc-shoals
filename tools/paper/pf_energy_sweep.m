@@ -18,7 +18,7 @@ function pf_energy_sweep(varargin)
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'q', {'CBC', 'CBT'});
 addParameter(ip, 'sweeps', {'Zs', 'Ls', 'v0', 'upwelling', 'downwelling'});
-addParameter(ip, 'cmap', 'balance');      % a cmocean name; not 'balance': its name ends the file name
+addParameter(ip, 'cmap', 'curl');         % a cmocean name (curl: green < 0, maroon > 0); not 'curl': its name ends the file name
 parse(ip, varargin{:}); qs = cellstr(ip.Results.q); tags = cellstr(ip.Results.sweeps); cm = ip.Results.cmap;
 c = ps_config(varargin{:}); S = ps_style();
 for t = 1:numel(tags)
@@ -67,7 +67,7 @@ for k = 1:n
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(2, k);
 end
 fprintf('pf_energy_sweep: %s %s, %d runs; maps to +-%.2g W/m^2, mean over y to +-%.2g W/m^2\n', tag, q, n, t, top);
-nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
+nm = sprintf('pf_energy_sweep_%s_%s', tag, q); if ~strcmp(cm, 'curl'), nm = [nm '_' cm]; end
 ps_save(f, c, nm, S);
 end
 
