@@ -35,7 +35,6 @@ source "$S"
 miss=()
 [ -n "${SLURM_ACCOUNT:-}" ] || miss+=(SLURM_ACCOUNT)
 [ -n "${PROJECT_DIR:-}" ] || miss+=(PROJECT_DIR)
-[ -n "${SLURM_GPU_PARTITION:-}" ] || miss+=(SLURM_GPU_PARTITION)
 if [ ${#miss[@]} -gt 0 ]; then echo "make_slurm: set ${miss[*]} in $S" >&2; exit 1; fi
 VIS="${SLURM_VIS:-0}"
 if [ "$VIS" = 1 ]; then
@@ -63,7 +62,7 @@ for t in src/sweep/*.pbs.template; do
     mem=$(echo "$sel" | sed -n 's/.*mem=\([0-9]*\)gb.*/\1/p')
     odir=${odir:-out/sweep/}; odir=${odir%/}
     if [ "$ngpus" -gt 0 ]; then
-        part=$SLURM_GPU_PARTITION; qos=${SLURM_GPU_QOS:-}; time=${SLURM_GPU_TIME:-$wall}; extra=${SLURM_GPU_EXTRA:-}
+        part=${SLURM_GPU_PARTITION:-}; qos=${SLURM_GPU_QOS:-}; time=${SLURM_GPU_TIME:-$wall}; extra=${SLURM_GPU_EXTRA:-}
         mm=${SLURM_GPU_MEM:-${mem:+${mem}G}}; cpus=${SLURM_GPU_CPUS:-$ncpus}; setup=${SLURM_GPU_SETUP:-}
         gres="gpu:${SLURM_GPU_TYPE:+${SLURM_GPU_TYPE}:}${ngpus}"
     else
