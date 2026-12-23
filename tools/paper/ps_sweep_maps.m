@@ -7,8 +7,8 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 % sit as the 14-pt ones did there.
 %   maps    o.map(q) (nx x ny, NaN on land) for F{k, 1:3}; one colour scale,
 %           o.cmap and o.clim; the colorbar inside the bottom-right corner of
-%           each row's last map on a white backing (ps_cbback), units o.cbtitle
-%           along the bar, three ticks (or o.cbticks / o.cbticklabels), a
+%           each row's last map (o.cb_out: just right of it, outside), units
+%           o.cbtitle along the bar, three ticks (or o.cbticks / o.cbticklabels), a
 %           x10^n exponent for small values; the gate x = x_line dashed.
 %   line    o.prof(q) against y (km) for the row's runs (S.seq colours, PS_R
 %           black) and the cape-only twin (S.cape, dashed); y-axis on the
@@ -18,9 +18,15 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw); sc = S.fs / 14;
+cbout = isfield(o, 'cb_out') && o.cb_out;
 fw = round(900 * sc); fh = round(350 * nr * sc);
+need = 0;                                                      % px for an outside colorbar: the figure widens by it
+if cbout, need = round(6 + 0.018 * 1350 * sc + 5.4 * S.fs_small); fw = fw + need + round(90 * sc); end
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, nr, 4, 'TileSpacing', 'compact', 'Padding', 'compact');
+if cbout, tl.OuterPosition = [0 0 1 - (need + round(90 * sc)) / fw 1]; end      % the room on the right; the line plots move into it
+L = tl.OuterPosition;     % positions in the layout read in its units, are set in the figure's: convert
+tofig = @(P) [L(1) + P(1) * L(3), L(2) + P(2) * L(4), P(3) * L(3), P(4) * L(4)];
 maps = gobjects(nr, 3); ph = gobjects(nr, 1);
 for k = 1:nr
     for m = 1:3
@@ -46,10 +52,18 @@ drawnow;
 for k = 1:nr
     for m = 3
         if ~isgraphics(maps(k, m)) || strcmp(maps(k, m).Visible, 'off'), continue; end
-        P = maps(k, m).Position; cb = colorbar(maps(k, m)); maps(k, m).Position = P;
-        cw = 0.018 * 1350 / fw * sc; ch = P(4) * 0.28;
-        cb.Position = [P(1) + P(3) - cw - 0.02 * P(3) - 0.004, P(2) + 0.03 * P(4), cw, ch];
-        cb.YAxisLocation = 'left'; cb.FontSize = S.fs_small;
+        P0 = maps(k, m).Position; cb = colorbar(maps(k, m)); maps(k, m).Position = P0; P = tofig(P0);
+        cw = 0.018 * 1350 / fw * sc;
+        if cbout
+            ch = P(4) * 0.6;
+            cb.Position = [P(1) + P(3) + 6 / fw, P(2) + (P(4) - ch) / 2, cw, ch];
+            cb.YAxisLocation = 'right';
+        else
+            ch = P(4) * 0.28;
+            cb.Position = [P(1) + P(3) - cw - 0.02 * P(3) - 0.004, P(2) + 0.03 * P(4), cw, ch];
+            cb.YAxisLocation = 'left';
+        end
+        cb.FontSize = S.fs_small;
         cb.Label.String = o.cbtitle; cb.Label.FontSize = S.fs_small;
         if isfield(o, 'cbticks') && ~isempty(o.cbticks)
             cb.Ticks = o.cbticks;
@@ -64,19 +78,26 @@ for k = 1:nr
     end
 end
 drawnow;
-for k = 1:nr
-    if isgraphics(maps(k, 3)) && ~strcmp(maps(k, 3).Visible, 'off')
-        cbk = findobj(f, 'Type', 'ColorBar'); cbk = cbk(arrayfun(@(b) isequal(b.Axes, maps(k, 3)), cbk));
-        if ~isempty(cbk), ps_cbback(maps(k, 3), cbk(1), S); end
+if cbout        % again from the settled maps: the layout moves them after the bars go in
+    cbs = findobj(f, 'Type', 'ColorBar');
+    for j = 1:numel(cbs)
+        P = tofig(cbs(j).Axes.Position); Q = tofig(cbs(j).Position);
+        cbs(j).Position = [P(1) + P(3) + 6 / fw, P(2) + (P(4) - Q(4)) / 2, Q(3), Q(4)];
+        cbs(j).YAxisLocation = 'right';
     end
+    drawnow;
 end
 
 % line plots: square, top level with the maps, y-axis on the right, legend below
 for k = 1:nr
-    T = maps(k, 3).Position; P = ph(k).Position;
+    T = tofig(maps(k, 3).Position); P = tofig(ph(k).Position);
     lab = 3.2 * S.fs * sc;                                     % room for the right tick labels and y-label, px
-    side = min(P(3) * fw - lab, T(4) * fh * 0.72);
-    ax = axes(f, 'Position', [P(1) + (P(3) * fw - lab - side) / 2 / fw, T(2) + T(4) - side / fh, side / fw, side / fh]);
+    x0 = P(1) * fw; w0 = P(3) * fw;                            % the tile, px
+    if cbout                                                   % between the outside colorbar and the figure's edge
+        x0 = (T(1) + T(3)) * fw + need + 0.02 * fw; w0 = fw - x0 - 0.01 * fw;
+    end
+    side = min([w0 - lab, P(3) * fw - lab, T(4) * fh * 0.72]);   % no larger than in its own tile
+    ax = axes(f, 'Position', [(x0 + (w0 - lab - side) / 2) / fw, T(2) + T(4) - side / fh, side / fw, side / fh]);
     hold(ax, 'on');
     col = S.seq(3); hl = gobjects(0); nm = {};
     if isfield(o, 'side')

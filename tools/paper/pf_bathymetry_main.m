@@ -1,5 +1,5 @@
 function pf_bathymetry_main(varargin)
-% pf_bathymetry_main(...)   the main bottom: against real Diamond Shoals (GEBCO), and its Z_s family
+% pf_bathymetry_main(...)   the main bottom: against real Diamond Shoals (GEBCO), and its Z_S family
 %
 % The bottom of c.ref (ps_bottom/ps_zbot, no model output) against GEBCO 2026
 % (smoothed 1 km, as capeprofile_vs_gebco.m) and, dashed, the reference of a
@@ -11,9 +11,9 @@ function pf_bathymetry_main(varargin)
 %   across        8 km out, against the distance from the shoal's axis
 %   shelf         away from the shoal (model y = Ly - strip; real 25 km N and
 %                 W of the cape point)
-%   Z_s family    c.ref along the axis with Z_s = 0, -5, -10, -15 m (the sweep) and
-%                 no shoal (Z_s = Z_sh): the height above the shelf scaled, the
-%                 length held (tip_depth moves with Z_s)
+%   Z_S family    c.ref along the axis with Z_S = 0, -5, -10, -15 m (the sweep) and
+%                 no shoal (Z_S = Z_sh): the height above the shelf scaled, the
+%                 length held (tip_depth moves with Z_S)
 % The log also has the front's slope (-15 to -24 m) and the steepest slope.
 % The log has the measured values (depths, where the axis passes -15 and
 % -30 m, the crest and its flanks 8 km out).
@@ -126,21 +126,21 @@ for k = 1:numel(Mo)
 end
 sec_(ax, S, 'distance from the coast (km)', [0 45], 'the shelf away from the shoal'); lg(ax);
 
-% the Z_s family along the axis: the shoal's height above the shelf scaled
-% from the reference (crest Z_s at the coast; tip Z_sh + (Z_s - Z_sh) (tip - Z_sh) / (Zs_ref - Z_sh)),
-% length held, down to no shoal (Z_s = Z_sh)
+% the Z_S family along the axis: the shoal's height above the shelf scaled
+% from the reference (crest Z_S at the coast; tip Z_sh + (Z_S - Z_sh) (tip - Z_sh) / (Zs_ref - Z_sh)),
+% length held, down to no shoal (Z_S = Z_sh)
 ax = nexttile(tl, 6); hold(ax, 'on');
 zsv = [0 -5 -10 -15 pR.Zsh]; col = S.seq(numel(zsv) - 1);
 for k = 1:numel(zsv)
     p = zs_(pR, zsv(k));
     if k < numel(zsv)
         plot(ax, sv, zsn(p, sv, 0 * sv), '-', 'Color', col(k, :), 'LineWidth', S.lw, ...
-             'DisplayName', sprintf('Z_s = %g m (tip %.0f m)', zsv(k), p.tip_depth));
+             'DisplayName', sprintf('Z_S = %g m (tip %.0f m)', zsv(k), p.tip_depth));
     else
-        plot(ax, sv, zsn(p, sv, 0 * sv), '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', 'no shoal (Z_s = Z_{sh})');
+        plot(ax, sv, zsn(p, sv, 0 * sv), '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', 'no shoal (Z_S = Z_{sh})');
     end
 end
-sec_(ax, S, 's along the shoal axis (km)', [0 30], [Mo{1}.lab ': Z_s']); lg(ax);
+sec_(ax, S, 's along the shoal axis (km)', [0 30], [Mo{1}.lab ': Z_S']); lg(ax);
 
 ps_save(f, c, 'pf_bathymetry_main', S);
 end

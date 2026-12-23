@@ -44,10 +44,11 @@ Tl = prctile(Ta, [0.5 99.5]);
 f = figure('Color', 'w', 'Position', [40 40 360 * n + 160, 1060], 'Visible', 'off');   % two rows of 90 x 120 km maps
 tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
 for row = 1:2
+    axl = [];
     for k = 1:n
         ax = nexttile(tl, (row - 1) * n + k);
         d = D{k};
-        if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center'); continue; end
+        if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
         [~, s] = ps_value(d.F.r, 'tau');
         if row == 1
             ps_map(ax, d.F, d.Ro, S, 'cmap', S.balance, 'clim', o.climRo, 'x_line', d.F.r.x_line / 1e3, ...
@@ -57,9 +58,10 @@ for row = 1:2
             ps_map(ax, d.F, d.T, S, 'cmap', S.thermal, 'clim', Tl, 'x_line', d.F.r.x_line / 1e3, ...
                    'ylabels', k == 1, 'xlabels', true, 'letter', char('a' + n + k - 1), 'strip', c.strip);
         end
+        axl = ax;                                   % the row's last drawn map: its colours go on the bar
     end
-    cb = colorbar(ax); cb.FontSize = S.fs_cb;
-    if row == 1, cb.Label.String = '\zeta / f'; else, cb.Label.String = 'surface T (°C)'; end
+    cb = colorbar(axl); cb.FontSize = S.fs_cb;
+    if row == 1, cb.Label.String = '\zeta / f'; else, cb.Label.String = 'Surface T (°C)'; end
     cb.Label.FontSize = S.fs_cb;
 end
 ps_save(f, c, ['pf_vorticity_' nm], S);

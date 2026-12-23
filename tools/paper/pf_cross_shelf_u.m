@@ -2,7 +2,7 @@ function pf_cross_shelf_u(varargin)
 % pf_cross_shelf_u(...)   paper figure: time-mean cross-shelf velocity, bathymetry sweeps
 %
 % Layout of the earlier vis_u_mean_sweeps.m (ps_sweep_maps): one row per
-% bathymetry sweep (crest depth Z_s, shoal length L_s; c.sweeps), one map per
+% bathymetry sweep (shoal depth Z_S, shoal length L_S; c.sweeps), one map per
 % run: the depth-averaged cross-shelf
 % velocity ubar = (1/H) int u dz over c.span (cm/s, > 0 offshore), with
 % isobaths (5, 10, 20, 30, 40 m) and the shelf-break export gate (dashed).
@@ -29,7 +29,7 @@ have = F(~cellfun(@isempty, F));
 if isempty(have), error('pf_cross_shelf_u: no run of the bathymetry sweeps could be read'); end
 cl = prctile(abs(cell2mat(cellfun(@(q) q.ubar(isfinite(q.ubar)), have(:), 'UniformOutput', false))), 99.5);   % m/s
 
-o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', ...
+o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', 'cb_out', true, ...
            'prof', @(q) prof_(q, ip.Results.x_line), 'ylabel', '\int u dz (m^2 s^{-1})', ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);

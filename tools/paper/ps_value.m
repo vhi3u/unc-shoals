@@ -2,8 +2,8 @@ function [v, s] = ps_value(r, key)
 % [v, s] = ps_value(r, key)   a run's value of a swept parameter, and its label
 % key: Zs, Ls, Zsh, v0, z0, tau (as c.sweeps). Free slip: v = NaN, 'free slip'.
 switch key
-    case 'Zs',  v = r.Zs;    s = sprintf('Z_s = %g m', r.Zs);
-    case 'Ls',  v = r.Ls_km; s = sprintf('L_s = %g km', r.Ls_km);
+    case 'Zs',  v = r.Zs;    s = sprintf('Z_S = %g m', r.Zs);
+    case 'Ls',  v = r.Ls_km; s = sprintf('L_S = %g km', r.Ls_km);
     case 'Zsh', v = r.Zsh;   s = sprintf('Z_{sh} = %g m', r.Zsh);
     case 'v0',  v = r.v0;    s = sprintf('v_0 = %g m s^{-1}', r.v0);
     case 'z0'

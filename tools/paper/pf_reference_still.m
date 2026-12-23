@@ -58,8 +58,8 @@ lv = o.rho_levels; if isempty(lv), lv = rho_levels_(sig{2}); end
 sc = S.fs / 14; fw = round(1350 * sc); fh = round(760 * sc);
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
-ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Vorticity/f', 'Kinetic energy'};
-unit = {'T (°C)', 'S (psu)', 'u (m s^{-1})', 'v (m s^{-1})', '\zeta / f', 'KE (m^2 s^{-2})'};
+ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Vorticity/f', 'Kinetic Energy'};
+unit = {'°C', 'psu', 'm s^{-1}', 'm s^{-1}', '', 'm^2 s^{-2}'};     % the titles name the field
 cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke};
 ax = gobjects(2, 6); cl = cell(2, 6);
 for k = 1:6
@@ -104,7 +104,7 @@ for pass = 1:2      % twice: MATLAB moves the last column's bars after the first
 for k = 1:6
     % surface: inside the top-right corner; ticks and units to the left
     P = ax(1, k).Position; h = P(4) * 0.22;
-    cb(1, k).Position = [P(1) + P(3) - cw - 0.05 * P(3), P(2) + P(4) - h - 0.05 * P(4), cw, h];
+    cb(1, k).Position = [P(1) + P(3) - cw - 0.05 * P(3), P(2) + P(4) - h - 0.08 * P(4), cw, h];
     cb(1, k).YAxisLocation = 'left';
     % transect: inside the bottom-left corner (over the land under the
     % shoal); ticks and units to the right
@@ -114,7 +114,6 @@ for k = 1:6
 end
 drawnow;
 end
-for k = 1:6, for q = 1:2, ps_cbback(ax(q, k), cb(q, k), S); end, end
 fprintf('pf_reference_still: %s, day %.1f; isopycnals every %.2g kg/m^3\n', lab, td(it), median(diff(lv)));
 name = 'pf_reference_still'; if ~strcmp(lab, c.ref), name = [name '_' lab]; end
 ps_save(f, c, name, S);
@@ -159,7 +158,7 @@ if diff(l) <= 0, l = l + [-1 1] * max(abs(l(1)), 1) * 1e-3; end
 end
 
 function cbstyle_(cb, S, ttl, l, k)
-cb.FontSize = S.fs_small; cb.Label.String = ttl; cb.Label.FontSize = S.fs_small;
+cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;   % units above the bar
 d = diff(l); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
 if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m 0 m];     % Ro [-1 1]: m = 1, not 0
 else, t = unique([r(l(1) + 0.05 * d), r(mean(l)), r(l(2) - 0.05 * d)]); end

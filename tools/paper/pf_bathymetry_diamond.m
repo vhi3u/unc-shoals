@@ -6,7 +6,7 @@ function pf_bathymetry_diamond(varargin)
 % point lies on the model's coast: x = 0, y = y0. No model output needed.
 %   top      depth maps, the same axes and colours: Diamond Shoals, the model
 %   bottom   along the shoal axis: GEBCO, the reference, and the reference with
-%            L_s = 'Ls' (the swept length nearest the real one)
+%            L_S = 'Ls' (the swept length nearest the real one)
 %            across the shoal, 'xs' km from the coast: GEBCO, the reference
 % The axis is the bearing from the cape point with the shallowest mean bottom
 % 2-17 km out. The log has that bearing, the depths along the axis, and the
@@ -41,7 +41,7 @@ xk = [2 5 10 15 20 25 30];
 fprintf('  x (km)          %s\n', sprintf('%8g', xk));
 fprintf('  GEBCO, axis (m) %s\n', sprintf('%8.1f', real_(xk, y0 + 0 * xk)));
 fprintf('  model, ref (m)  %s\n', sprintf('%8.1f', ps_zbot(p, xk, y0 + 0 * xk)));
-fprintf('  model, L_s %g   %s\n', o.Ls, sprintf('%8.1f', ps_zbot(pL, xk, y0 + 0 * xk)));
+fprintf('  model, L_S %g   %s\n', o.Ls, sprintf('%8.1f', ps_zbot(pL, xk, y0 + 0 * xk)));
 nn = -15:0.1:15; sg = [];
 for x = 6:2:14
     z = real_(x + 0 * nn, y0 + nn);
@@ -61,7 +61,7 @@ xm = -15:0.25:75; ym = y0 + (-40:0.25:40); [X, Y] = ndgrid(xm, ym);
 Zr = real_(X, Y); if any(isnan(Zr(:))), warning('GEBCO does not cover the whole map'); end
 Zm = ps_zbot(p, X, Y); Zm(X < 0) = 1;
 Lr = turn(F0, az, X, Y - y0);                      % land and coastline: unsmoothed, or the barrier islands drown
-maps = {Zr, 'Diamond Shoals (GEBCO)', 'k', Lr; Zm, sprintf('Model: Z_s = %g m, L_s = %g km', p.Zs, p.Ls), cref, Zm};
+maps = {Zr, 'Diamond Shoals (GEBCO)', 'k', Lr; Zm, sprintf('Model: Z_S = %g m, L_S = %g km', p.Zs, p.Ls), cref, Zm};
 for k = 1:2
     ax = nexttile(tl); hold(ax, 'on'); Z = maps{k, 1};
     L = maps{k, 4};
@@ -87,8 +87,8 @@ cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = 'Depth (m)'; cb.Labe
 x = 0:0.05:75; yy = y0 + 0 * x;
 ax = nexttile(tl); hold(ax, 'on');
 plot(ax, x, min(real_(x, yy), 0), 'k-', 'LineWidth', 2.8, 'DisplayName', 'Diamond Shoals');
-plot(ax, x, ps_zbot(pL, x, yy), '-', 'Color', cL, 'LineWidth', 2.4, 'DisplayName', sprintf('Model, L_s = %g km', o.Ls));
-plot(ax, x, ps_zbot(p, x, yy), '-', 'Color', cref, 'LineWidth', 2.4, 'DisplayName', sprintf('Model, L_s = %g km (ref)', p.Ls));
+plot(ax, x, ps_zbot(pL, x, yy), '-', 'Color', cL, 'LineWidth', 2.4, 'DisplayName', sprintf('Model, L_S = %g km', o.Ls));
+plot(ax, x, ps_zbot(p, x, yy), '-', 'Color', cref, 'LineWidth', 2.4, 'DisplayName', sprintf('Model, L_S = %g km (ref)', p.Ls));
 xlim(ax, [0 75]); ylim(ax, [hd - 5 2]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Along the shoal axis');
 legend(ax, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');

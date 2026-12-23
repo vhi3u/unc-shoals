@@ -13,7 +13,7 @@ function pf_theory(varargin)
 %   pf_theory_measured  the measured APE: tests Eq. 7 alone
 %   pf_theory_eq8       Zhao's Eq. 8 APE from the initial profile
 %   pf_theory_shear     shear (barotropic) scaling, EKE = C_sh v0^2 delta,
-%                       delta = 1 + Z_s / H0 the obstacle's height fraction
+%                       delta = 1 + Z_S / H0 the obstacle's height fraction
 %                       (1 for cape only); C_sh one constant fitted (log mean)
 %                       to the unforced runs' EKE of the metric shown
 % With 'eke', 'wake' the names end in _wake. The log has the transport budget

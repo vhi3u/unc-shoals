@@ -13,7 +13,7 @@ function pf_bathymetry(varargin)
 %       shoal axis y = y0 (the transect of (b), drawn as a black line); viewed from offshore
 %   (b) the bottom along the shoal axis: sand below, water above; the
 %       cape-only twin (c.ref_cape) dashed, or without one the same bottom
-%       without the shoal; the shoal (between the two) hatched; Z_s, L_s,
+%       without the shoal; the shoal (between the two) hatched; Z_S, L_S,
 %       Z_sh, the shelf break and the deep depth marked
 % The comparison with GEBCO is pf_bathymetry_gebco.
 % The plan view with the gates is its own figure, pf_plan_view.
@@ -80,19 +80,19 @@ patch(ax, NaN, NaN, 'w', 'EdgeColor', S.shoal, 'LineWidth', 1.5, 'DisplayName', 
 plot(ax, xs, zc, '--', 'Color', S.cape, 'LineWidth', S.lw, 'DisplayName', twin);
 plot(ax, xs, zb, '-', 'Color', S.ref, 'LineWidth', 2.2, 'DisplayName', sprintf('reference (%s)', strrep(c.ref, '_', '\_')));
 yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
-% Z_s at the start of the crest (an arrow when below the surface)
+% Z_S at the start of the crest (an arrow when below the surface)
 xc = pR.cape_length + 0.4;
 if pR.Zs < -0.5
     darrow_(ax, [xc xc], [0 pR.Zs], 'k');
-    text(ax, xc + 0.5, pR.Zs / 2, 'Z_s', 'FontSize', S.fs_text, 'FontWeight', 'bold');
+    text(ax, xc + 0.5, pR.Zs / 2, 'Z_S', 'FontSize', S.fs_text, 'FontWeight', 'bold');
 else
     plot(ax, xc, pR.Zs, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 6, 'HandleVisibility', 'off');
-    text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_s = %g m', pR.Zs), 'FontSize', S.fs_text, 'FontWeight', 'bold');
+    text(ax, xc + 0.6, pR.Zs + 1.8, sprintf('Z_S = %g m', pR.Zs), 'FontSize', S.fs_text, 'FontWeight', 'bold');
 end
-% L_s, from the cape tip, above the water
+% L_S, from the cape tip, above the water
 Ls = pR.Ls;
 darrow_(ax, pR.cape_length + [0 Ls], [6 6], 'k');
-text(ax, pR.cape_length + Ls / 2, 8.2, 'L_s', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
+text(ax, pR.cape_length + Ls / 2, 8.2, 'L_S', 'FontSize', S.fs_text, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
 if pR.cape_length > 0
     xline(ax, pR.cape_length, ':', 'Color', [0.3 0.3 0.3], 'HandleVisibility', 'off');
     text(ax, pR.cape_length - 0.6, -3, 'cape tip', 'FontSize', S.fs_text, 'HorizontalAlignment', 'right');

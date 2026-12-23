@@ -1,7 +1,7 @@
 function pf_surface_eke(varargin)
 % pf_surface_eke(...)   paper figure: surface EKE for the bathymetry sweeps
 %
-% Layout as pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep (Z_s, L_s),
+% Layout as pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep (Z_S, L_S),
 % one map per run, of the surface EKE rebuilt over c.span,
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
 % at the top level (m^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared

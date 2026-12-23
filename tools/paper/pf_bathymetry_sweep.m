@@ -4,19 +4,19 @@ function pf_bathymetry_sweep(varargin)
 % From the sweep table (src/sweep/params_<cluster>.toml) with ps_zbot, so it
 % needs no model output. The reference run ('ref', default SH_ramp10_Zs5_Ls40_sig5_dx250,
 % the step coastal ramp) and the sweep about it, built from the reference by
-% changing only the shoal: Z_s (a flat crest, tip_depth = Z_s) and L_s,
+% changing only the shoal: Z_S (a flat crest, tip_depth = Z_S) and L_S,
 % measured from the centre of the coastal ramp (x_ramp = shoreface_L / 2 on a step
-% shelf), so the shoal ends at x_ramp + L_s: crest_length = x_ramp + L_s -
-% taper_length (the taper held). The reference is Z_s = 'Zs_ref', L_s = 'Ls_ref':
+% shelf), so the shoal ends at x_ramp + L_S: crest_length = x_ramp + L_S -
+% taper_length (the taper held). The reference is Z_S = 'Zs_ref', L_S = 'Ls_ref':
 %   left          3-D view of the reference bottom, x <= Xmax, between the
 %                 strips, coloured by depth (cmocean 'deep'), land in sand,
 %                 the shoal axis y = y0 in red; viewed from offshore
-%   right, top    the bottom along the shoal axis for each Z_s (L_s held)
-%   right, bottom the same for each L_s (Z_s held)
+%   right, top    the bottom along the shoal axis for each Z_S (L_S held)
+%   right, bottom the same for each L_S (Z_S held)
 % The reference is red and drawn in full (ramp, shoal, shelf, break); the other
 % two, blue and green, and the bare shelf, gray, only where they differ from it,
 % since the ramp and the break are the same in every run. The shoals are shaded
-% in darker sand. Dashed: gray the centre of the coastal ramp (where L_s
+% in darker sand. Dashed: gray the centre of the coastal ramp (where L_S
 % starts), black the shelf break.
 % Options: as ps_config, and 'ref' (the table run whose shelf is drawn),
 % 'Zs_ref' (m, -5), 'Ls_ref' (km, 40), 'Zs' (m, [-5 -10 -15]),
@@ -69,15 +69,15 @@ set(ax, 'ZTick', [-50 -25 0]);
 colormap(ax, S.deep); clim(ax, [0 -hd]);
 cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
 cb.Label.String = 'Depth (m)'; cb.Label.FontSize = S.fs_cb;
-title(ax, sprintf('Reference: Z_s = %g m, L_s = %g km', pR.Zs, pR.Ls), 'FontSize', S.fs_title);
+title(ax, sprintf('Reference: Z_S = %g m, L_S = %g km', pR.Zs, pR.Ls), 'FontSize', S.fs_title);
 grid(ax, 'off'); box(ax, 'off');
 
 % ── the two sweeps along the shoal axis ────────────────────────────────
 xe = 5 * ceil(1.3 * pR.x_break / 5);
 xs = (0:0.05:xe)'; yy = y0 * ones(size(xs));
 zbare = ps_zbot(pR, xs, yy, 'noshoal');
-sets = {o.Zs, 'Z_s', 'm', @(v) variant(v, pR.Ls), sprintf('L_s = %g km', pR.Ls); ...
-        o.Ls, 'L_s', 'km', @(v) variant(pR.Zs, v), sprintf('Z_s = %g m', pR.Zs)};
+sets = {o.Zs, 'Z_S', 'm', @(v) variant(v, pR.Ls), sprintf('L_S = %g km', pR.Ls); ...
+        o.Ls, 'L_S', 'km', @(v) variant(pR.Zs, v), sprintf('Z_S = %g m', pR.Zs)};
 for r = 1:2
     vals = sets{r, 1}; ax = nexttile(tl, 3 * r); hold(ax, 'on');
     fill(ax, [xs; flipud(xs)], [min(zbare, 0); zeros(size(xs))], [0.88 0.94 0.99], 'EdgeColor', 'none', 'HandleVisibility', 'off');
@@ -98,12 +98,12 @@ for r = 1:2
              'DisplayName', sprintf('%s = %g %s%s', sets{r, 2}, vals(k), sets{r, 3}, repmat(' (ref)', 1, isref(k))));
     end
     yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
-    if pR.x_ramp > 0       % the centre of the coastal ramp, where L_s starts
+    if pR.x_ramp > 0       % the centre of the coastal ramp, where L_S starts
         xline(ax, pR.x_ramp, '--', 'Color', [0.5 0.5 0.5], 'LineWidth', 2.2, 'HandleVisibility', 'off');
     end
-    if r == 2              % L_s of the reference, from the ramp's centre
+    if r == 2              % L_S of the reference, from the ramp's centre
         darrow_h_(ax, pR.x_ramp + [0 pR.Ls], 3, 'k');
-        text(ax, pR.x_ramp + pR.Ls / 2, 3.8, sprintf('L_s = %g km', pR.Ls), 'FontSize', S.fs_text, ...
+        text(ax, pR.x_ramp + pR.Ls / 2, 3.8, sprintf('L_S = %g km', pR.Ls), 'FontSize', S.fs_text, ...
              'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
     end
     xline(ax, pR.x_break, '--', 'Color', 'k', 'LineWidth', 1.4, 'HandleVisibility', 'off');

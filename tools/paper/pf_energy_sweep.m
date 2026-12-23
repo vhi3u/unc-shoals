@@ -1,25 +1,41 @@
 function pf_energy_sweep(varargin)
-% pf_energy_sweep(...)   paper figures: energy reservoirs and conversions across the bathymetry sweeps
+% pf_energy_sweep(...)   paper figures: energy conversions across the sweeps
 %
-% The layout of pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep
-% (crest depth Z_s, shoal length L_s; c.sweeps), one map per run of one
-% quantity from ps_energy_maps (depth-integrated, time mean over c.span), one
-% shared colour scale. Right column, as Zhao et al.'s conversion panels: the
-% depth-integrated conversions to eddy kinetic energy against x, averaged in y
-% between the strips, for each run of the row (colour; the reference black):
-% C_BC solid, C_BT dashed (W m^-2; > 0 feeds the eddies).
-% One figure per quantity ('q', default all six):
-%   MKE, EKE, MAPE, EAPE   J m^-2, pmkmp 'swtth'
-%   CBT, CBC               W m^-2, cmocean 'balance', symmetric
-% Writes pf_energy_sweep_<q>.png/.pdf. Options: as ps_config, and 'q' (a name
-% or a cell of names).
+% The layout of pf_cross_shelf_u (ps_sweep_maps): one row per sweep, one map
+% per run of the depth-integrated conversion to eddy kinetic energy (time mean
+% over c.span, ps_energy_maps), one shared symmetric colour scale (W m^-2,
+% cmocean 'balance'). Right column, as Zhao et al.'s conversion panels: C_BC
+% (solid) and C_BT (dashed) against x, averaged in y between the strips, for
+% each run of the row (colour; the reference black; > 0 feeds the eddies).
+% Two sets ('set', default both):
+%   bathy    rows Z_S and L_S (c.sweeps)        pf_energy_sweep_<q>.png
+%   forcing  rows wind (tau = -0.02, 0, +0.02 N m^-2; the table's runs nearest
+%            |tau| = 0.02) and inflow v_0       pf_energy_sweep_forcing_<q>.png
+% One figure per conversion and set ('q', default {'CBC', 'CBT'}).
+% Options: as ps_config, 'q', 'set'.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'q', {'EKE', 'MKE', 'MAPE', 'EAPE', 'CBT', 'CBC'});
-parse(ip, varargin{:}); o0 = ip.Results; qs = cellstr(o0.q);
+addParameter(ip, 'q', {'CBC', 'CBT'}); addParameter(ip, 'set', {'bathy', 'forcing'});
+parse(ip, varargin{:}); o0 = ip.Results; qs = cellstr(o0.q); sets = cellstr(o0.set);
 c = ps_config(varargin{:}); S = ps_style();
-sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls'}));
-if isempty(sw), error('pf_energy_sweep: no Z_s or L_s sweep in %s', c.cluster); end
+for st = 1:numel(sets)
+    switch sets{st}
+        case 'bathy'
+            sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls'})); sfx = '';
+        case 'forcing'
+            sw = c.sweeps(ismember({c.sweeps.key}, {'tau', 'v0'})); sfx = 'forcing_';
+            [~, o] = sort(cellfun(@(k) find(strcmp(k, {'tau', 'v0'})), {sw.key})); sw = sw(o);
+            for k = 1:numel(sw)
+                if strcmp(sw(k).key, 'tau'), sw(k).labels = wind_three_(c, sw(k).labels); end
+            end
+        otherwise, error('pf_energy_sweep: unknown set %s', sets{st});
+    end
+    if isempty(sw), fprintf('pf_energy_sweep: no %s sweep in %s\n', sets{st}, c.cluster); continue; end
+    one_set_(c, S, sw, qs, sfx);
+end
+end
+
+function one_set_(c, S, sw, qs, sfx)
 F = cell(numel(sw), 3); TW = cell(numel(sw), 3);
 for k = 1:numel(sw)
     for m = 1:min(3, numel(sw(k).labels))
@@ -28,9 +44,9 @@ for k = 1:numel(sw)
     end
 end
 have = F(~cellfun(@isempty, F));
-if isempty(have), error('pf_energy_sweep: no run of the bathymetry sweeps could be read'); end
+if isempty(have), fprintf('pf_energy_sweep: no run of these sweeps could be read\n'); return; end
 
-lab = struct('MKE', 'MKE', 'EKE', 'EKE', 'MAPE', 'MAPE', 'EAPE', 'EAPE', 'CBT', 'C_{BT}', 'CBC', 'C_{BC}');
+lab = struct('CBT', 'C_{BT}', 'CBC', 'C_{BC}');
 for i = 1:numel(qs)
     q = qs{i}; div = any(strcmp(q, {'CBT', 'CBC'}));
     v = cell2mat(cellfun(@(m) col_(m.(q), m, c), have(:), 'UniformOutput', false));
@@ -41,7 +57,7 @@ for i = 1:numel(qs)
                'side', @(ax, Fr, col, S, key) side_(ax, Fr, col, S, c, key), 'side_xlabel', 'x (km)', ...
                'ylabel', 'Conversion (W m^{-2})', 'title', 'Mean over y', 'prof', []);
     f = ps_sweep_maps(c, S, sw, F, TW, o);
-    ps_save(f, c, ['pf_energy_sweep_' q], S);
+    ps_save(f, c, ['pf_energy_sweep_' sfx q], S);
 end
 end
 
@@ -73,4 +89,20 @@ end
 function v = col_(A, m, c)
 iy = m.y >= c.strip * 1e3 & m.y <= max(m.y) - c.strip * 1e3;
 v = A(:, iy); v = v(isfinite(v));
+end
+
+function L = wind_three_(c, labels)
+% downwelling, no wind, upwelling: the table's runs nearest |tau| = 0.02 N/m^2
+L = labels; if ~isfile(c.toml), L = labels(1:min(3, end)); return; end
+T = read_sweep_table(c.toml); lab = {T.run_label};
+tau = zeros(1, numel(labels));
+for k = 1:numel(labels)
+    r = T(find(strcmp(lab, labels{k}), 1)); if isfield(r, 'wind_stress'), tau(k) = r.wind_stress; end
+end
+L = labels(tau == 0);
+for sg = [-1 1]
+    i = find(sign(tau) == sg); if isempty(i), continue; end
+    [~, j] = min(abs(abs(tau(i)) - 0.02) - 1e-6 * abs(tau(i)));
+    if sg < 0, L = [labels(i(j)), L]; else, L = [L, labels(i(j))]; end %#ok<AGROW>
+end
 end

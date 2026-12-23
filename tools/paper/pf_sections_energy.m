@@ -58,7 +58,7 @@ vm = max(vm, 1e-5); cm = 1.1 * max(cm, 1e-9);
 lv = levels_(sg, o.rho_step);
 zmin = min(cellfun(@(e) min(e.z(any(e.wet, 1))), E)) - 0.5;
 
-f = figure('Color', 'w', 'Position', [40 40 430 * n + 220 820], 'Visible', 'off');
+f = figure('Color', 'w', 'Position', [40 40 430 * n + 220 640], 'Visible', 'off');
 tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
 for k = 1:n
     e = E{k}; x = e.x / 1e3;
@@ -102,7 +102,7 @@ function s = name_(r)
 if r.iscape, s = 'Cape only';
 elseif r.tau > 0, s = sprintf('Upwelling, \\tau = %g N m^{-2}', r.tau);
 elseif r.tau < 0, s = sprintf('Downwelling, \\tau = %g N m^{-2}', r.tau);
-else, s = 'Reference';
+else, s = 'No wind stress';
 end
 end
 

@@ -7,7 +7,7 @@ function pf_friction(varargin)
 % (b) The leak through the wall, Q_up(x_x) - Q_off(x_x) (water that crosses
 %     the ridge inshore of the crossing point), shoal run minus its cape twin,
 %     against the bottom Ekman transport the theory offers for it,
-%     Psi_E L_s = C_d u_b^2 L_s / f, with u_b the diagnosed rms near-bottom
+%     Psi_E L_S = C_d u_b^2 L_S / f, with u_b the diagnosed rms near-bottom
 %     speed over the ridge's upstream flank and C_d = (kappa / ln(z1/z0))^2.
 %     Every unforced shoal run with a twin, coloured by sweep (S.sweep_col); 1:1 line.
 % (c) u_b and C_d against roughness: friction slows the bottom flow, so the
@@ -40,7 +40,7 @@ plot(ax, x, qb, 'o--', 'Color', S.cape, 'MarkerFaceColor', 'w', 'LineWidth', S.l
 plot(ax, x, qa - qb, 's-', 'Color', S.shoal, 'MarkerFaceColor', S.shoal, 'LineWidth', S.lw, 'MarkerSize', S.ms, 'DisplayName', 'shoal part');
 rough_axis_(ax, x, fsx, S, 'Q_s (mSv)', 'steered transport');
 legend(ax, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');
-% (b) leak against Psi_E L_s, every unforced shoal run with a twin
+% (b) leak against Psi_E L_S, every unforced shoal run with a twin
 ax = nexttile(tl); hold(ax, 'on');
 keys = {'Zs', 'Ls', 'Zsh', 'v0', 'z0'}; mx = 0.1;
 for kk = 1:numel(keys)
@@ -61,7 +61,7 @@ for kk = 1:numel(keys)
 end
 plot(ax, [0 mx], [0 mx], '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off');
 axis(ax, 'square');
-ps_axes(ax, S, 'xlabel', 'C_d u_b^2 L_s / f (mSv)', 'ylabel', 'leak, shoal - cape (mSv)', 'title', 'leak against bottom Ekman');
+ps_axes(ax, S, 'xlabel', 'C_d u_b^2 L_S / f (mSv)', 'ylabel', 'leak, shoal - cape (mSv)', 'title', 'leak against bottom Ekman');
 legend(ax, 'Location', 'southeast', 'FontSize', S.fs_small, 'Box', 'off');
 % (c)
 ax = nexttile(tl); hold(ax, 'on');

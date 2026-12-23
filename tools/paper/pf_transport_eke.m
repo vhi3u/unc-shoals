@@ -2,7 +2,7 @@ function pf_transport_eke(varargin)
 % pf_transport_eke(...)   paper figure: offshore transport and shelf EKE across the sweeps
 %
 % As the earlier tools/plot_full_scatter_sweeps.m: one square panel per sweep
-% (crest depth, shoal length, inflow, roughness, wind; c.sweeps), each with
+% (shoal depth, shoal length, inflow, roughness, wind; c.sweeps), 2 x 2 tiles, each with
 % ONE transport on the left axis (blue, circles) and the shelf-mean EKE on
 % the right (red, squares), time means over c.span. Each panel has its own
 % padded limits, so the change with the parameter is what shows.
@@ -18,11 +18,12 @@ function pf_transport_eke(varargin)
 
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off'); parse(ip, varargin{:});
 qf = ip.Results.Q;
-qlab = struct('Qsb_off', 'Q_{sb,off} (mSv)', 'Qs', 'Q_s (mSv)');
+qlab = struct('Qsb_off', 'Q_{off} (mSv)', 'Qs', 'Q_s (mSv)');
 c = ps_config(varargin{:}); S = ps_style();
 ns = numel(c.sweeps);
-f = figure('Color', 'w', 'Position', [40 40 1500 1000], 'Visible', 'off');
-tl = tiledlayout(f, 2, 3, 'TileSpacing', 'normal', 'Padding', 'compact');
+nc = 2; nr = ceil(ns / nc);
+f = figure('Color', 'w', 'Position', [40 40 1150 560 * nr], 'Visible', 'off');
+tl = tiledlayout(f, nr, nc, 'TileSpacing', 'normal', 'Padding', 'compact');
 for k = 1:ns
     sw = c.sweeps(k);
     [v, Q, E] = collect_(c, sw, sw.labels, qf);
@@ -34,23 +35,18 @@ for k = 1:ns
     plot(ax, v(ok), Q(ok), '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'MarkerEdgeColor', 'none', ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
     ylim(ax, pad_(Q(ok))); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
-    if mod(k, 3) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
+    if mod(k, nc) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     yyaxis(ax, 'right');
     plot(ax, v(ok), E(ok), '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'MarkerEdgeColor', 'none', ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
     ylim(ax, pad_(E(ok))); ax.YAxis(2).Color = S.col_eke;
-    if mod(k, 3) == 0 || k == ns, ylabel(ax, 'Shelf EKE (m^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
-    ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', [upper(sw.name(1)) sw.name(2:end)]);
+    if mod(k, nc) == 0 || k == ns, ylabel(ax, 'Shelf EKE (m^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
+    ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', title_(sw.name));
     ax.YAxis(1).Color = S.col_Q; ax.YAxis(2).Color = S.col_eke;
     xaxis_(ax, sw, v(ok), fs_x);
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
     pbaspect(ax, [1 1 1]);
 end
-% legend in the free tile
-ax = nexttile(tl); axis(ax, 'off'); hold(ax, 'on');
-h1 = plot(ax, NaN, NaN, '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'LineWidth', S.lw, 'MarkerSize', S.ms);
-h2 = plot(ax, NaN, NaN, '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'LineWidth', S.lw, 'MarkerSize', S.ms);
-legend(ax, [h1 h2], {qlab.(qf), 'Shelf EKE (m^2 s^{-2})'}, 'Location', 'west', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_transport_eke', S);
 end
 
@@ -95,5 +91,14 @@ if isfinite(fs_x)
 else
     d = max(v) - min(v); if d == 0, d = 1; end
     xlim(ax, [min(v) - 0.1 * d, max(v) + 0.1 * d]);
+    set(ax, 'XTick', unique(v(:))', 'XTickLabelRotation', 0);   % ticks at the runs only
 end
+end
+
+function t = title_(name)
+% each word capitalized; the crest depth is called the shoal depth
+if strcmp(name, 'crest depth'), name = 'shoal depth'; end
+w = strsplit(name, ' ');
+for j = 1:numel(w), w{j} = [upper(w{j}(1)) w{j}(2:end)]; end
+t = strjoin(w, ' ');
 end
