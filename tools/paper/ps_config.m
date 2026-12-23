@@ -71,7 +71,9 @@ c.toml = fullfile(c.repo, 'src', 'sweep', ['params_' c.cluster '.toml']);
 % elsewhere the table's first run, no twin ('': the figures compare with the
 % same bottom without the shoal)
 if c.legacy, c.ref = 'PS_R'; c.ref_cape = 'PS_cape';
-else, T0 = read_sweep_table(c.toml); c.ref = T0(1).run_label; c.ref_cape = ''; end
+elseif isfile(c.toml), T0 = read_sweep_table(c.toml); c.ref = T0(1).run_label; c.ref_cape = '';
+else, c.ref = ''; c.ref_cape = '';    % no table (an old cluster): runs by label only, read from their metadata
+end
 c.rho0 = 1024; c.f = 8.4168e-5; c.kappa = 0.41;
 
 sw = @(key, name, sym, unit, scale, labels, twins) struct('key', key, 'name', name, 'sym', sym, ...
@@ -83,7 +85,9 @@ c.sweeps = [ ...
     sw('z0',  'roughness',    'z_0',    'm',        'log',    {'PS_fs', 'PS_R', 'PS_z3', 'PS_z2'}, {'PS_fs_cape', 'PS_cape', 'PS_z3_cape', 'PS_z2_cape'}), ...
     sw('tau', 'wind stress',  '\tau',   'N m^{-2}', 'linear', {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}, ...
                                                               {'PS_Wm02_cape', '', '', 'PS_cape', '', '', 'PS_Wp02_cape'})];
-if ~c.legacy, c.sweeps = table_sweeps_(c, sw); end
+if ~c.legacy
+    if isfile(c.toml), c.sweeps = table_sweeps_(c, sw); else, c.sweeps = c.sweeps([]); end
+end
 if c.legacy && ~old    % paper_sweep2: tau = -+0.05 with cape twins (params_paper_sweep2.toml)
     k = numel(c.sweeps);
     c.sweeps(k).labels = [{'PS_Wm05'}, c.sweeps(k).labels, {'PS_Wp05'}];

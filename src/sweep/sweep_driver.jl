@@ -3,7 +3,7 @@
 #
 #   julia --project=. src/sweep/sweep_driver.jl <run index>
 #
-# SWEEP_PARAMS   the table in src/sweep/ (default params_shelf_ref.toml)
+# SWEEP_PARAMS   the table in src/sweep/ (default params_paper_sweep_main.toml)
 # SWEEP_CLUSTER  the output folder: sweep_output/<cluster>/sweep_NNN_<label>
 #                (default: the table's name without params_ and .toml)
 #
@@ -26,7 +26,7 @@ const DEFAULTS = (
     shelf_profile = "step",
     Zs = -5.0,                     # crest depth (= h_deep: no shoal)
     L_s = 40e3,                    # shoal length, ramp centre to end of taper
-    Zsh = -24.75,                  # shelf depth, off the grid faces (see params_shelf_ref.toml)
+    Zsh = -24.75,                  # shelf depth, off the grid faces (see params_paper_sweep_main.toml)
     h_deep = -50.0,                # depth beyond the break
     shoreface_L = 10e3,            # width of the coastal ramp
     break_distance = 63.5e3,       # shelf break, from the coast or cape point
@@ -85,7 +85,7 @@ function read_run(file, index)
 end
 
 isempty(ARGS) && error("usage: julia --project=. src/sweep/sweep_driver.jl <run index>")
-const PARAMS_NAME = get(ENV, "SWEEP_PARAMS", "params_shelf_ref.toml")
+const PARAMS_NAME = get(ENV, "SWEEP_PARAMS", "params_paper_sweep_main.toml")
 const RUN = read_run(joinpath(@__DIR__, PARAMS_NAME), parse(Int, ARGS[1]))
 
 # Output goes to scratch on the HPC, to <repo>/sweep_output elsewhere.

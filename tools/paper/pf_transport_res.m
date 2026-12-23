@@ -1,6 +1,6 @@
 function pf_transport_res(varargin)
 % pf_transport_res(...)   cross-shelf transport against y along x = 'x_line',
-% one panel per run (default the shelf_ref reference at 250 m, then 500 m).
+% one panel per run (default the cluster's reference).
 %
 % From the time-mean u over c.span (default days 50-80; the mean of the
 % time_avg_3d windows), at the grid column nearest x_line, wet cells only:
@@ -18,10 +18,11 @@ function pf_transport_res(varargin)
 % is not the default 50-80).
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'runs', {'SH_ramp10_Zs5_Ls40_sig5_dx250', 'SH_ramp10_Zs5_Ls40_sig5_dx500'});
+addParameter(ip, 'runs', {});
 addParameter(ip, 'x_line', 60);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
+if isempty(o.runs), o.runs = {c.ref}; end
 tag = ['_' c.cluster];
 if ~isequal(c.span, [50 80]), tag = sprintf('%s_days%g-%g', tag, c.span); end
 

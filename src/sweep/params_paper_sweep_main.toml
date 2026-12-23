@@ -2,9 +2,7 @@
 # PAPER_SWEEP_MAIN: the paper's runs, 250 m, 80 d, analysed over days 50-80
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# The default setup (params_shelf_ref.toml: its header describes the domain,
-# shelf, shoal, boundaries, T/S and time step), each run changing ONE thing
-# from the reference:
+# Each run changes ONE thing from the reference:
 #   1  reference: Zs -5 m, L_s 40 km, sigma 5 km, v0 0.1 m/s, no wind
 #   2  Zs -10 m              4  L_s 30 km
 #   3  Zs -15 m              5  L_s 20 km
@@ -13,6 +11,54 @@
 #   8  v0 0.15 m/s           9  v0 0.20 m/s
 # Run 1 is shelf_ref run 11 (100 d), copied into sweep_output/paper_sweep_main/
 # (folder sweep_011_..., found by its label); it is not rerun.
+#
+# The setup (the reference):
+#   domain        Lx 100 km, Ly 150 km, 50 m deep (h_deep)
+#   shelf         shelf_profile "step": the coastal ramp a tanh step from 0 m at
+#                 the coast to Zsh = -24.75 m over 10 km (shoreface_L), centred at
+#                 x = 5 km; flat from ~10 to ~53 km; the break a tanh step to
+#                 -50 m at 63.5 km, half-width 5 km
+#   shoal         capeprofile: a flat crest at Zs, cosine taper of 10 km to the
+#                 shelf, Gaussian in y (sigma 5 km, centred at y = 50 km). L_s
+#                 runs from the ramp's centre (5 km) to the end of the taper,
+#                 x = 45, 35 or 25 km; the driver derives crest_length = 5 km +
+#                 L_s - taper_length and tip_depth = Zs
+#   flow          v0 = 0.1 m/s, depth-uniform on the shelf, no wind
+#   drag          log-law per cell (z0 2.5e-4) EVERYWHERE, offshore included
+#                 (offshore_free_slip = false): offshore drag damped the
+#                 inertia-gravity waves seen in sponge_test with a free-slip
+#                 offshore floor; part of those waves came from the boundaries
+#   east          zero gradient on u, T, S at x = Lx, v free; no strip.
+#                 sponge_test (free-slip offshore): without a strip the noise at
+#                 the boundary grew slowly (run 23, rms Ro 0.056 at day 50), with
+#                 a viscous one it did not (run 22, 0.007). Dropped 2026-12-20 for
+#                 simplicity, with offshore drag now on; if noise builds up at
+#                 x = Lx, east_sponge_width = 10000.0 brings it back
+#   south, north  open; every relaxation at 48 h, over twice the inertial
+#                 period (20.7 h) so the strips adjust in balance instead of
+#                 radiating inertia-gravity waves: the south inflow strip
+#                 (u, v, T, S; 12 h before, 48 h halved the offshore waves in
+#                 sponge_test run 25), the north strip's u (6 h before) and
+#                 its T, S (24 h before). Both strips stay for the wind runs:
+#                 they hold the up- and downwelling response at the y ends
+#   T, S          straight lines through 3 points, corners smoothed in slope:
+#                 24.54, 22.56, 14.86 C and 35.58, 36.00, 36.18 psu at -5, -15,
+#                 -30 m; constant above, a tenth of the last slope below
+#                 (deep_strat_frac 0.1), 13.84 C and 36.20 psu at -50 m
+#   numerics      dx 250 m, dz 1 m, nu4 = 4.5e4 m^4/s (dx^4 / 1 day, momentum
+#                 only) against grid-scale noise offshore
+#
+#
+# Why some of it is so:
+#   length        80 days, analysed over days 50-80: C_BC and EKE build until
+#                 about day 50 (100-day runs at 500 and 250 m: days 30-50 sit
+#                 15-40 % below days 50-100); BC/BT settles for windows >= 20 d
+#   resolution    250 m and 500 m give BC/BT within 10-15 % (days 50-100: 2.01,
+#                 2.15); both conversions ~1.6x and EKE ~2x larger at 250 m
+#   time step     AB2, capped at 90 s x dx/250: a 5-minute cap let it amplify
+#                 grid-scale internal waves (a C_BC patch in the north corner)
+#   Zsh           -24.75 m, off the -25 m grid face: there the partial cells'
+#                 minimum height cut a false half-metre step into the floor
 #
 # Submit:  bash src/sweep/submit_paper_sweep_main.sh   (runs 2-9, then one job animating the last 30 days of each)
 # Output:  sweep_output/paper_sweep_main/;  logs out/sweep/paper_sweep_main/

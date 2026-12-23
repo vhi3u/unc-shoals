@@ -8,17 +8,19 @@ function pf_ratio_window(varargin)
 % shelf (x < x_line, between the y strips, wet), and their ratio. The log
 % lists C_BT, C_BC and the ratio per run and window.
 % Options: as ps_config, and
-%   'runs'      labels (default the 100-day shelf_ref runs at 500 m and 250 m;
+%   'runs'      labels (default the cluster's reference; the 100-day shelf_ref runs:
+%               {'SH_ramp10_Zs5_Ls40_sig5_dx500_100d', 'SH_ramp10_Zs5_Ls40_sig5_dx250_100d'}, cluster shelf_ref;
 %               a run that cannot be read is skipped)
 %   'lengths'   window lengths, days (default 10:10:80, i.e. back to day 20 of a
 %               100-day run; lengths under 5 days or reaching before day 0 are dropped)
 % Writes pf_ratio_window_<cluster>.png.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'runs', {'SH_ramp10_Zs5_Ls40_sig5_dx500_100d', 'SH_ramp10_Zs5_Ls40_sig5_dx250_100d'});
+addParameter(ip, 'runs', {});
 addParameter(ip, 'lengths', 10:10:80);
 parse(ip, varargin{:}); o = ip.Results;
 c0 = ps_config(varargin{:}); S = ps_style();
+if isempty(o.runs), o.runs = {c0.ref}; end
 
 R = struct('label', {}, 'dx', {}, 'L', {}, 'bt', {}, 'bc', {}, 'tend', {});
 for k = 1:numel(o.runs)
