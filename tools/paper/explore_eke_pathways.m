@@ -123,13 +123,19 @@ for k = 1:n
     ekb(k) = mean(F.eke_b(okb)); sbb(k) = mean(F.sb(okb));
     % steering (steering_test's rule on the cached depths): the ridge is a wall
     % inshore of the first x where 1 - h_ridge / H <= eps; Q_s,pred = Q_up(x_x)
-    jr = find(F.y >= r.y0 - r.b & F.y <= r.y0 + r.b); [~, jup] = min(abs(F.y - (c.strip + 1) * 1e3));
+    % half-width of the ridge: the cape's b, or 2 sigma with no cape (cape_length 0:
+    % r.b = 0 and the flank would be empty)
+    bw = r.b; if bw <= 0, bw = 2 * r.sigma; end
+    jr = find(F.y >= r.y0 - bw & F.y <= r.y0 + bw); [~, jup] = min(abs(F.y - (c.strip + 1) * 1e3));
     Hx = F.h(:, jup); Hx(~isfinite(Hx)) = 0; hr = min(F.h(:, jr), [], 2); hr(~isfinite(hr)) = 0;
     ep = min(c.eps * r.v0 / 0.075, 0.99);
     ix_ = find((1 - hr ./ max(Hx, 1e-3)) <= ep & Hx > 0.5, 1);
     if isempty(ix_), xxp(k) = F.x(end); else, xxp(k) = F.x(ix_); end
     Qsp(k) = interp1(F.X, F.Qup, min(xxp(k), F.X(end)), 'linear', NaN);
-    Qsm(k) = F.Qs; xxm(k) = F.xx; Qsb(k) = F.Qsb_off; QEk(k) = F.QEk;
+    % measured flank transport over y0 - bw .. y0 (ps_fields' F.Qs uses r.b, 0 here)
+    jf = find(F.y >= r.y0 - bw & F.y <= r.y0); iX = find(F.x <= F.X(end));
+    Qo = sum(F.U(iX, jf), 2) * r.dy / 1e3; Qo(~isfinite(Qo)) = 0; [Qsm(k), im] = max(Qo); xxm(k) = F.x(iX(im));
+    Qsb(k) = F.Qsb_off; QEk(k) = F.QEk;
     dcr(k) = -r.Zs / -r.Zsh;
     al = 0; if r.Ls_km > 0, al = (-r.Zsh + r.Zs) / (r.Ls_km * 1e3); end
     sB(k) = al * sqrt(M.N0sq) / f0;
@@ -189,7 +195,7 @@ T = table(labs', grp', false(n, 1), tau, v0, EKE, MKE, MAPE, EAPE, CBC, CBT, H, 
     'EKE_budget', 'phi', 'phi_pred', 'Pw', 'dCBC', 'lam_bot', 'eke_bot', 'sb_box', 'EKE_budget_bot', ...
     'd', 's', 'eff', 'eff_d', 'EKE_d', ...
     'lam_out', 'lam_in', 'lam_off', 'lam_flux', 'lam_trend', 'lam_meas', 'lam_res', 'EKE_meas'});
-T.Properties.UserData = struct('xl', W);
+T.Properties.UserData = struct('xl', W, 'ref', c.ref);
 report_(T, a_bc, a_bt, gam, c);
 report2_(T, fe);
 report3_(T);
@@ -208,11 +214,13 @@ report5_(T, SF);
 %             + c_out |Vbar| / L_box       export by the mean flow
 %             + lambda_int                 interior loss, median residual of the
 %                                          unforced runs
-% Transport: Q_sb,off = Q_s,pred + |Q_Ek| + Q_eddy
-%   Q_s,pred  Q_up at the predicted crossing point (eps = c.eps v0 / 0.075)
-%   |Q_Ek|    |tau| L / (rho0 f): surface offshore under upwelling, bottom
-%             offshore under downwelling; Q_sb,off counts offshore cells only
+% Transport through the shelf break x = x_line: Q_sb,off = Q_Ek,up + Q_eddy
+%   Q_Ek,up   max(tau, 0) L / (rho0 f), upwelling only
 %   Q_eddy    Zhao Eq. 5, 1.1 f L Ld_0 (EKE_th / H) / g'_0
+% The steered transport is NOT in it: the shoal (L_S <= 40 km) ends inshore
+% of x_line, so the water it turns stays on the shelf. Q_s (flank gate over
+% y0 - 2 sigma .. y0) and Q_s,pred (Q_up at the predicted crossing point,
+% eps = c.eps v0 / 0.075) are in the log only.
 Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
              gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, fe.d.p);
 for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
@@ -268,7 +276,7 @@ E = (Cbc + Cbt) ./ lam;
 Ld0 = sqrt(gp0 .* H0) / f0; ce = 1.1;
 Qe = ce * f0 * Lb .* Ld0 .* (E ./ H) ./ gp0 / 1e3;
 Qe_m = ce * f0 * Lb .* Ld0 .* (T.EKE ./ H) ./ gp0 / 1e3;
-Qth = Qsp + abs(QEk) + Qe;
+Qth = max(QEk, 0) + Qe;
 m = sqrt(T.EKE ./ H);
 Th.R2 = r2_(sqrt(E ./ H), m); Th.R2q = r2_(Qth, Qsb);
 Th.par = struct('g_up', g_up, 'g_dn', g_dn, 'phi_bar', pb, 'eps_b', eb, 'c_out', c_out, 'l_int', l_int);
@@ -285,8 +293,12 @@ fprintf('  sqrt(EKE / H): R^2 %.2f, rms log10 error %.2f\n', Th.R2, rmsl_(E, T.E
 fprintf('    with the diagnosed C_BC + C_BT:  R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_src ./ H), m), rmsl_(Ed_src, T.EKE));
 fprintf('    with the diagnosed C_BT only:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_bt ./ H), m), rmsl_(Ed_bt, T.EKE));
 fprintf('    with the diagnosed loss rate:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_lam ./ H), m), rmsl_(Ed_lam, T.EKE));
-fprintf('  Q_sb,off: R^2 %.2f (Q_s,pred + |Q_Ek| + Q_eddy); with the measured Q_s: R^2 %.2f\n', Th.R2q, ...
-    r2_(Qsm + abs(QEk) + Qe, Qsb));
+fprintf('  Q_sb,off: R^2 %.2f (Q_Ek,up + Q_eddy); with the model EKE in Q_eddy: R^2 %.2f\n', Th.R2q, ...
+    r2_(max(QEk, 0) + Qe_m, Qsb));
+ir = find(strcmp(T.run, T.Properties.UserData.ref), 1);
+if ~isempty(ir)
+    fprintf('  wind runs, (Q_sb,off - Q_sb,off,ref) / Q_Ek:%s\n', sprintf(' %+.2f', (Qsb(tau ~= 0) - Qsb(ir)) ./ QEk(tau ~= 0)));
+end
 fprintf('  %-34s %7s %8s %8s | %7s %7s %7s %7s | %7s %7s %6s %6s %6s %7s\n', 'run', 'tau', 'EKE', 'EKE_th', ...
     'bot', 'export', 'int', 'diag', 'Qsb_off', 'Q_th', 'Qs', 'Qs_prd', 'QEk', 'Qeddy');
 for k = 1:height(T)
@@ -306,7 +318,7 @@ ps_scatter(ax, T, sqrt(T.eke_th ./ T.H), sqrt(T.EKE ./ T.H), S, c, 'Theory \surd
 lg = findobj(fg, 'Type', 'Legend'); if ~isempty(lg), set(lg, 'Location', 'southeast'); end
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2), 'Units', 'normalized', 'FontSize', S.fs);
 ax = nexttile(tl);
-ps_scatter(ax, T, T.Q_th, T.Qsb_off, S, c, 'Q_{s,pred} + |Q_{Ek}| + Q_{eddy} (mSv)', ...
+ps_scatter(ax, T, T.Q_th, T.Qsb_off, S, c, 'Q_{Ek,up} + Q_{eddy} (mSv)', ...
            'Model Q_{sb,off} (mSv)', 'Offshore Transport');
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2q), 'Units', 'normalized', 'FontSize', S.fs);
 ps_save(fg, c, 'explore_eke_theory', S);
