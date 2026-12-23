@@ -47,6 +47,19 @@ function T = explore_eke_pathways(varargin)
 % TOGETHER: EKE_pred = (a_BC f MAPE + a_BT MKE S) / lambda_th, and the
 % pathway fraction phi = C_BC / (C_BC + C_BT), model against closure.
 %
+% NORTH END (the wind runs' artifact at the north strip, y > Ly - strip):
+%   box-top sensitivity  the shelf box's means and budget again with its top
+%                        at y = 130, 120, 110, 100 km (export through that row)
+%   full-width surface   time-mean surface fields over x 0 .. Lx (their own
+%                        cache, c.cache/surface_<label>.mat; the paper caches
+%                        stop at Xmax): y-profiles over the shelf and offshore
+%                        (x >= x_line + 5 km, x_line = jet_xs the shelf break) of the surface EKE, the surface
+%                        T anomaly (against the inflow row), the alongshore
+%                        speed and the rms vorticity of the mean flow, |zeta|/f;
+%                        means over y bands; the transport through the north
+%                        boundary row, inflow (v < 0) and outflow, shelf and
+%                        offshore (mSv)
+%   second figure        explore_eke_pathways_y.png, those profiles against y
 % Writes plots/<cluster>/explore/explore_eke_pathways.png (log axes for the
 % conversions: a run with one < 0 is not drawn, but it is in the log); the
 % log has the table per run. Returns the table. Options: as ps_config.
@@ -65,6 +78,7 @@ n = numel(labs);
 nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
+ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
     try
@@ -101,6 +115,10 @@ for k = 1:n
     % EKE trend over the span, from the windows' shelf means (1/s)
     tw = r.t(r.use) * 86400; ew = F.eke_win(:);
     if numel(ew) >= 2 && numel(tw) == numel(ew), pq = polyfit(tw(:), ew, 1); trd(k) = pq(1) / mean(ew); end
+    % the same box, its top lowered
+    for q = 1:numel(ytops), BX{k}(q) = box_terms_(M, F, r, c, ytops(q) * 1e3, vm, um, e2); end
+    % full-width surface fields and the north boundary row
+    try, SF{k} = surface_(c, r, labs{k}); catch err, fprintf('explore_eke_pathways: %s no surface fields (%s)\n', labs{k}, err.message); end
     ekb(k) = mean(F.eke_b(okb)); sbb(k) = mean(F.sb(okb));
     dcr(k) = -r.Zs / -r.Zsh;
     al = 0; if r.Ls_km > 0, al = (-r.Zsh + r.Zs) / (r.Ls_km * 1e3); end
@@ -109,7 +127,7 @@ for k = 1:n
     H0(k) = -r.Zsh;
     zt = max(M.z); gp0(k) = interp1(M.z, M.b0, zt) - interp1(M.z, M.b0, r.Zsh);
 end
-labs = labs(ok); grp = grp(ok); n = numel(labs);
+labs = labs(ok); grp = grp(ok); n = numel(labs); BX = BX(ok); SF = SF(ok);
 pick = @(a) a(ok);
 EKE = pick(EKE); MKE = pick(MKE); MAPE = pick(MAPE); EAPE = pick(EAPE); CBC = pick(CBC); CBT = pick(CBT);
 H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = pick(tau); v0 = pick(v0);
@@ -160,9 +178,12 @@ T = table(labs', grp', false(n, 1), tau, v0, EKE, MKE, MAPE, EAPE, CBC, CBT, H, 
     'EKE_budget', 'phi', 'phi_pred', 'Pw', 'dCBC', 'lam_bot', 'eke_bot', 'sb_box', 'EKE_budget_bot', ...
     'd', 's', 'eff', 'eff_d', 'EKE_d', ...
     'lam_out', 'lam_in', 'lam_off', 'lam_flux', 'lam_trend', 'lam_meas', 'lam_res', 'EKE_meas'});
+T.Properties.UserData = struct('xl', W);
 report_(T, a_bc, a_bt, gam, c);
 report2_(T, fe);
 report3_(T);
+report4_(T, BX, ytops, c);
+report5_(T, SF);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -193,6 +214,79 @@ ax = nexttile(tl);
 ps_scatter(ax, T, phi_p, phi, S, c, '\phi, closures', '\phi = C_{BC} / (C_{BC} + C_{BT})', 'Pathway Fraction');
 xlim(ax, [0 1]); ylim(ax, [0 1]);
 ps_save(fg, c, 'explore_eke_pathways', S);
+fig_y_(T, SF, c, S);
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function B = box_terms_(M, F, r, c, ytop, vm, um, e2)
+% the shelf box x <= x_line (within Xmax), y = strip .. ytop: means and losses (1/s)
+rho0 = c.rho0;
+box = (M.x(:) <= r.x_line) & (M.y(:)' >= c.strip * 1e3 & M.y(:)' <= ytop);
+am = @(A) mean(A(box & isfinite(A)), 'omitnan');
+B.EKE = am(M.EKE) / rho0; B.CBC = am(M.CBC) / rho0; B.CBT = am(M.CBT) / rho0; B.MAPE = am(M.MAPE) / rho0;
+okb = box & isfinite(F.eke_b) & isfinite(F.sb);
+B.lam_bot = mean(2 * F.Cd * F.sb(okb) .* F.eke_b(okb)) / B.EKE;
+ix = find(M.x(:) <= r.x_line); jy = find(M.y(:) >= c.strip * 1e3 & M.y(:) <= ytop);
+j1 = jy(1); j2 = jy(end); il = ix(end);
+Et = sum(e2(box & isfinite(M.EKE))) * r.dx * r.dy;
+B.lam_out = sum(vm(ix, j2) .* e2(ix, j2)) * r.dx / Et;
+B.lam_in = sum(vm(ix, j1) .* e2(ix, j1)) * r.dx / Et;
+B.lam_off = sum(um(il, jy) .* e2(il, jy)) * r.dy / Et;
+B.lam_diag = (B.CBC + B.CBT) / B.EKE;
+B.lam_res = B.lam_diag - B.lam_bot - (B.lam_out - B.lam_in + B.lam_off);
+B.phi = B.CBC / (B.CBC + B.CBT);
+end
+
+function G = surface_(c, r, label)
+% time-mean surface fields over the full width, cached; the north boundary row's transport
+cf = fullfile(c.cache, sprintf('surface_%s.mat', label));
+if ~c.refresh && isfile(cf)
+    L = load(cf, 'G');
+    if L.G.stamp == r.stamp && isequal(L.G.span, c.span), G = L.G; return; end
+end
+fprintf('explore_eke_pathways: %s, full-width surface fields ... ', label); t0 = tic;
+f = r.favg; info = ncinfo(f); have = {info.Variables.Name};
+pk = @(a) a{find(ismember(a, have), 1)};
+nu = pk({'u_c', 'u'}); nv = pk({'v_c', 'v'});
+x = r.x(:); y = r.y(:); nx = numel(x); ny = numel(y); nz = numel(r.z);
+[~, kt] = max(r.z);
+rd2 = @(nm, m) double(ncread(f, nm, [1 1 kt m], [nx ny 1 1]));
+A = struct('u', 0, 'v', 0, 'uu', 0, 'vv', 0, 'T', 0); nw = numel(r.use);
+for m = r.use(:)'
+    A.u = A.u + rd2(nu, m) / nw; A.v = A.v + rd2(nv, m) / nw;
+    A.uu = A.uu + rd2('uu', m) / nw; A.vv = A.vv + rd2('vv', m) / nw; A.T = A.T + rd2('T', m) / nw;
+end
+wet = A.T ~= 0;
+G.eke = 0.5 * max(A.uu - A.u .^ 2 + A.vv - A.v .^ 2, 0); G.eke(~wet) = NaN;
+G.v = A.v; G.v(~wet) = NaN; G.T = A.T; G.T(~wet) = NaN;
+[~, jin] = min(abs(y - (c.strip * 1e3 + 1e3)));
+G.dT = G.T - G.T(:, jin);
+uu = A.u; vv = A.v; uu(~wet) = NaN; vv(~wet) = NaN;
+[~, dvdx] = gradient(vv, r.dy, r.dx); [dudy, ~] = gradient(uu, r.dy, r.dx);
+G.zeta = (dvdx - dudy) / c.f;
+% the north boundary row (the last row of centres) and the inflow row: depth-integrated v per column
+Vn = 0; Vs = 0;
+for m = r.use(:)'
+    Vn = Vn + squeeze(double(ncread(f, nv, [1 ny 1 m], [nx 1 nz 1]))) / nw;
+    Vs = Vs + squeeze(double(ncread(f, nv, [1 1 1 m], [nx 1 nz 1]))) / nw;
+end
+G.qn = sum(Vn .* r.dz(:)', 2) * r.dx; G.qs = sum(Vs .* r.dz(:)', 2) * r.dx;       % m^3/s per column
+G.x = x; G.y = y; G.stamp = r.stamp; G.span = c.span;
+G.xbrk = r.x_line;                                  % jet_xs: the shelf break
+save(cf, 'G', '-v7.3');
+fprintf('%.0f s\n', toc(t0));
+end
+
+function P = profiles_(G, r, c)
+% y-profiles: shelf (x <= x_line) and offshore (x_break + 5 km .. Lx - 2 km)
+sh = G.x <= r.x_line; of = G.x >= G.xbrk + 5e3 & G.x <= max(G.x) - 2e3;
+P.y = G.y / 1e3;
+P.eke_sh = mean(G.eke(sh, :), 1, 'omitnan'); P.eke_of = mean(G.eke(of, :), 1, 'omitnan');
+P.dT_sh = mean(G.dT(sh, :), 1, 'omitnan'); P.dT_of = mean(G.dT(of, :), 1, 'omitnan');
+P.v_of = mean(G.v(of, :), 1, 'omitnan'); P.v_sh = mean(G.v(sh, :), 1, 'omitnan');
+P.zeta_of = sqrt(mean(G.zeta(of, :) .^ 2, 1, 'omitnan'));
+P.qn_in = [sum(min(G.qn(sh), 0)), sum(min(G.qn(of), 0))] / 1e3;     % mSv, < 0 into the domain at the north
+P.qn_out = [sum(max(G.qn(sh), 0)), sum(max(G.qn(of), 0))] / 1e3;
 end
 
 % ═════════════════════════════════════════════════════════════════════════
@@ -254,6 +348,85 @@ fprintf('  share of the diagnosed loss: drag %.0f%%, export %.0f%%, trend %.0f%%
         100 * median(T.lam_trend ./ T.lam_diag, 'omitnan'), 100 * median(T.lam_res ./ T.lam_diag, 'omitnan'));
 fprintf('  budget (C_BC + C_BT) / (drag + export + trend): rms log10 error %.2f\n', rmsl_(T.EKE_meas, T.EKE));
 end
+
+function report4_(T, BX, ytops, c)
+d = 86400;
+fprintf('\n  BOX-TOP SENSITIVITY: the shelf box (y = %g km .. top) with its top lowered; budget terms in day^-1\n', c.strip);
+fprintf('  %-34s %5s %9s %9s %9s %6s %7s %7s %7s %7s %9s\n', 'run', 'top', 'EKE', 'C_BC', 'C_BT', 'phi', 'diag', 'drag', 'out', 'resid', 'e=CBC/fA');
+for k = 1:height(T)
+    for q = 1:numel(ytops)
+        B = BX{k}(q);
+        fprintf('  %-34s %5g %9.2e %9.2e %9.2e %6.2f %7.3f %7.3f %7.3f %7.3f %9.2e\n', ternary_(q == 1, T.run{k}, ''), ytops(q), ...
+                B.EKE, B.CBC, B.CBT, B.phi, d * B.lam_diag, d * B.lam_bot, d * B.lam_out, d * B.lam_res, B.CBC / (c.f * B.MAPE));
+    end
+end
+fprintf('  change from top %g to %g km (%%): \n', ytops(1), ytops(3));
+fprintf('  %-34s %7s %7s %7s %7s %7s\n', 'run', 'EKE', 'C_BC', 'C_BT', 'out', 'resid');
+for k = 1:height(T)
+    a = BX{k}(1); b = BX{k}(3); pc = @(u, w) 100 * (w - u) / abs(u);
+    fprintf('  %-34s %7.0f %7.0f %7.0f %7.0f %7.0f\n', T.run{k}, pc(a.EKE, b.EKE), pc(a.CBC, b.CBC), pc(a.CBT, b.CBT), ...
+            pc(a.lam_out, b.lam_out), pc(a.lam_res, b.lam_res));
+end
+fprintf('  (a run whose numbers move a lot as the top comes down is affected near the north strip)\n');
+end
+
+function report5_(T, SF)
+fprintf('\n  FULL-WIDTH SURFACE, means over y bands (km). Shelf: x <= x_line; offshore: x >= x_line + 5 km\n');
+bands = [20 50; 50 90; 90 130; 130 150];
+fprintf('  %-34s %-10s', 'run', 'field'); for b = 1:size(bands, 1), fprintf(' %8s', sprintf('%g-%g', bands(b, :))); end; fprintf('\n');
+for k = 1:height(T)
+    G = SF{k}; if isempty(G), continue; end
+    P = profiles_(G, struct('x_line', T.Properties.UserData.xl(k)), []);
+    rows = {'EKE_of', P.eke_of; 'EKE_sh', P.eke_sh; 'dT_of', P.dT_of; '|zeta|/f', P.zeta_of; 'v_of', P.v_of};
+    for i = 1:size(rows, 1)
+        fprintf('  %-34s %-10s', ternary_(i == 1, T.run{k}, ''), rows{i, 1});
+        for b = 1:size(bands, 1)
+            s = P.y >= bands(b, 1) & P.y < bands(b, 2); fprintf(' %8.2g', mean(rows{i, 2}(s), 'omitnan'));
+        end
+        fprintf('\n');
+    end
+    fprintf('  %-34s north row: shelf in %.1f out %.1f, offshore in %.1f out %.1f mSv\n', '', P.qn_in(1), P.qn_out(1), P.qn_in(2), P.qn_out(2));
+end
+fprintf('  (EKE m^2/s^2, surface; dT surface T minus the inflow row''s (K); |zeta|/f rms of the mean flow''s;\n');
+fprintf('   v m/s; in < 0: water entering the domain through the north boundary)\n');
+end
+
+function fig_y_(T, SF, c, S)
+% y-profiles of the surface diagnostics, every run; strips shaded
+has = ~cellfun(@isempty, SF); if ~any(has), return; end
+fg = figure('Color', 'w', 'Position', [40 40 1900 1150], 'Visible', 'off');
+tl = tiledlayout(fg, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fl = {'eke_sh', 'Shelf Surface EKE (m^2 s^{-2})'; 'eke_of', 'Offshore Surface EKE (m^2 s^{-2})'; ...
+      'dT_sh', 'Shelf Surface \DeltaT (K)'; 'dT_of', 'Offshore Surface \DeltaT (K)'; ...
+      'v_of', 'Offshore Surface v (m s^{-1})'; 'zeta_of', 'Offshore rms |\zeta|/f'};
+tmax = max(abs(T.tau)); if tmax == 0, tmax = 1; end
+cm = cmocean('balance', 256);
+for i = 1:size(fl, 1)
+    ax = nexttile(tl); hold(ax, 'on'); h = gobjects(0); nm = {};
+    for k = find(has)'
+        P = profiles_(SF{k}, struct('x_line', T.Properties.UserData.xl(k)), []);
+        if T.tau(k) ~= 0
+            col = cm(round(1 + 255 * (T.tau(k) / tmax + 1) / 2), :); lw = 2.4;
+        elseif strcmp(T.run{k}, c.ref), col = [0 0 0]; lw = 3;
+        else, col = [0.75 0.75 0.75]; lw = 1.2;
+        end
+        hh = plot(ax, P.y, P.(fl{i, 1}), '-', 'Color', col, 'LineWidth', lw);
+        if T.tau(k) ~= 0, h(end + 1) = hh; nm{end + 1} = sprintf('\\tau = %+.2f', T.tau(k)); end %#ok<AGROW>
+        if strcmp(T.run{k}, c.ref), h(end + 1) = hh; nm{end + 1} = 'Reference'; end %#ok<AGROW>
+    end
+    yl = ylim(ax); Ly = max(SF{find(has, 1)}.y) / 1e3;
+    p1 = patch(ax, [0 c.strip c.strip 0], yl([1 1 2 2]), [0.92 0.92 0.92], 'EdgeColor', 'none');
+    p2 = patch(ax, [Ly - c.strip Ly Ly Ly - c.strip], yl([1 1 2 2]), [0.92 0.92 0.92], 'EdgeColor', 'none');
+    uistack([p1 p2], 'bottom');
+    ylim(ax, yl); xlim(ax, [0 Ly]);
+    ps_axes(ax, S, 'xlabel', 'y (km)', 'title', fl{i, 2});
+    grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);
+    if i == 1, legend(ax, h, nm, 'Location', 'northwest', 'FontSize', S.fs_small); end
+end
+ps_save(fg, c, 'explore_eke_pathways_y', S);
+end
+
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end
 
 function e = rmsl_(p, m)
 k = p > 0 & m > 0 & isfinite(p) & isfinite(m);
