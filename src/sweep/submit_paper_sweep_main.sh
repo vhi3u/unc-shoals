@@ -10,7 +10,7 @@
 #   paper_sweep_main_bathy.pbs.template     runs 2-5  (Zs, L_s)
 #   paper_sweep_main_forcing.pbs.template   runs 6-9  (wind, v0)
 # If develop refuses the second while the first is queued, it is held until
-# the first has finished. Then the animations on one CPU node
+# the first has finished. Then the animations, 8 cores on develop
 # (vis_paper_sweep_main.pbs.template, 2 h, afterany on both arrays).
 # Run from the repo root on a Derecho login node.
 set -eu
