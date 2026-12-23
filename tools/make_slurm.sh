@@ -22,6 +22,8 @@
 #   output                  SWEEP_OUTPUT_ROOT exported, when set (sweep_driver.jl and
 #                           tools/run_vishoals.sh write and read there)
 #   qsub                    sbatch --parsable; -W depend=afterany:a:b -> --dependency=afterany:a:b
+#   animations              left out unless SLURM_VIS=1: by default the output is copied back
+#                           to Derecho and animated there with the PBS vis templates
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -35,8 +37,11 @@ miss=()
 [ -n "${PROJECT_DIR:-}" ] || miss+=(PROJECT_DIR)
 [ -n "${SLURM_GPU_PARTITION:-}" ] || miss+=(SLURM_GPU_PARTITION)
 if [ ${#miss[@]} -gt 0 ]; then echo "make_slurm: set ${miss[*]} in $S" >&2; exit 1; fi
-[ -n "${SLURM_CPU_PARTITION:-}" ] || echo "make_slurm: SLURM_CPU_PARTITION is empty: the animation jobs will not be usable" >&2
-[ -n "${SLURM_CPU_SETUP:-}" ] || echo "make_slurm: SLURM_CPU_SETUP is empty: the animation jobs need matlab on PATH" >&2
+VIS="${SLURM_VIS:-0}"
+if [ "$VIS" = 1 ]; then
+    [ -n "${SLURM_CPU_PARTITION:-}" ] || echo "make_slurm: SLURM_CPU_PARTITION is empty: the animation jobs will not be usable" >&2
+    [ -n "${SLURM_CPU_SETUP:-}" ] || echo "make_slurm: SLURM_CPU_SETUP is empty: the animation jobs need matlab on PATH" >&2
+fi
 
 OUT=src/sweep/slurm
 mkdir -p "$OUT"
@@ -47,6 +52,8 @@ hdr() { sed -n "s/^#PBS $1 //p" "$2" | head -1; }
 for t in src/sweep/*.pbs.template; do
     [ -e "$t" ] || continue
     name=$(basename "$t" .pbs.template)
+    # the animation jobs (CPU, no GPU) only with SLURM_VIS=1: by default they run on Derecho
+    if [ "$VIS" != 1 ] && ! grep -q '^#PBS -l select=.*ngpus=[1-9]' "$t"; then continue; fi
     jn=$(hdr -N "$t"); odir=$(hdr -o "$t")
     wall=$(sed -n 's/^#PBS -l walltime=//p' "$t" | head -1)
     sel=$(sed -n 's/^#PBS -l select=//p' "$t" | head -1)
@@ -122,6 +129,8 @@ for t in src/sweep/*.pbs.template; do
     echo "wrote $f  (${ngpus} GPU, ${cpus} CPU, ${time:-default time}${arr:+, array $arr})"
 done
 
+# without SLURM_VIS=1: drop the submit lines of the animation jobs (the comments stay)
+visdel='/^[^#]*vis_[A-Za-z0-9_]*\.slurm/d'; [ "$VIS" = 1 ] && visdel='/^$a^/d'
 for s in src/sweep/submit_*.sh; do
     [ -e "$s" ] || continue
     f="$OUT/$(basename "$s")"
@@ -136,9 +145,17 @@ for s in src/sweep/submit_*.sh; do
             -e 's/qsub -W depend=afterany:/sb --dependency=afterany:/g' \
             -e 's/qsub "/sb "/g' \
             -e 's/Derecho login node/login node of the SLURM cluster/g' \
+            -e "$visdel" \
             -e 's/^set -eu$/set -eu\
 # sbatch --parsable prints "id" or "id;cluster": keep the id (and fail when sbatch does)\
 sb() { local o; o=$(sbatch --parsable "$@") || return 1; echo "${o%%;*}"; }/'
+        if [ "$VIS" != 1 ]; then
+            v=$(sed -n 's/.*"$d\/\(vis_[A-Za-z0-9_]*\)\.pbs\.template".*/\1/p' "$s" | head -1)
+            echo 'echo "No animation job here (SLURM_VIS=0). When the runs are done, copy each sweep_NNN_<label>/ into'
+            echo '      Derecho'"'"'s /glade/derecho/scratch/nguyen/unc-shoals/sweep_output/<cluster>/, then on Derecho:'
+            [ -n "$v" ] && echo "      qsub src/sweep/$v.pbs.template\""
+            [ -z "$v" ] && echo '"'
+        fi
     } > "$f"
     chmod +x "$f"
     echo "wrote $f"
