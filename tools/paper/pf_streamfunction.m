@@ -14,11 +14,15 @@ function pf_streamfunction(varargin)
 %         is in psi), over the time-mean density sigma_0 (cmocean 'dense');
 %         PS_R and PS_cape.
 %         Solid: Psi > 0 (offshore above, onshore below); dashed: Psi < 0.
+% Without a twin (the clusters after the PS_* sweeps): the reference alone, its
+% recirculation and overturning side by side on panels of one size, titled
+% Recirculation and Overturning (the span and contour steps go in the log).
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
-twin = ~isempty(c.ref_cape);    % no twin (the clusters after the PS_* sweeps): the reference alone
+twin = ~isempty(c.ref_cape);
 A = ps_fields(c, c.ref);
+if ~twin, single_(c, A, S); return; end
 if twin
     B = ps_fields(c, c.ref_cape);
     f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
@@ -70,6 +74,45 @@ for k = 1:numel(G)
             'title', sprintf('%s: overturning on the shoal axis%s', nm{k}, stp));
     cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
 end
+ps_save(f, c, 'pf_streamfunction', S);
+end
+
+function single_(c, A, S)
+% the reference alone: recirculation | overturning, panels of one size
+f = figure('Color', 'w', 'Position', [40 40 1400 1050], 'Visible', 'off');
+tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+iy = A.y >= c.strip * 1e3 & A.y <= A.r.Ly - c.strip * 1e3;
+P = A.psi / 1e3;                                                    % mSv
+m = max(abs(P(:, iy)), [], 'all', 'omitnan');
+ax = nexttile(tl, 1);
+ps_map(ax, A, P, S, 'cmap', S.balance, 'clim', [-m m], 'x_line', A.r.x_line / 1e3, ...
+       'ylabels', true, 'title', 'Recirculation', 'strip', c.strip, 'isobaths', []);
+lv = nice_levels_(m, 20);
+x = A.x / 1e3; y = A.y(iy) / 1e3; Q = P(:, iy)';
+contour(ax, x, y, Q, lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
+contour(ax, x, y, Q, lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
+contour(ax, x, y, Q, [0 0], 'k-', 'LineWidth', S.lw_cont);
+cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
+cb.Label.String = '\psi (mSv)'; cb.Label.FontSize = S.fs_cb;
+fprintf('pf_streamfunction: %s, days %g-%g; psi contours every %.3g mSv\n', A.label, c.span, lv(2) - lv(1));
+
+ax = nexttile(tl, 2); hold(ax, 'on');
+x = A.x / 1e3; z = A.z;
+hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
+Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
+Pm = max(abs(A.Psi_ax(:)), [], 'omitnan'); lv = nice_levels_(Pm, 16);
+if Pm > 1e-6
+    contour(ax, x, z, A.Psi_ax', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
+    contour(ax, x, z, A.Psi_ax', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
+    fprintf('pf_streamfunction: overturning contours every %.3g m^2/s (solid > 0, dashed < 0)\n', lv(2) - lv(1));
+end
+xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
+xlim(ax, [A.r.cape_length / 1e3 - 2, max(65, A.r.x_line / 1e3 + 5)]); ylim(ax, [A.r.h_deep 0]);
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
+set(ax, 'Layer', 'top', 'Box', 'on');
+a1 = nexttile(tl, 1); pbaspect(ax, [diff(xlim(a1)) diff(ylim(a1)) 1]);   % the map's box: panels of one size
+cb = colorbar(ax, 'Location', 'southoutside'); cb.FontSize = S.fs_cb;
+cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
 ps_save(f, c, 'pf_streamfunction', S);
 end
 

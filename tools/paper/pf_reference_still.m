@@ -6,12 +6,13 @@ function pf_reference_still(varargin)
 %   top (2 rows): the surface, x <= Xmax, between the strips
 %   bottom:       the x-z transect of the midy slice (its y dashed on the maps)
 %   columns:      T, S, u, v, Ro = zeta / f, KE
-% Colorbars inside each panel: the surface ones in the top-right corner, the
+% SI units throughout (m s^-1, m^2 s^-2). Colorbars inside each panel, on a white
+% backing, the units along the bar: the surface ones in the top-right corner, the
 % transect ones in the bottom-left (over the land under the shoal). Colour limits from this snapshot
 % (T, S padded min-max; u, v symmetric at the 99.5th percentile of |.|;
 % Ro [-1 1]; KE 0 to the 99.5th percentile), surface and transect separately.
 % Isopycnals sigma_0 (S practical, T in situ, TEOS-10 as vishoals_still; a
-% linear EOS without GSW), thin, on every panel: 'rho_levels', or by default
+% linear EOS without GSW), 1.5 pt and labelled, on every panel: 'rho_levels', or by default
 % at most ~7 across the transect's range, at a step of 0.25, 0.5 or 1 kg/m^3.
 % Options: as ps_config, and
 %   'run'        default PS_R
@@ -49,7 +50,6 @@ for k = 1:6, A{1, k} = top(names{k}); A{2, k} = mid(names{k}); end
 for q = 1:2
     land = A{q, 1} == 0 | ~isfinite(A{q, 1});
     for k = 1:6, A{q, k}(land) = NaN; end
-    A{q, 3} = 100 * A{q, 3}; A{q, 4} = 100 * A{q, 4}; A{q, 6} = 1e4 * A{q, 6};      % cm/s, cm^2/s^2
 end
 sig = {sigma0_(A{1, 2}, A{1, 1}, 0 * A{1, 1}), sigma0_(A{2, 2}, A{2, 1}, repmat(z(:), 1, numel(xz)))};
 lv = o.rho_levels; if isempty(lv), lv = rho_levels_(sig{2}); end
@@ -59,7 +59,7 @@ sc = S.fs / 14; fw = round(1350 * sc); fh = round(760 * sc);
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
 ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Vorticity/f', 'Kinetic energy'};
-unit = {'(°C)', '(psu)', '(cm s^{-1})', '(cm s^{-1})', '(\zeta / f)', '(cm^2 s^{-2})'};
+unit = {'T (°C)', 'S (psu)', 'u (m s^{-1})', 'v (m s^{-1})', '\zeta / f', 'KE (m^2 s^{-2})'};
 cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke};
 ax = gobjects(2, 6); cl = cell(2, 6);
 for k = 1:6
@@ -68,7 +68,8 @@ for k = 1:6
         if q == 1
             ax(q, k) = nexttile(tl, k, [2 1]);
             hp = pcolor(ax(q, k), x, y, A{q, k}); hold(ax(q, k), 'on');
-            contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.15 0.15 0.15], 'LineWidth', 0.5);
+            [C, h] = contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
+            if ~isempty(C), clabel(C, h, 'FontSize', S.fs_clabel, 'LabelSpacing', 900); end
             yline(ax(q, k), ym, '--', 'Color', S.gate, 'LineWidth', 1);
             ylim(ax(q, k), [y(1) y(end)]);
             ps_axes(ax(q, k), S, 'ylabel', ternary_(k == 1, 'y (km)', ''), 'title', ttl{k});
@@ -76,8 +77,8 @@ for k = 1:6
         else
             ax(q, k) = nexttile(tl, 12 + k);
             hp = pcolor(ax(q, k), xz, z, A{q, k}); hold(ax(q, k), 'on');
-            [C, h] = contour(ax(q, k), xz, z, sig{2}, lv, 'Color', [0.15 0.15 0.15], 'LineWidth', 0.6);
-            if k == 1 && ~isempty(C), clabel(C, h, 'FontSize', S.fs_small - 4, 'LabelSpacing', 600); end
+            [C, h] = contour(ax(q, k), xz, z, sig{2}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
+            if ~isempty(C), clabel(C, h, 'FontSize', S.fs_clabel, 'LabelSpacing', 600); end
             ylim(ax(q, k), [min(z) - 0.5, 0]);
             ps_axes(ax(q, k), S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''));
         end
@@ -99,17 +100,21 @@ for k = 1:6
 end
 drawnow;
 cw = 0.011 * 1350 * sc / fw * 1.3;                   % bar width, figure units
+for pass = 1:2      % twice: MATLAB moves the last column's bars after the first placing
 for k = 1:6
-    % surface: inside the top-right corner, ticks to the left
+    % surface: inside the top-right corner; ticks and units to the left
     P = ax(1, k).Position; h = P(4) * 0.22;
-    cb(1, k).Position = [P(1) + P(3) - cw - 0.11 * P(3), P(2) + P(4) - h - 0.06 * P(4), cw, h];
+    cb(1, k).Position = [P(1) + P(3) - cw - 0.05 * P(3), P(2) + P(4) - h - 0.05 * P(4), cw, h];
     cb(1, k).YAxisLocation = 'left';
     % transect: inside the bottom-left corner (over the land under the
-    % shoal), ticks to the right, as vishoals_still
-    P = ax(2, k).Position; h = P(4) * 0.42;
-    cb(2, k).Position = [P(1) + 0.04 * P(3), P(2) + 0.06 * P(4), cw, h];
+    % shoal); ticks and units to the right
+    P = ax(2, k).Position; h = P(4) * 0.5;
+    cb(2, k).Position = [P(1) + 0.05 * P(3), P(2) + 0.08 * P(4), cw, h];
     cb(2, k).YAxisLocation = 'right';
 end
+drawnow;
+end
+for k = 1:6, for q = 1:2, ps_cbback(ax(q, k), cb(q, k), S); end, end
 fprintf('pf_reference_still: %s, day %.1f; isopycnals every %.2g kg/m^3\n', lab, td(it), median(diff(lv)));
 name = 'pf_reference_still'; if ~strcmp(lab, c.ref), name = [name '_' lab]; end
 ps_save(f, c, name, S);
@@ -154,7 +159,7 @@ if diff(l) <= 0, l = l + [-1 1] * max(abs(l(1)), 1) * 1e-3; end
 end
 
 function cbstyle_(cb, S, ttl, l, k)
-cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;
+cb.FontSize = S.fs_small; cb.Label.String = ttl; cb.Label.FontSize = S.fs_small;
 d = diff(l); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
 if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m 0 m];     % Ro [-1 1]: m = 1, not 0
 else, t = unique([r(l(1) + 0.05 * d), r(mean(l)), r(l(2) - 0.05 * d)]); end

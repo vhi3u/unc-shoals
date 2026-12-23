@@ -11,7 +11,7 @@ function pf_transport_eke(varargin)
 %                   between the strips (offshore cells, all depths), mSv
 %        'Qs'       steered transport, the peak offshore transport through
 %                   the flank gates (the theory's Q_s), mSv
-%   EKE: shelf mean (x < 47.5 km, between the strips, volume mean), cm^2/s^2.
+%   EKE: shelf mean (x < 47.5 km, between the strips, volume mean), m^2/s^2.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
 % Options: as ps_config, 'Q'.
@@ -39,8 +39,8 @@ for k = 1:ns
     plot(ax, v(ok), E(ok), '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'MarkerEdgeColor', 'none', ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
     ylim(ax, pad_(E(ok))); ax.YAxis(2).Color = S.col_eke;
-    if mod(k, 3) == 0 || k == ns, ylabel(ax, 'shelf EKE (cm^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
-    ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', sw.name);
+    if mod(k, 3) == 0 || k == ns, ylabel(ax, 'Shelf EKE (m^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
+    ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', [upper(sw.name(1)) sw.name(2:end)]);
     ax.YAxis(1).Color = S.col_Q; ax.YAxis(2).Color = S.col_eke;
     xaxis_(ax, sw, v(ok), fs_x);
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
@@ -50,7 +50,7 @@ end
 ax = nexttile(tl); axis(ax, 'off'); hold(ax, 'on');
 h1 = plot(ax, NaN, NaN, '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'LineWidth', S.lw, 'MarkerSize', S.ms);
 h2 = plot(ax, NaN, NaN, '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'LineWidth', S.lw, 'MarkerSize', S.ms);
-legend(ax, [h1 h2], {qlab.(qf), 'shelf EKE (cm^2 s^{-2})'}, 'Location', 'west', 'FontSize', S.fs_text, 'Box', 'off');
+legend(ax, [h1 h2], {qlab.(qf), 'Shelf EKE (m^2 s^{-2})'}, 'Location', 'west', 'FontSize', S.fs_text, 'Box', 'off');
 ps_save(f, c, 'pf_transport_eke', S);
 end
 
@@ -66,7 +66,7 @@ for m = 1:n
     end
     v(m) = ps_value(F.r, sw.key);
     if F.r.free_slip && strcmp(sw.key, 'z0'), v(m) = NaN; end
-    Q(m) = F.(qf); E(m) = F.eke_shelf * 1e4;
+    Q(m) = F.(qf); E(m) = F.eke_shelf;          % m^2/s^2
 end
 end
 

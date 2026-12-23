@@ -16,6 +16,10 @@ S.fs_ax = S.fs; S.fs_lab = S.fs; S.fs_title = S.fs; S.fs_cb = S.fs; S.fs_letter 
 S.fs_text = S.fs;                   % annotations, legends
 S.fs_small = S.fs;                  % contour labels, crowded legends: 18 too (2026-12-20)
 S.lw_box = 0.8; S.lw = 1.8; S.ms = 8;
+S.lw_iso = 1.5;                     % isopycnals (vishoals' were 0.5-0.6; thicker for print, 2026-12-22)
+S.lw_cont = 1.2;                    % streamlines and other contour lines
+S.lw_line = 2.4;                    % line plots of profiles and conversions
+S.fs_clabel = 14;                   % contour labels (inline; 18 crowds the panels)
 S.land = [0.9 0.9 0.9];
 S.sand = [0.87 0.78 0.60];         % land in the bathymetry figures
 S.sand_dark = [0.66 0.55 0.38];    % its cut faces

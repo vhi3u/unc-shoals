@@ -4,7 +4,7 @@ function pf_surface_eke(varargin)
 % Layout as pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep (Z_s, L_s),
 % one map per run, of the surface EKE rebuilt over c.span,
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
-% at the top level (cm^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared
+% at the top level (m^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared
 % scale. Right column: its alongshore profile, the mean over x < 47.5 km
 % (the shelf), against y; cape-only twins gray dashed.
 % 'scale': 'linear' (default) or 'log' (log10 colour scale, 'decades' below
@@ -25,13 +25,13 @@ for k = 1:numel(sw)
 end
 have = F(~cellfun(@isempty, F));
 if isempty(have), error('pf_surface_eke: no run of the bathymetry sweeps could be read'); end
-allE = cell2mat(cellfun(@(q) q.eke_s(isfinite(q.eke_s)), have(:), 'UniformOutput', false)) * 1e4;
+allE = cell2mat(cellfun(@(q) q.eke_s(isfinite(q.eke_s)), have(:), 'UniformOutput', false));   % m^2/s^2
 top = prctile(allE, 99.5);
 if islog, cl = [log10(top) - o.decades, log10(top)]; else, cl = [0 top]; end
 tr = @(E) ternary_(islog, log10(max(E, 10 ^ cl(1))), E);
 
-o = struct('map', @(q) tr(q.eke_s * 1e4), 'cmap', S.ke, 'clim', cl, 'cbtitle', '(cm^2 s^{-2})', ...
-           'prof', @prof_, 'ylabel', 'shelf EKE (cm^2 s^{-2})', 'title', 'shelf mean', 'logy', islog);
+o = struct('map', @(q) tr(q.eke_s), 'cmap', S.ke, 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', ...
+           'prof', @prof_, 'ylabel', 'Shelf EKE (m^2 s^{-2})', 'title', 'Shelf mean', 'logy', islog);
 if islog
     tk = ceil(cl(1)):floor(cl(2)); o.cbticks = tk;
     o.cbticklabels = arrayfun(@(e) sprintf('10^{%d}', e), tk, 'UniformOutput', false);
@@ -42,7 +42,7 @@ end
 
 function p = prof_(q)
 ix = q.x < q.r.x_line;
-p = mean(q.eke_s(ix, :), 1, 'omitnan') * 1e4;
+p = mean(q.eke_s(ix, :), 1, 'omitnan');
 end
 
 function q = try_(c, label)

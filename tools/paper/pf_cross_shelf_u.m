@@ -27,9 +27,9 @@ for k = 1:numel(sw)
 end
 have = F(~cellfun(@isempty, F));
 if isempty(have), error('pf_cross_shelf_u: no run of the bathymetry sweeps could be read'); end
-cl = prctile(abs(cell2mat(cellfun(@(q) q.ubar(isfinite(q.ubar)), have(:), 'UniformOutput', false))), 99.5) * 100;
+cl = prctile(abs(cell2mat(cellfun(@(q) q.ubar(isfinite(q.ubar)), have(:), 'UniformOutput', false))), 99.5);   % m/s
 
-o = struct('map', @(q) 100 * q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', '(cm s^{-1})', ...
+o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', ...
            'prof', @(q) prof_(q, ip.Results.x_line), 'ylabel', '\int u dz (m^2 s^{-1})', ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);

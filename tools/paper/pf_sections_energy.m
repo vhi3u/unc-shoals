@@ -7,7 +7,7 @@ function pf_sections_energy(varargin)
 % y0 = 60 km and its wake, to the outflow strip). From ps_energy.
 %   top     alongshore velocity v (cm/s), sigma_0 contours (kg/m^3); one
 %           colour scale for all columns
-%   bottom  depth-integrated conversions to eddy kinetic energy (mW/m^2) against x:
+%   bottom  depth-integrated conversions to eddy kinetic energy (W/m^2) against x:
 %           C_BT barotropic, -rho0 int <u_h'u_h'> : grad_h u_h dz (blue)
 %           C_BC baroclinic, rho0 int <w'b'> dz (red); > 0 feeds the eddies.
 %           Shared y limits.
@@ -27,8 +27,7 @@ c = ps_config(varargin{:}); S = ps_style();
 if isempty(o.runs)
     if c.legacy, o.runs = {'PS_R', 'PS_Wp02', 'PS_Wm02', 'PS_cape'};
     else
-        w = c.sweeps(strcmp({c.sweeps.key}, 'tau')); o.runs = {c.ref};
-        if ~isempty(w), o.runs = [o.runs, flip(setdiff(w.labels, {c.ref}, 'stable'))]; end
+        o.runs = [{c.ref}, wind_pair_(c)];        % the reference, then upwelling and downwelling at |tau| 0.02
     end
 end
 if isempty(o.yband), if c.legacy, o.yband = [60 140]; else, o.yband = [40 130]; end, end
@@ -51,11 +50,11 @@ if n == 0, error('pf_sections_energy: none of the runs could be read'); end
 
 vm = 0; cm = 0; sg = [];
 for k = 1:n
-    vm = max(vm, prctile(abs(100 * E{k}.v(E{k}.wet)), 99.5));
-    cm = max([cm; abs(1e3 * [E{k}.CBT; E{k}.CBC])]);
+    vm = max(vm, prctile(abs(E{k}.v(E{k}.wet)), 99.5));
+    cm = max([cm; abs([E{k}.CBT; E{k}.CBC])]);
     sg = [sg; E{k}.sig(E{k}.wet)]; %#ok<AGROW>
 end
-vm = max(vm, 1e-3); cm = 1.1 * max(cm, 1e-6);
+vm = max(vm, 1e-5); cm = 1.1 * max(cm, 1e-9);
 lv = levels_(sg, o.rho_step);
 zmin = min(cellfun(@(e) min(e.z(any(e.wet, 1))), E)) - 0.5;
 
@@ -64,10 +63,10 @@ tl = tiledlayout(f, 2, n, 'TileSpacing', 'compact', 'Padding', 'compact');
 for k = 1:n
     e = E{k}; x = e.x / 1e3;
     ax = nexttile(tl, k); hold(ax, 'on');
-    V = 100 * e.v'; V(~e.wet') = NaN;
+    V = e.v'; V(~e.wet') = NaN;                                 % m/s
     hp = pcolor(ax, x, e.z, V); set(hp, 'EdgeColor', 'none');
     Sg = e.sig'; Sg(~e.wet') = NaN;
-    [C, h] = contour(ax, x, e.z, Sg, lv, 'Color', [0.15 0.15 0.15], 'LineWidth', 0.8);
+    [C, h] = contour(ax, x, e.z, Sg, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
     if ~isempty(C), clabel(C, h, 'FontSize', S.fs_small, 'LabelSpacing', 500); end
     xline(ax, e.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
     colormap(ax, S.balance); clim(ax, [-vm vm]);
@@ -78,33 +77,49 @@ for k = 1:n
     if k > 1, set(ax, 'YTickLabel', []); end
     if k == n
         cb = colorbar(ax); cb.Layout.Tile = 'east';
-        cb.Label.String = 'v (cm s^{-1})'; cb.FontSize = S.fs; cb.Label.FontSize = S.fs;
+        cb.Label.String = 'v (m s^{-1})'; cb.FontSize = S.fs; cb.Label.FontSize = S.fs;
     end
 
     ax = nexttile(tl, n + k); hold(ax, 'on');
     yline(ax, 0, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8);
-    h1 = plot(ax, x, 1e3 * e.CBT, '-', 'Color', S.col_Q, 'LineWidth', S.lw);
-    h2 = plot(ax, x, 1e3 * e.CBC, '-', 'Color', S.col_eke, 'LineWidth', S.lw);
+    h1 = plot(ax, x, e.CBT, '-', 'Color', S.col_Q, 'LineWidth', S.lw_line);        % W/m^2
+    h2 = plot(ax, x, e.CBC, '-', 'Color', S.col_eke, 'LineWidth', S.lw_line);
     xline(ax, e.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
     xlim(ax, [0 c.Xmax]); ylim(ax, [-cm cm]);
-    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'conversion (mW m^{-2})', ''));
+    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'Conversion (W m^{-2})', ''));
+    ax.YAxis.Exponent = floor(log10(cm));
     if k > 1, set(ax, 'YTickLabel', []); end
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12);
     if k == 1, legend(ax, [h1 h2], {'C_{BT}', 'C_{BC}'}, 'Location', 'best', 'FontSize', S.fs_small); end
 end
-fprintf('pf_sections_energy: y %g-%g km, days %g-%g; v to +-%.2g cm/s; isopycnals every %.2g kg/m^3\n', ...
+fprintf('pf_sections_energy: y %g-%g km, days %g-%g; v to +-%.2g m/s; isopycnals every %.2g kg/m^3\n', ...
         yb, c.span, vm, median(diff(lv)));
 ps_save(f, c, 'pf_sections_energy', S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
 function s = name_(r)
-if r.iscape, s = 'cape only';
-elseif r.tau > 0, s = sprintf('upwelling, \\tau = %g', r.tau);
-elseif r.tau < 0, s = sprintf('downwelling, \\tau = %g', r.tau);
-else, s = 'reference';
+if r.iscape, s = 'Cape only';
+elseif r.tau > 0, s = sprintf('Upwelling, \\tau = %g N m^{-2}', r.tau);
+elseif r.tau < 0, s = sprintf('Downwelling, \\tau = %g N m^{-2}', r.tau);
+else, s = 'Reference';
 end
 end
+
+function L = wind_pair_(c)
+% the upwelling and downwelling runs at |tau| = 0.02 N/m^2 (else the strongest of each sign)
+L = {}; if ~isfile(c.toml), return; end
+w = c.sweeps(strcmp({c.sweeps.key}, 'tau')); if isempty(w), return; end
+T = read_sweep_table(c.toml); lab = {T.run_label};
+tau = arrayfun(@(k) getf_(T(find(strcmp(lab, w.labels{k}), 1))), 1:numel(w.labels));
+for sg = [1 -1]
+    i = find(sign(tau) == sg); if isempty(i), continue; end
+    [~, j] = min(abs(abs(tau(i)) - 0.02) - 1e-6 * abs(tau(i)));
+    L{end + 1} = w.labels{i(j)}; %#ok<AGROW>
+end
+end
+
+function v = getf_(r), if isfield(r, 'wind_stress'), v = r.wind_stress; else, v = 0; end, end
 
 function lv = levels_(s, st)
 s = s(isfinite(s)); if isempty(s), lv = []; return; end

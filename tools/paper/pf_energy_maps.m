@@ -8,7 +8,7 @@ function pf_energy_maps(varargin)
 %                        model's b, bb averages: runs from 2026-12-14 on), J/m^2,
 %                        pmkmp 'swtth', one scale per row (0 to the 99.5th
 %                        percentile over the row's runs)
-%   pf_conversion_maps   rows C_BT, C_BC (mW/m^2), cmocean 'balance', one
+%   pf_conversion_maps   rows C_BT, C_BC (W/m^2), cmocean 'balance', one
 %                        symmetric scale for both rows (the 99th percentile of
 %                        |C|), so the two conversions compare directly
 % The files end in the sweep's name, pf_conversion_maps_<cluster>.png, and in
@@ -64,7 +64,7 @@ ps_save(f, c, ['pf_energy_maps' tag], S);
 
 % ── conversions ──────────────────────────────────────────────────────────
 lab = struct('CBT', 'C_{BT}', 'CBC', 'C_{BC}');
-f = grid_(c, S, M, {'CBT', 'CBC'}, lab, 'mW m^{-2}', S.balance, @(m, q) 1e3 * m.(q), 'div');
+f = grid_(c, S, M, {'CBT', 'CBC'}, lab, 'W m^{-2}', S.balance, @(m, q) m.(q), 'div');
 ps_save(f, c, ['pf_conversion_maps' tag], S);
 end
 
@@ -99,6 +99,7 @@ for i = 1:nr
         if k == n
             cb = colorbar(ax); cb.FontSize = S.fs;
             cb.Label.String = sprintf('%s (%s)', lab.(q), unit); cb.Label.FontSize = S.fs;
+            if max(abs(cl)) < 0.01, cb.Ruler.Exponent = floor(log10(max(abs(cl)))); end
         end
     end
 end

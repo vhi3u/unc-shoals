@@ -7,11 +7,14 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 % sit as the 14-pt ones did there.
 %   maps    o.map(q) (nx x ny, NaN on land) for F{k, 1:3}; one colour scale,
 %           o.cmap and o.clim; the colorbar inside the bottom-right corner of
-%           each row's last map, units o.cbtitle on top, three ticks (or
-%           o.cbticks / o.cbticklabels); the gate x = x_line dashed.
+%           each row's last map on a white backing (ps_cbback), units o.cbtitle
+%           along the bar, three ticks (or o.cbticks / o.cbticklabels), a
+%           x10^n exponent for small values; the gate x = x_line dashed.
 %   line    o.prof(q) against y (km) for the row's runs (S.seq colours, PS_R
 %           black) and the cape-only twin (S.cape, dashed); y-axis on the
 %           right, labelled o.ylabel; o.logy for a log axis; legend below.
+%           With o.side, a function [h, names] = o.side(ax, Frow, colours, S, key)
+%           draws the panel instead (its own x and labels; legend below).
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw); sc = S.fs / 14;
@@ -47,13 +50,24 @@ for k = 1:nr
         cw = 0.018 * 1350 / fw * sc; ch = P(4) * 0.28;
         cb.Position = [P(1) + P(3) - cw - 0.02 * P(3) - 0.004, P(2) + 0.03 * P(4), cw, ch];
         cb.YAxisLocation = 'left'; cb.FontSize = S.fs_small;
-        cb.Title.String = o.cbtitle; cb.Title.FontSize = S.fs_small;
+        cb.Label.String = o.cbtitle; cb.Label.FontSize = S.fs_small;
         if isfield(o, 'cbticks') && ~isempty(o.cbticks)
             cb.Ticks = o.cbticks;
             if isfield(o, 'cbticklabels'), cb.TickLabels = o.cbticklabels; end
         else
             cb.Ticks = three_ticks_(o.clim);
         end
+        mx = max(abs(o.clim));
+        if ~(isfield(o, 'cbticklabels') && ~isempty(o.cbticklabels)) && mx > 0 && mx < 0.01
+            cb.Ruler.Exponent = floor(log10(mx));       % x10^n above the bar
+        end
+    end
+end
+drawnow;
+for k = 1:nr
+    if isgraphics(maps(k, 3)) && ~strcmp(maps(k, 3).Visible, 'off')
+        cbk = findobj(f, 'Type', 'ColorBar'); cbk = cbk(arrayfun(@(b) isequal(b.Axes, maps(k, 3)), cbk));
+        if ~isempty(cbk), ps_cbback(maps(k, 3), cbk(1), S); end
     end
 end
 
@@ -65,16 +79,25 @@ for k = 1:nr
     ax = axes(f, 'Position', [P(1) + (P(3) * fw - lab - side) / 2 / fw, T(2) + T(4) - side / fh, side / fw, side / fh]);
     hold(ax, 'on');
     col = S.seq(3); hl = gobjects(0); nm = {};
+    if isfield(o, 'side')
+        [hl, nm] = o.side(ax, F(k, :), col, S, sw(k).key);
+        ps_axes(ax, S, 'xlabel', o.side_xlabel, 'ylabel', o.ylabel, 'title', o.title);
+        set(ax, 'YAxisLocation', 'right', 'XGrid', 'on', 'YGrid', 'on', 'GridAlpha', 0.12);
+        lg = legend(ax, hl, nm, 'Location', 'none', 'FontSize', S.fs_small, 'Box', 'off');
+        lg.Units = 'normalized'; A = ax.Position; L = lg.Position;
+        lg.Position = [A(1) + A(3) / 2 - L(3) / 2, A(2) - 0.085 * sc * 700 / fh - L(4), L(3), L(4)];
+        continue
+    end
     for m = 1:3
         q = F{k, m}; if isempty(q), continue; end
-        cc = col(m, :); lw = S.lw; if strcmp(q.label, c.ref), cc = S.ref; lw = 2.4; end
+        cc = col(m, :); lw = S.lw_line; if strcmp(q.label, c.ref), cc = S.ref; lw = S.lw_line + 0.6; end
         [~, s] = ps_value(q.r, sw(k).key);
         hl(end + 1) = plot(ax, q.y / 1e3, o.prof(q), '-', 'Color', cc, 'LineWidth', lw); nm{end + 1} = s; %#ok<AGROW>
     end
     it = find(~cellfun(@isempty, TW(k, :)), 1);        % none: no cape-only twin in this sweep
     if ~isempty(it)
         t = TW{k, it};
-        hl(end + 1) = plot(ax, t.y / 1e3, o.prof(t), '--', 'Color', S.cape, 'LineWidth', 1.6); nm{end + 1} = 'cape only';
+        hl(end + 1) = plot(ax, t.y / 1e3, o.prof(t), '--', 'Color', S.cape, 'LineWidth', S.lw_line); nm{end + 1} = 'Cape only';
     end
     if isfield(o, 'logy') && o.logy, set(ax, 'YScale', 'log'); else, yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off'); end
     q = F{k, find(~cellfun(@isempty, F(k, :)), 1)};
