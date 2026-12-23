@@ -71,8 +71,9 @@ for k = 1:nr
         [~, s] = ps_value(q.r, sw(k).key);
         hl(end + 1) = plot(ax, q.y / 1e3, o.prof(q), '-', 'Color', cc, 'LineWidth', lw); nm{end + 1} = s; %#ok<AGROW>
     end
-    t = TW{k, find(~cellfun(@isempty, TW(k, :)), 1)};
-    if ~isempty(t)
+    it = find(~cellfun(@isempty, TW(k, :)), 1);        % none: no cape-only twin in this sweep
+    if ~isempty(it)
+        t = TW{k, it};
         hl(end + 1) = plot(ax, t.y / 1e3, o.prof(t), '--', 'Color', S.cape, 'LineWidth', 1.6); nm{end + 1} = 'cape only';
     end
     if isfield(o, 'logy') && o.logy, set(ax, 'YScale', 'log'); else, yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off'); end
