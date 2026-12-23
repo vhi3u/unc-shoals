@@ -78,6 +78,7 @@ n = numel(labs);
 nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
+[xxp, xxm, Qsp, Qsm, Qsb, QEk] = deal(nan_);
 ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
@@ -120,6 +121,15 @@ for k = 1:n
     % full-width surface fields and the north boundary row
     try, SF{k} = surface_(c, r, labs{k}); catch err, fprintf('explore_eke_pathways: %s no surface fields (%s)\n', labs{k}, err.message); end
     ekb(k) = mean(F.eke_b(okb)); sbb(k) = mean(F.sb(okb));
+    % steering (steering_test's rule on the cached depths): the ridge is a wall
+    % inshore of the first x where 1 - h_ridge / H <= eps; Q_s,pred = Q_up(x_x)
+    jr = find(F.y >= r.y0 - r.b & F.y <= r.y0 + r.b); [~, jup] = min(abs(F.y - (c.strip + 1) * 1e3));
+    Hx = F.h(:, jup); Hx(~isfinite(Hx)) = 0; hr = min(F.h(:, jr), [], 2); hr(~isfinite(hr)) = 0;
+    ep = min(c.eps * r.v0 / 0.075, 0.99);
+    ix_ = find((1 - hr ./ max(Hx, 1e-3)) <= ep & Hx > 0.5, 1);
+    if isempty(ix_), xxp(k) = F.x(end); else, xxp(k) = F.x(ix_); end
+    Qsp(k) = interp1(F.X, F.Qup, min(xxp(k), F.X(end)), 'linear', NaN);
+    Qsm(k) = F.Qs; xxm(k) = F.xx; Qsb(k) = F.Qsb_off; QEk(k) = F.QEk;
     dcr(k) = -r.Zs / -r.Zsh;
     al = 0; if r.Ls_km > 0, al = (-r.Zsh + r.Zs) / (r.Ls_km * 1e3); end
     sB(k) = al * sqrt(M.N0sq) / f0;
@@ -134,6 +144,7 @@ H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = p
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
 Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = pick(trd);
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
+xxp = pick(xxp); xxm = pick(xxm); Qsp = pick(Qsp); Qsm = pick(Qsm); Qsb = pick(Qsb); QEk = pick(QEk);
 if n == 0, error('explore_eke_pathways: no runs'); end
 
 % ── budget and closures ─────────────────────────────────────────────────
@@ -185,6 +196,27 @@ report3_(T);
 report4_(T, BX, ytops, c);
 report5_(T, SF);
 
+% ── THEORY AGAINST MODEL (Zhao et al. Fig. 11 analogue) ─────────────────
+% EKE_th = (C_BC,th + C_BT,th) / lambda_th, every term a closure:
+%   C_BC,th  = a d^m f MAPE + gamma_up max(P_w, 0) + gamma_dn min(P_w, 0)
+%              (efficiency fit on the unforced runs; gammas: the wind runs'
+%              residual against P_w, least squares through 0, each sign)
+%   C_BT,th  = C_BC,th (1 - phi_bar) / phi_bar   (a fixed pathway fraction,
+%              the median phi: no barotropic closure yet)
+%   lambda_th = 2 C_d s_b eps_b / H        drag on the bottom eddies, eps_b the
+%                                          median EKE_b H / EKE
+%             + c_out |Vbar| / L_box       export by the mean flow
+%             + lambda_int                 interior loss, median residual of the
+%                                          unforced runs
+% Transport: Q_sb,off = Q_s,pred + |Q_Ek| + Q_eddy
+%   Q_s,pred  Q_up at the predicted crossing point (eps = c.eps v0 / 0.075)
+%   |Q_Ek|    |tau| L / (rho0 f): surface offshore under upwelling, bottom
+%             offshore under downwelling; Q_sb,off counts offshore cells only
+%   Q_eddy    Zhao Eq. 5, 1.1 f L Ld_0 (EKE_th / H) / g'_0
+Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
+             gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, fe.d.p);
+for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
+
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
 fg = figure('Color', 'w', 'Position', [40 40 1900 1250], 'Visible', 'off');
@@ -215,6 +247,74 @@ ps_scatter(ax, T, phi_p, phi, S, c, '\phi, closures', '\phi = C_{BC} / (C_{BC} +
 xlim(ax, [0 1]); ylim(ax, [0 1]);
 ps_save(fg, c, 'explore_eke_pathways', S);
 fig_y_(T, SF, c, S);
+fig_th_(T, Th, c, S);
+end
+
+function Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
+                      gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, pd)
+d = 86400; un = tau == 0;
+res = CBC - eff_d .* f0 .* MAPE;
+lsq = @(m) ternary_(any(m), sum(Pw(m) .* res(m)) / sum(Pw(m) .^ 2), 0);
+g_up = lsq(tau > 0 & isfinite(res)); g_dn = lsq(tau < 0 & isfinite(res));
+Cbc = eff_d .* f0 .* MAPE + g_up * max(Pw, 0) + g_dn * min(Pw, 0);
+pb = median(phi(phi > 0 & phi <= 1), 'omitnan');
+Cbt = Cbc * (1 - pb) / pb;
+eb = median(ekb .* H ./ T.EKE, 'omitnan');
+l_bot = 2 * Cd .* sbb * eb ./ H;
+c_out = slope0_(abs(Vb) ./ Lb, lam_flux); l_ex = c_out * abs(Vb) ./ Lb;
+l_int = max(median(lam_res(un), 'omitnan'), 0);
+lam = l_bot + l_ex + l_int;
+E = (Cbc + Cbt) ./ lam;
+Ld0 = sqrt(gp0 .* H0) / f0; ce = 1.1;
+Qe = ce * f0 * Lb .* Ld0 .* (E ./ H) ./ gp0 / 1e3;
+Qe_m = ce * f0 * Lb .* Ld0 .* (T.EKE ./ H) ./ gp0 / 1e3;
+Qth = Qsp + abs(QEk) + Qe;
+m = sqrt(T.EKE ./ H);
+Th.R2 = r2_(sqrt(E ./ H), m); Th.R2q = r2_(Qth, Qsb);
+Th.par = struct('g_up', g_up, 'g_dn', g_dn, 'phi_bar', pb, 'eps_b', eb, 'c_out', c_out, 'l_int', l_int);
+Th.col = struct('eke_th', E, 'CBC_th', Cbc, 'CBT_th', Cbt, 'lam_th_all', lam, 'xx_pred', xxp, 'xx_meas', xxm, ...
+                'Qs_pred', Qsp, 'Qs_meas', Qsm, 'Qsb_off', Qsb, 'QEk', QEk, 'Qeddy_th', Qe, 'Q_th', Qth);
+% which piece costs the most: swap one diagnosed term back in at a time
+Ed_src = (CBC + CBT) ./ lam;                   % diagnosed sources, theory losses
+Ed_lam = (Cbc + Cbt) ./ lam_diag;              % theory sources, diagnosed loss rate
+Ed_bt = (Cbc + CBT) ./ lam;                    % diagnosed C_BT only
+fprintf('\n  THEORY AGAINST MODEL (Zhao Fig. 11 analogue)\n');
+fprintf('  constants: a %.3g, m %.2f (efficiency); gamma_up %.3g, gamma_dn %.3g; phi_bar %.2f; eps_b %.3f; c_out %.2f; lambda_int %.3f day^-1\n', ...
+    exp(pd(1)), pd(2), g_up, g_dn, pb, eb, c_out, d * l_int);
+fprintf('  sqrt(EKE / H): R^2 %.2f, rms log10 error %.2f\n', Th.R2, rmsl_(E, T.EKE));
+fprintf('    with the diagnosed C_BC + C_BT:  R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_src ./ H), m), rmsl_(Ed_src, T.EKE));
+fprintf('    with the diagnosed C_BT only:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_bt ./ H), m), rmsl_(Ed_bt, T.EKE));
+fprintf('    with the diagnosed loss rate:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_lam ./ H), m), rmsl_(Ed_lam, T.EKE));
+fprintf('  Q_sb,off: R^2 %.2f (Q_s,pred + |Q_Ek| + Q_eddy); with the measured Q_s: R^2 %.2f\n', Th.R2q, ...
+    r2_(Qsm + abs(QEk) + Qe, Qsb));
+fprintf('  %-34s %7s %8s %8s | %7s %7s %7s %7s | %7s %7s %6s %6s %6s %7s\n', 'run', 'tau', 'EKE', 'EKE_th', ...
+    'bot', 'export', 'int', 'diag', 'Qsb_off', 'Q_th', 'Qs', 'Qs_prd', 'QEk', 'Qeddy');
+for k = 1:height(T)
+    fprintf('  %-34s %7.3f %8.2e %8.2e | %7.3f %7.3f %7.3f %7.3f | %7.1f %7.1f %6.1f %6.1f %6.1f %7.2f\n', T.run{k}, tau(k), ...
+        T.EKE(k), E(k), d * l_bot(k), d * l_ex(k), d * l_int, d * lam_diag(k), Qsb(k), Qth(k), Qsm(k), Qsp(k), QEk(k), Qe(k));
+end
+fprintf('  (EKE m^3 s^-2, depth integrated; rates day^-1; Q mSv. x_x measured / predicted, km:%s)\n', ...
+    sprintf(' %.1f/%.1f', [xxm(:)' / 1e3; xxp(:)' / 1e3]));
+end
+
+function fig_th_(T, Th, c, S)
+fg = figure('Color', 'w', 'Position', [40 40 1500 720], 'Visible', 'off');
+tl = tiledlayout(fg, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+ax = nexttile(tl);
+ps_scatter(ax, T, sqrt(T.eke_th ./ T.H), sqrt(T.EKE ./ T.H), S, c, 'Theory \surdEKE (m s^{-1})', ...
+           'Model \surdEKE (m s^{-1})', 'Eddy Kinetic Energy', 'legend', true);
+lg = findobj(fg, 'Type', 'Legend'); if ~isempty(lg), set(lg, 'Location', 'southeast'); end
+text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2), 'Units', 'normalized', 'FontSize', S.fs);
+ax = nexttile(tl);
+ps_scatter(ax, T, T.Q_th, T.Qsb_off, S, c, 'Q_{s,pred} + |Q_{Ek}| + Q_{eddy} (mSv)', ...
+           'Model Q_{sb,off} (mSv)', 'Offshore Transport');
+text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2q), 'Units', 'normalized', 'FontSize', S.fs);
+ps_save(fg, c, 'explore_eke_theory', S);
+end
+
+function v = r2_(p, m)
+ok = isfinite(p) & isfinite(m); p = p(ok); m = m(ok);
+v = 1 - sum((m - p) .^ 2) / sum((m - mean(m)) .^ 2);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
