@@ -5,7 +5,8 @@ function pf_surface_eke(varargin)
 % one map per run, of the surface EKE rebuilt over c.span,
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
 % at the top level (m^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared
-% scale. Right column: its alongshore profile, the mean over x < 47.5 km
+% scale; its colorbar outside, right of each row's last map, as pf_cross_shelf_u
+% (the same layout, so the same figure size). Right column: its alongshore profile, the mean over x < 47.5 km
 % (the shelf), against y; cape-only twins gray dashed.
 % 'scale': 'linear' (default) or 'log' (log10 colour scale, 'decades' below
 % the shared 99.5th percentile, default 3).
@@ -30,7 +31,7 @@ top = prctile(allE, 99.5);
 if islog, cl = [log10(top) - o.decades, log10(top)]; else, cl = [0 top]; end
 tr = @(E) ternary_(islog, log10(max(E, 10 ^ cl(1))), E);
 
-o = struct('map', @(q) tr(q.eke_s), 'cmap', S.ke, 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', ...
+o = struct('map', @(q) tr(q.eke_s), 'cmap', S.ke, 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', 'cb_out', true, ...
            'prof', @prof_, 'ylabel', 'Shelf EKE (m^2 s^{-2})', 'title', 'Shelf mean', 'logy', islog);
 if islog
     tk = ceil(cl(1)):floor(cl(2)); o.cbticks = tk;
