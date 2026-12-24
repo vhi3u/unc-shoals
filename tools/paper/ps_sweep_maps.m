@@ -14,6 +14,12 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           right, labelled o.ylabel; o.logy for a log axis; legend below.
 %           With o.side, a function [h, names] = o.side(ax, Frow, colours, S, key)
 %           draws the panel instead (its own x and labels; legend below).
+%           o.prof2, o.ylabel2: a second plot of the same kind under the first,
+%           its bottom level with the maps (x labels only on the last row's
+%           lower plot, as the maps).
+%           o.lcol (rows: the colours of the runs other than PS_R, in order),
+%           o.lcol_ref (PS_R's); o.leg_in: the legend in the (upper) plot's
+%           top-right corner instead of below.
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw);
@@ -75,8 +81,8 @@ for k = 1:nr
     P = pos(k, 4) .* [L.fw L.fh L.fw L.fh];
     ax = axes(f, 'Position', L.px(P(1), P(2) + P(4) - side, side, side));
     hold(ax, 'on');
-    col = S.seq(3); hl = gobjects(0); nm = {};
     if isfield(o, 'side')
+        col = S.seq(3);
         [hl, nm] = o.side(ax, F(k, :), col, S, sw(k).key);
         ps_axes(ax, S, 'xlabel', o.side_xlabel, 'ylabel', o.ylabel, 'title', o.title);
         set(ax, 'YAxisLocation', 'right', 'XGrid', 'on', 'YGrid', 'on', 'GridAlpha', 0.12);
@@ -85,27 +91,51 @@ for k = 1:nr
         lg.Position = [A(1) + A(3) / 2 - G(3) / 2, A(2) - 110 / L.fh - G(4), G(3), G(4)];
         continue
     end
-    for m = 1:3
-        q = F{k, m}; if isempty(q), continue; end
-        cc = col(m, :); lw = S.lw_line; if strcmp(q.label, c.ref), cc = S.ref; lw = S.lw_line + 0.6; end
-        [~, s] = ps_value(q.r, sw(k).key);
-        hl(end + 1) = plot(ax, q.y / 1e3, o.prof(q), '-', 'Color', cc, 'LineWidth', lw); nm{end + 1} = s; %#ok<AGROW>
+    two = isfield(o, 'prof2');
+    [hl, nm] = lines_(ax, c, S, sw(k), F(k, :), TW(k, :), o, o.prof, o.ylabel, o.title, ~two);
+    if two                                             % the second plot under the first, bottom level with the maps
+        ax2 = axes(f, 'Position', L.px(P(1), P(2), side, side)); hold(ax2, 'on');
+        lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, '', k == nr);   % x labels on the last row only, as the maps
     end
-    it = find(~cellfun(@isempty, TW(k, :)), 1);        % none: no cape-only twin in this sweep
-    if ~isempty(it)
-        t = TW{k, it};
-        hl(end + 1) = plot(ax, t.y / 1e3, o.prof(t), '--', 'Color', S.cape, 'LineWidth', S.lw_line); nm{end + 1} = 'Cape only';
+    if isfield(o, 'leg_in') && o.leg_in
+        legend(ax, hl, nm, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
+    else
+        lg = legend(ax, hl, nm, 'Location', 'none', 'FontSize', S.fs_small, 'Box', 'off');
+        lg.Units = 'normalized'; A = ax.Position; if two, A = ax2.Position; end
+        G = lg.Position; lg.Position = [A(1) + A(3) / 2 - G(3) / 2, A(2) - 110 / L.fh - G(4), G(3), G(4)];
     end
-    if isfield(o, 'logy') && o.logy, set(ax, 'YScale', 'log'); else, yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off'); end
-    q = F{k, find(~cellfun(@isempty, F(k, :)), 1)};
-    xline(ax, q.r.y0 / 1e3, ':', 'Color', [0.4 0.4 0.4], 'HandleVisibility', 'off');
-    xlim(ax, [c.strip, q.r.Ly / 1e3 - c.strip]);
-    ps_axes(ax, S, 'xlabel', 'y (km)', 'ylabel', o.ylabel, 'title', o.title);
-    set(ax, 'YAxisLocation', 'right', 'XGrid', 'on', 'YGrid', 'on', 'GridAlpha', 0.12);
-    lg = legend(ax, hl, nm, 'Location', 'none', 'FontSize', S.fs_small, 'Box', 'off');
-    lg.Units = 'normalized'; A = ax.Position; G = lg.Position;
-    lg.Position = [A(1) + A(3) / 2 - G(3) / 2, A(2) - 110 / L.fh - G(4), G(3), G(4)];
 end
+end
+
+function [hl, nm] = lines_(ax, c, S, sw, Frow, TWrow, o, prof, ylab, ttl, xlab)
+% one line plot: prof(q) against y for the row's runs and the cape-only twin
+col = S.seq(3); hl = gobjects(0); nm = {}; j = 0;
+for m = 1:3
+    q = Frow{m}; if isempty(q), continue; end
+    lw = S.lw_line;
+    if strcmp(q.label, c.ref)
+        cc = S.ref; lw = S.lw_line + 0.6; if isfield(o, 'lcol_ref'), cc = o.lcol_ref; end
+    elseif isfield(o, 'lcol')
+        j = j + 1; cc = o.lcol(min(j, size(o.lcol, 1)), :);
+    else
+        cc = col(m, :);
+    end
+    [~, s] = ps_value(q.r, sw.key);
+    hl(end + 1) = plot(ax, q.y / 1e3, prof(q), '-', 'Color', cc, 'LineWidth', lw); nm{end + 1} = s; %#ok<AGROW>
+end
+it = find(~cellfun(@isempty, TWrow), 1);           % none: no cape-only twin in this sweep
+if ~isempty(it)
+    t = TWrow{it};
+    hl(end + 1) = plot(ax, t.y / 1e3, prof(t), '--', 'Color', S.cape, 'LineWidth', S.lw_line); nm{end + 1} = 'Cape only';
+end
+if isfield(o, 'logy') && o.logy, set(ax, 'YScale', 'log'); else, yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'HandleVisibility', 'off'); end
+q = Frow{find(~cellfun(@isempty, Frow), 1)};
+xline(ax, q.r.y0 / 1e3, ':', 'Color', [0.4 0.4 0.4], 'HandleVisibility', 'off');
+xlim(ax, [c.strip, q.r.Ly / 1e3 - c.strip]);
+if xlab, xl = 'y (km)'; else, xl = ''; end
+ps_axes(ax, S, 'xlabel', xl, 'ylabel', ylab, 'title', ttl);
+if ~xlab, ax.XTickLabel = {}; end
+set(ax, 'YAxisLocation', 'right', 'XGrid', 'on', 'YGrid', 'on', 'GridAlpha', 0.12);
 end
 
 function t = three_ticks_(cl)

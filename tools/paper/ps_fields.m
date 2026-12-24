@@ -12,6 +12,7 @@ function F = ps_fields(c, label)
 % Maps (nx x ny, x <= Xmax; NaN on land):
 %   h      wet depth (m, from the wet cells; partial cells ignored)
 %   U, V   depth-integrated u, v (m^2/s);  ubar = U / h
+%   Uoff   depth-integrated offshore part int max(u, 0) dz of the mean u (m^2/s)
 %   psi    recirculation streamfunction int_0^x V dx' (m^3/s), 0 at the coast
 %   eke_s  surface EKE (m^2/s^2);  eke_bar  depth-mean EKE
 %   T_s    surface T;  dT_s  surface T minus the inflow row's at the same x
@@ -46,7 +47,7 @@ cf = fullfile(c.cache, [label '.mat']);
 if ~c.refresh && isfile(cf)
     S = load(cf, 'F');
     if isfield(S.F, 'stamp') && S.F.stamp == r.stamp && isequal(S.F.span, c.span) ...
-            && S.F.Xmax == c.Xmax && S.F.strip == c.strip && isfield(S.F, 'Psi_band')   % older cache: rebuilt (Psi_band needs u in 3-D)
+            && S.F.Xmax == c.Xmax && S.F.strip == c.strip && isfield(S.F, 'Psi_band') && isfield(S.F, 'Uoff')   % older cache: rebuilt (these need u in 3-D)
         F = S.F;
         if ~isfield(F, 'sig_ax')                    % older cache: add the density section
             F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
@@ -82,7 +83,7 @@ F = struct('label', label, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'st
 F.x = r.x(1:nx); F.y = r.y; F.z = r.z; F.dz = r.dz;
 F.h = sum(wet .* dz3, 3);
 land = F.h <= 0;
-F.U = sum(u .* dz3, 3); F.V = sum(v .* dz3, 3);
+F.U = sum(u .* dz3, 3); F.V = sum(v .* dz3, 3); F.Uoff = sum(max(u, 0) .* dz3, 3);
 F.ubar = F.U ./ F.h; F.ubar(land) = NaN;
 F.psi = cumsum(F.V, 1) * r.dx; F.psi(land) = NaN;
 E = 0.5 * max(uu - u .^ 2 + vv - v .^ 2, 0); E(~wet) = 0;
