@@ -79,7 +79,7 @@ nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
 [xxp, xxm, Qsp, Qsm, Qsb, QEk] = deal(nan_);
-[Qbe, Qblk, Qupx, Qmo, Lsk, N0s, esf] = deal(nan_); [Qcum, xrw, Fbx, Ecum, Uz] = deal(cell(n, 1));
+[Qbe, Qblk, Qupx, Qmo, Lsk, N0s, esf, Swk] = deal(nan_); [Qcum, xrw, Fbx, Ecum, Uz] = deal(cell(n, 1));
 ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
@@ -101,6 +101,9 @@ for k = 1:n
     s2 = (dvdx + dudy) .^ 2;
     bf = (F.x(:) <= r.x_line) & (F.y(:)' >= c.strip * 1e3 & F.y(:)' <= r.Ly - c.strip * 1e3);
     okf = bf & isfinite(s2); Sh(k) = sqrt(mean(s2(okf)));
+    % the same shear in the shoal's wake: x <= L_S + 5 km, y0 .. y0 + 30 km
+    wk = (F.x(:) <= r.Ls_km * 1e3 + 5e3) & (F.y(:)' >= r.y0 & F.y(:)' <= r.y0 + 30e3) & isfinite(s2);
+    Swk(k) = sqrt(mean(s2(wk)));
     okv = bf & isfinite(F.V) & F.h > 0; Vb(k) = sum(F.V(okv)) / sum(F.h(okv));
     ub(k) = F.ub; Cd(k) = F.Cd;
     okb = bf & isfinite(F.eke_b) & isfinite(F.sb);
@@ -166,7 +169,7 @@ H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = p
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
 Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = pick(trd);
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
-Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo); Lsk = pick(Lsk); N0s = pick(N0s); esf = pick(esf); Ecum = pick(Ecum); Uz = pick(Uz);
+Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo); Lsk = pick(Lsk); Swk = pick(Swk); N0s = pick(N0s); esf = pick(esf); Ecum = pick(Ecum); Uz = pick(Uz);
 Qcum = pick(Qcum); xrw = pick(xrw); Fbx = pick(Fbx);
 xxp = pick(xxp); xxm = pick(xxm); Qsp = pick(Qsp); Qsm = pick(Qsm); Qsb = pick(Qsb); QEk = pick(QEk);
 if n == 0, error('explore_eke_pathways: no runs'); end
@@ -265,10 +268,12 @@ for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
 Dd = struct('run', {T.run}, 'tau', tau, 'v0', v0, 'H', H, 'Cd', Cd, 'sbb', sbb, 'ekb', ekb, 'Vb', Vb, 'Lb', Lb, ...
             'lam_flux', lam_flux, 'lam_res', lam_res, 'f0', f0, 'MAPE', MAPE, 'CBC', CBC, 'CBT', CBT, 'Pw', Pw, ...
             'phi', phi, 'gp0', gp0, 'H0', H0, 'Qsm', Qsm, 'Qsb', Qsb, 'QEk', QEk, 'Qe_mod', T.Qeddy_mod, 'EKE', EKE, ...
-            'MKE', MKE, 'Sh', Sh, 'd', dcr, 'dlt', 1 - dcr, 'Ls', Lsk, 'W', W, 'N0s', N0s, 'esf', esf, 'rho0', rho0);
+            'MKE', MKE, 'Sh', Sh, 'Swk', Swk, 'd', dcr, 'dlt', 1 - dcr, 'Ls', Lsk, 'W', W, 'N0s', N0s, 'esf', esf, 'rho0', rho0);
 r1 = ps_run(c, labs{1});
 Dd.Qcum = Qcum; Dd.xr = xrw; Dd.Ecum = Ecum; Dd.Uz = Uz; Dd.z = r1.z; Dd.dz = r1.dz;
+Dd.xedge = edges_(Dd);
 framework2_(Dd);
+framework3_(Dd);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -528,18 +533,40 @@ function P = closures_(D, tr, opt)
 %           drawing on the lateral shear at a rate S, moved into the loss rate),
 %           'jet' (C_BT = c v0^3 delta H0 / L_S, parameters only)
 n = numel(D.tau); un = D.tau == 0; f0 = D.f0; P = struct();
-ws = warning('off', 'MATLAB:polyfit:PolyNotUnique'); cw = onCleanup(@() warning(ws));
+ws = warning('off', 'MATLAB:polyfit:PolyNotUnique'); warning('off', 'MATLAB:rankDeficientMatrix'); cw = onCleanup(@() warning(ws));
 ok_ = @(m) m & tr(:);
 % efficiency a d^m
 eff = D.CBC ./ (f0 * D.MAPE); s1 = ok_(un & eff > 0 & D.d > 0);
 pe = polyfit(log(D.d(s1)), log(eff(s1)), 1); effd = exp(pe(2)) * D.d .^ pe(1);
-% steering width L_c
-Lcs = 2:0.5:60; er = nan(size(Lcs));
-for q = 1:numel(Lcs), Q = steer_(D, Lcs(q)); er(q) = rmsl_(Q(tr), D.Qsm(tr)); end
-[~, iq] = min(er); P.Lc = Lcs(iq); P.Qs = steer_(D, P.Lc);
+% steering width L_c: fitted, or each run's coastal-jet edge (opt.lc = 'edge')
+if isfield(opt, 'lc') && strcmp(opt.lc, 'edge')
+    P.Lc = NaN; P.Qs = nan(n, 1);
+    for k = 1:n
+        if ~isempty(D.Qcum{k}) && isfinite(D.xedge(k))
+            P.Qs(k) = D.dlt(k) * interp1(D.xr{k}, D.Qcum{k}, min(D.xedge(k), D.Ls(k)) * 1e3, 'linear', NaN);
+        end
+    end
+else
+    Lcs = 2:0.5:60; er = nan(size(Lcs));
+    for q = 1:numel(Lcs), Q = steer_(D, Lcs(q)); er(q) = rmsl_(Q(tr), D.Qsm(tr)); end
+    [~, iq] = min(er); P.Lc = Lcs(iq); P.Qs = steer_(D, P.Lc);
+end
 % MAPE
 switch opt.mape
     case 'diag', Mp = D.MAPE; P.Cm = NaN;
+    case 'steer0'
+        % M0 + C APE_steer (unforced runs, least squares), and the wind's APE as an
+        % input rate times a residence time: + mu_up max(P_w, 0) + mu_dn min(P_w, 0)
+        raw = nan(n, 1);
+        for k = 1:n
+            if ~isempty(D.Ecum{k}), raw(k) = 0.5 * D.N0s(k) * interp1(D.xr{k}, D.Ecum{k}, D.Ls(k) * 1e3) / D.W(k); end
+        end
+        sm = ok_(un & isfinite(raw) & D.MAPE > 0);
+        cf = [ones(nnz(sm), 1), raw(sm)] \ D.MAPE(sm); P.M0 = cf(1); P.Cm = cf(2);
+        M1 = P.M0 + P.Cm * raw; rw = D.MAPE - M1;
+        lsm = @(m) ternary_(any(m), sum(D.Pw(m) .* rw(m)) / sum(D.Pw(m) .^ 2), 0);
+        P.mu = [lsm(ok_(D.tau > 0 & isfinite(rw))), lsm(ok_(D.tau < 0 & isfinite(rw)))];
+        Mp = max(M1 + P.mu(1) * max(D.Pw, 0) + P.mu(2) * min(D.Pw, 0), 0.05 * P.M0);
     otherwise
         if strcmp(opt.mape, 'steer')
             raw = nan(n, 1);
@@ -556,6 +583,7 @@ P.MAPE = Mp;
 res = D.CBC - effd .* f0 .* Mp;
 lsq = @(m) ternary_(any(m), sum(D.Pw(m) .* res(m)) / sum(D.Pw(m) .^ 2), 0);
 g_up = lsq(ok_(D.tau > 0 & isfinite(res))); g_dn = lsq(ok_(D.tau < 0 & isfinite(res)));
+if isfield(opt, 'gam') && ~opt.gam, g_up = 0; g_dn = 0; end           % the wind only through MAPE
 Cbc = effd .* f0 .* Mp + g_up * max(D.Pw, 0) + g_dn * min(D.Pw, 0);
 % losses
 eb = median(D.ekb(tr) .* D.H(tr) ./ D.EKE(tr), 'omitnan');
@@ -571,6 +599,9 @@ switch opt.cbt
     case 'shear'
         sc = ok_(D.CBT > 0); cs = exp(mean(log(D.CBT(sc) ./ (D.EKE(sc) .* D.Sh(sc)))));
         g = lam - cs * D.Sh; E = Cbc ./ g; E(g <= 0) = NaN; P.cbt = cs;
+    case 'shearwk'
+        sc = ok_(D.CBT > 0); cs = exp(mean(log(D.CBT(sc) ./ (D.EKE(sc) .* D.Swk(sc)))));
+        g = lam - cs * D.Swk; E = Cbc ./ g; E(g <= 0) = NaN; P.cbt = cs;
     case 'jet'
         xj = D.v0 .^ 3 .* D.dlt .* D.H0 ./ (D.Ls * 1e3); sc = ok_(D.CBT > 0);
         cj = exp(mean(log(D.CBT(sc) ./ xj(sc)))); E = (Cbc + cj * xj) ./ lam; P.cbt = cj;
@@ -585,6 +616,79 @@ P.Qm = qm * xm + al * max(D.QEk, 0); P.qm = qm; P.al = al;
 Ld0 = sqrt(D.gp0 .* D.H0) / f0;
 P.Qe = 1.1 * f0 * D.Lb .* Ld0 .* (E ./ D.H) ./ D.gp0 / 1e3;
 P.par = [exp(pe(2)), pe(1), g_up, g_dn, eb, c_out, l_int * 86400, k_w];
+end
+
+function xe = edges_(D)
+% the coastal jet's offshore edge at the inflow row: the minimum of the
+% depth-integrated inflow per unit width between the coastal maximum (x < 30 km)
+% and the main jet's (x > 40 km)
+n = numel(D.tau); xe = nan(n, 1);
+for k = 1:n
+    if isempty(D.Qcum{k}), continue; end
+    x = D.xr{k}(:) / 1e3; q = gradient(D.Qcum{k}(:), x);
+    i1 = find(x >= 1 & x <= 30); i2 = find(x >= 40);
+    if isempty(i1) || isempty(i2), continue; end
+    [~, a] = max(q(i1)); [~, b] = max(q(i2)); a = i1(a); b = i2(b);
+    [~, c] = min(q(a:b)); xe(k) = x(a + c - 1);
+end
+end
+
+function framework3_(D)
+n = numel(D.tau); m = sqrt(D.EKE ./ D.H);
+q2 = @(p, y) sprintf('R^2 %5.2f, rms log10 %4.2f', r2_(p, y), rmsl_(p, y));
+    function [P, L] = both_(opt)
+        P = closures_(D, true(n, 1), opt);
+        L = struct('E', nan(n, 1), 'Qs', nan(n, 1), 'Qm', nan(n, 1), 'Qe', nan(n, 1), 'MAPE', nan(n, 1));
+        for j = 1:n
+            tr = true(n, 1); tr(j) = false;
+            try
+                Pj = closures_(D, tr, opt);
+                L.E(j) = Pj.E(j); L.Qs(j) = Pj.Qs(j); L.Qm(j) = Pj.Qm(j); L.Qe(j) = Pj.Qe(j); L.MAPE(j) = Pj.MAPE(j);
+            catch
+            end
+        end
+    end
+    function row_(name, P, L)
+        fprintf('    %-30s EKE %s | loo %s\n', name, q2(sqrt(P.E ./ D.H), m), q2(sqrt(L.E ./ D.H), m));
+    end
+fprintf('\n  ════ FRAMEWORK, NEXT ROUND ════\n');
+% ── 1. MAPE = M0 + C APE_steer + wind ──
+fprintf('\n  1. MAPE = M0 + C APE_steer + mu_up max(P_w,0) + mu_dn min(P_w,0)\n');
+[Pa, La] = both_(struct('mape', 'steer0', 'cbt', 'phi', 'gam', true));
+[Pb, Lb] = both_(struct('mape', 'steer0', 'cbt', 'phi', 'gam', false));
+fprintf('    M0 = %.3g m^3 s^-2, C = %.3g, mu_up = %.1f days, mu_dn = %.1f days (an APE residence time)\n', ...
+    Pb.M0, Pb.Cm, Pb.mu(1) / 86400, Pb.mu(2) / 86400);
+fprintf('    MAPE itself: %s | loo %s\n', q2(Pb.MAPE, D.MAPE), q2(Lb.MAPE, D.MAPE));
+row_('wind in MAPE and gamma P_w', Pa, La);
+row_('wind in MAPE only (gamma = 0)', Pb, Lb);
+fprintf('    %-34s %9s %9s %7s\n', 'run', 'MAPE', 'theory', 'ratio');
+for k = 1:n, fprintf('    %-34s %9.3f %9.3f %7.2f\n', D.run{k}, D.MAPE(k), Pb.MAPE(k), Pb.MAPE(k) / D.MAPE(k)); end
+% ── 2. L_c from the coastal jet ──
+fprintf('\n  2. STEERING with L_c = each run''s coastal-jet edge (no fitted constant)\n');
+[Pe, Le] = both_(struct('mape', 'diag', 'cbt', 'phi', 'lc', 'edge'));
+[Pf, Lf] = both_(struct('mape', 'diag', 'cbt', 'phi'));
+fprintf('    edge:      %s | loo %s\n', q2(Pe.Qs, D.Qsm), q2(Le.Qs, D.Qsm));
+fprintf('    fitted:    %s | loo %s (L_c = %.1f km)\n', q2(Pf.Qs, D.Qsm), q2(Lf.Qs, D.Qsm), Pf.Lc);
+fprintf('    %-34s %6s %6s | %6s %6s %6s\n', 'run', 'edge', 'L_S', 'Q_s', 'edge', 'fit');
+for k = 1:n, fprintf('    %-34s %6.1f %6.0f | %6.1f %6.1f %6.1f\n', D.run{k}, D.xedge(k), D.Ls(k), D.Qsm(k), Pe.Qs(k), Pf.Qs(k)); end
+% ── 3. C_BT from the wake shear ──
+fprintf('\n  3. BAROTROPIC: C_BT = c EKE S_wake (shear in x <= L_S + 5 km, y0 .. y0 + 30 km)\n');
+sc = D.CBT > 0; rt = D.CBT(sc) ./ (D.EKE(sc) .* D.Swk(sc));
+fprintf('    C_BT / (EKE S_wake): log-mean %.3g, rms log10 spread %.2f (box S: %.2f)\n', exp(mean(log(rt))), std(log10(rt), 1), ...
+    std(log10(D.CBT(sc) ./ (D.EKE(sc) .* D.Sh(sc))), 1));
+[Pw, Lw] = both_(struct('mape', 'diag', 'cbt', 'shearwk'));
+row_('C_BT from the wake shear', Pw, Lw);
+fprintf('    %-34s %9s %9s %9s\n', 'run', 'S_box', 'S_wake', 'C_BT/EKE S_wake');
+for k = 1:n, fprintf('    %-34s %9.2e %9.2e %9.3g\n', D.run{k}, D.Sh(k), D.Swk(k), D.CBT(k) / (D.EKE(k) * D.Swk(k))); end
+% ── together: the fully predictive set ──
+fprintf('\n  TOGETHER: MAPE predicted (wind in MAPE only), C_BT from the wake shear, L_c from the coastal jet\n');
+[Pt, Lt] = both_(struct('mape', 'steer0', 'cbt', 'shearwk', 'gam', false, 'lc', 'edge'));
+fprintf('    sqrt(EKE/H)      %s | loo %s\n', q2(sqrt(Pt.E ./ D.H), m), q2(sqrt(Lt.E ./ D.H), m));
+fprintf('    steered Q_s      %s | loo %s\n', q2(Pt.Qs, D.Qsm), q2(Lt.Qs, D.Qsm));
+fprintf('    mean Q_sb,off    %s | loo %s\n', q2(Pt.Qm, D.Qsb), q2(Lt.Qm, D.Qsb));
+fprintf('    eddy flux        %s | loo %s\n', q2(Pt.Qe, D.Qe_mod), q2(Lt.Qe, D.Qe_mod));
+fprintf('    %-34s %9s %9s %9s\n', 'run', 'EKE', 'theory', 'loo');
+for k = 1:n, fprintf('    %-34s %9.2e %9.2e %9.2e\n', D.run{k}, D.EKE(k), Pt.E(k), Lt.E(k)); end
 end
 
 function framework2_(D)
