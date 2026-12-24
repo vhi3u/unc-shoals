@@ -6,7 +6,7 @@ function pf_conversion_overlap(varargin)
 %  '3d' (default)  the whole water column (ps_energy_3d, the local conversions
 %     per unit density, m^2 s^-3, every level): the bottom as pf_bathymetry_sweep
 %     (the exact model bottom, isobaths, a land strip x < 0 and the cut faces in
-%     sand; the water gray, lighter shallow) and two see-through surfaces, red enclosing the water where
+%     sand; the seafloor the same sand, a little darker deep) and two see-through surfaces, red enclosing the water where
 %     C_BC > 'level' x t and blue where C_BT > 'level' x t, t the 'pct' (99th)
 %     percentile of the positive values of either, so they share one scale;
 %     where they overlap both show (purple through the red and blue). Both
@@ -115,12 +115,12 @@ red = [0.80 0.06 0.06]; blue = [0.06 0.25 0.85];
 f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
 ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
 % the bottom as pf_bathymetry_sweep: the exact model bottom (ps_zbot), a land
-% strip x < 0 and the cut faces in sand, unlit; the water gray, lighter shallow
+% strip x < 0 and the cut faces in sand, unlit; the seafloor in the same sand, a little darker deep
 p0 = ps_bottom(c, lab);
 x3 = -6:0.25:c.Xmax; y3 = y(1):0.25:y(end); [X3, Y3] = ndgrid(x3, y3);
 Zb = ps_zbot(p0, X3, Y3); Zb(X3 < 0) = 0; hd = min(Zb(:));
-G = 0.93 - 0.28 * min(Zb / hd, 1); Cb = repmat(G, 1, 1, 3);
-for j = 1:3, Cj = Cb(:, :, j); Cj(Zb >= 0) = S.sand(j); Cb(:, :, j) = Cj; end
+G = 1 - 0.15 * max(min(Zb / hd, 1), 0);                         % sand, as the land, a little darker deep
+Cb = G .* reshape(S.sand, 1, 1, 3);
 hb = surf(ax, x3, y3, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
 contour3(ax, x3, y3, Zb', [-5 -10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.5);
 zs = ps_zbot(p0, x3, y(1) * ones(size(x3))); zs(x3 < 0) = 0;
