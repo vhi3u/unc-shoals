@@ -21,7 +21,7 @@
 # v0), in the order of the results: the setup (bathymetry, a reference snapshot,
 # its circulation), Q_off and EKE across the sweeps, their maps, then the
 # energetics (sections with C_BT, C_BC; the reservoir and conversion maps, whose
-# log has the shelf means of every run) and the wind runs' vorticity.
+# log has the shelf means of every run) and the wind runs' surface vorticity, then their surface temperature.
 # Left out there: pf_theory, pf_scalings, pf_friction (they need the no-shoal
 # twins and the roughness runs of the old sweeps), and the exploration tools
 # pf_transport_res, pf_ratio_window (run their own scripts).
@@ -35,7 +35,8 @@ else
     FIGS=(pf_bathymetry_sweep pf_reference_still pf_streamfunction
           pf_transport_eke pf_cross_shelf_u pf_surface_eke pf_surface_eke_log
           pf_sections_energy pf_energy_summary pf_energy_sweep
-          pf_vorticity_upwelling pf_vorticity_downwelling)
+          pf_vorticity_upwelling pf_vorticity_downwelling
+          pf_temperature_upwelling pf_temperature_downwelling)
 fi
 CLUSTER="${1:-paper_sweep_main}"
 # paper_sweep2: the downwelling runs are good again (fixed east boundary)

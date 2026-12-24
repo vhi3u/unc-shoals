@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_pf_vorticity_downwelling.sh -- surface vorticity and T, downwelling-favourable winds
+# run_pf_vorticity_downwelling.sh -- surface vorticity (zeta / f), downwelling-favourable winds
 #
 #   bash tools/paper/run_pf_vorticity_downwelling.sh [cluster]       (default paper_sweep_main; Derecho/Casper login node)
 #

@@ -4,15 +4,16 @@ function pf_vorticity_wind(varargin)
 % 'sign', 'up' (default) or 'down': upwelling-favourable (tau > 0, northward)
 % or downwelling-favourable (tau < 0) winds. Columns: no wind (PS_R), then
 % |tau| = 0.005, 0.01, 0.02 N/m^2 (and 0.05 for paper_sweep2 on). A daily SNAPSHOT (eddies are not in a
-% time mean), the last day by default ('day'):
-%   top     surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals
-%   bottom  surface temperature on one shared scale, cmocean 'thermal'
+% time mean), the last day by default ('day'). One row of maps, 'field':
+%   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
+%   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Isobaths 5-40 m; dashed: the shelf-break gate.
-% Writes pf_vorticity_upwelling.png/.pdf or pf_vorticity_downwelling.png/.pdf.
-% Options: as ps_config, 'sign', 'day' (Inf: the last snapshot), 'climRo'.
+% Writes pf_vorticity_<upwelling|downwelling>.png ('Ro') or
+% pf_temperature_<upwelling|downwelling>.png ('T').
+% Options: as ps_config, 'sign', 'field', 'day' (Inf: the last snapshot), 'climRo'.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'sign', 'up'); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
+addParameter(ip, 'sign', 'up'); addParameter(ip, 'field', 'Ro'); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 if strcmp(o.sign, 'up'), labs = {'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}; nm = 'upwelling';
@@ -38,36 +39,33 @@ for k = 1:n
     end
 end
 if all(cellfun(@isempty, D)), error('pf_vorticity_wind: no run could be read'); end
-Ta = cell2mat(cellfun(@(d) d.T(isfinite(d.T)), D(~cellfun(@isempty, D))', 'UniformOutput', false));
-Tl = prctile(Ta, [0.5 99.5]);
+isT = strcmp(o.field, 'T');
+if isT
+    Ta = cell2mat(cellfun(@(d) d.T(isfinite(d.T)), D(~cellfun(@isempty, D))', 'UniformOutput', false));
+    cl = prctile(Ta, [0.5 99.5]); cmap = S.thermal; lb = 'Surface T (°C)'; fn = 'pf_temperature_';
+else
+    cl = o.climRo; cmap = S.balance; lb = '\zeta / f'; fn = 'pf_vorticity_';
+end
 
 [~, ~, L0] = ps_layout(1, 1); close(gcf);              % panels the size of pf_reference_still's maps
-[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), [L0.map_h L0.map_h], 'gy', L0.gy, ...
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), L0.map_h, ...
                         'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 90 L0.top]);
-for row = 1:2
-    axl = [];
-    for k = 1:n
-        ax = axes(f, 'Position', pos(row, k));
-        d = D{k};
-        if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
-        [~, s] = ps_value(d.F.r, 'tau');
-        if row == 1
-            ps_map(ax, d.F, d.Ro, S, 'cmap', S.balance, 'clim', o.climRo, 'x_line', d.F.r.x_line / 1e3, ...
-                   'ylabels', k == 1, 'xlabels', false, 'title', sprintf('%s, day %.0f', s, d.day), ...
-                   'strip', c.strip, 'equal', false);
-        else
-            ps_map(ax, d.F, d.T, S, 'cmap', S.thermal, 'clim', Tl, 'x_line', d.F.r.x_line / 1e3, ...
-                   'ylabels', k == 1, 'xlabels', true, 'strip', c.strip, 'equal', false);
-        end
-        ax.Position = pos(row, k);
-        axl = ax;                                   % the row's last drawn map: its colours go on the bar
-    end
-    if isempty(axl), continue; end
-    % the bar beside the row's last column (its full height), coloured as the last drawn map
-    if row == 1, lb = '\zeta / f'; else, lb = 'Surface T (°C)'; end
-    ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(row, n)));
+axl = [];
+for k = 1:n
+    ax = axes(f, 'Position', pos(1, k));
+    d = D{k};
+    if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
+    [~, s] = ps_value(d.F.r, 'tau');
+    if isT, A = d.T; else, A = d.Ro; end
+    ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', d.F.r.x_line / 1e3, ...
+           'ylabels', k == 1, 'xlabels', true, 'title', sprintf('%s, day %.0f', s, d.day), ...
+           'strip', c.strip, 'equal', false);
+    ax.Position = pos(1, k);
+    axl = ax;                                       % the last drawn map: its colours go on the bar
 end
-ps_save(f, c, ['pf_vorticity_' nm], S);
+% the bar beside the last column (its full height), coloured as the last drawn map
+if ~isempty(axl), ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(1, n))); end
+ps_save(f, c, [fn nm], S);
 end
 
 function a = axes_at_(f, P)
