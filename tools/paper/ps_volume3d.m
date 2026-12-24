@@ -1,5 +1,5 @@
-function f = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
-% f = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)   the 3-D water-column figure
+function [f, ax] = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
+% [f, ax] = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)   the 3-D water-column figure
 %
 % For pf_conversion_overlap and pf_pv_3d: one large square panel, x <= c.Xmax,
 % y between the strips. The bottom as pf_bathymetry_sweep's 3-D view (the
@@ -9,6 +9,10 @@ function f = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
 % x nz on x, y (km), z (m); 0 where dry) a see-through surface A{i} = lev(i)
 % in colour col{i}, legend name nms{i}. ttl: the title. o.az_el, o.zexag: the
 % view and the vertical exaggeration (daspect [1 1 zexag]). r: the run (ps_run).
+% Optional in o: 'alpha' (one per surface, default 0.5), 'gridbox' (true: the
+% full box with light grid lines on its walls), 'persp' (true: a perspective
+% camera), 'unlit' (true: the surfaces in their pure colours). nms empty: no
+% legend.
 
 f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
 ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
@@ -35,7 +39,8 @@ for i = 1:numel(A)
     V = permute(A{i}, [2 1 3]);
     fv = isosurface(X, Y, Zm, V, lev(i));
     if isempty(fv.vertices), continue; end
-    hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
+    al = 0.5; if isfield(o, 'alpha'), al = o.alpha(i); end
+    hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', al);
     isonormals(X, Y, Zm, V, hp(i));
 end
 
@@ -45,10 +50,15 @@ xlim(ax, [x3(1) c.Xmax]); ylim(ax, [y(1) y(end)]); zlim(ax, [hd 1]);
 view(ax, o.az_el); daspect(ax, [1 1 o.zexag]);
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud');
 set(hb, 'FaceLighting', 'none');             % after lighting(), which lights every object: the bottom keeps its colours
+ok = isgraphics(hp);
+if isfield(o, 'unlit') && o.unlit, set(hp(ok), 'FaceLighting', 'none'); end
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
 zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 grid(ax, 'off'); box(ax, 'off');
+if isfield(o, 'gridbox') && o.gridbox
+    grid(ax, 'on'); box(ax, 'on'); set(ax, 'BoxStyle', 'full', 'GridColor', [0.6 0.6 0.6], 'GridAlpha', 0.35);
+end
+if isfield(o, 'persp') && o.persp, camproj(ax, 'perspective'); end
 title(ax, ttl, 'FontSize', S.fs_title, 'FontWeight', 'bold');
-ok = isgraphics(hp);
-if any(ok), legend(ax, hp(ok), nms(ok), 'Location', 'northwest', 'FontSize', S.fs, 'Box', 'off'); end
+if any(ok) && ~isempty(nms), legend(ax, hp(ok), nms(ok), 'Location', 'northwest', 'FontSize', S.fs, 'Box', 'off'); end
 end
