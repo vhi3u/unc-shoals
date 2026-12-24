@@ -17,8 +17,10 @@ function pf_streamfunction(varargin)
 % Without a twin (the clusters after the PS_* sweeps): the reference alone, its
 % recirculation and overturning side by side on panels of one size, titled
 % Recirculation and Overturning (the span and contour steps go in the log);
-% its overturning from u averaged alongshore over y0 +- 5 km (ps_fields'
-% Psi_band), one row being too noisy, in 10 contour steps, thin lines.
+% its overturning the meridional one of the whole shelf between the strips,
+% Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y), coloured (balance)
+% and contoured in 10 steps: 0 at the surface, > 0 offshore above and onshore
+% below; at the bottom the net transport across x (the domain is open in y).
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
@@ -107,23 +109,25 @@ fprintf('pf_streamfunction: %s, days %g-%g; psi contours every %.3g mSv\n', A.la
 
 ax = axes(f, 'Position', pos(1, 2)); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
-hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
-Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-% from u averaged alongshore over y0 +- psi_band (ps_fields), not the one row: the
-% eddies' residue averages out; smoothed for the contours only (9 points in x, 5 in z)
-Ps = smooth_(A.Psi_band, 9, 5);
-Pm = max(abs(Ps(:)), [], 'omitnan'); lv = nice_levels_(Pm, 10);
-if Pm > 1e-6
+% the meridional overturning of the whole shelf between the strips (ps_fields'
+% Psi_y, mSv), coloured and contoured; land: dry in every row
+Pz = A.Psi_y / 1e3;
+hp = pcolor(ax, x, z, Pz'); set(hp, 'EdgeColor', 'none');
+Pm = max(abs(Pz(:)), [], 'omitnan');
+set(ax, 'Color', S.land); colormap(ax, S.balance); clim(ax, [-Pm Pm]);
+Ps = smooth_(Pz, 5, 3);                    % smoothed for the contours only (5 points in x, 3 in z)
+lv = nice_levels_(Pm, 10);
+if Pm > 0
     contour(ax, x, z, Ps', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
     contour(ax, x, z, Ps', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
-    fprintf('pf_streamfunction: overturning from u averaged over y0 +- %g km, contours (smoothed) every %.3g m^2/s (solid > 0, dashed < 0), max %.3g\n', ...
-            A.psi_band / 1e3, lv(2) - lv(1), Pm);
+    fprintf('pf_streamfunction: meridional overturning over y = %g-%g km, max |Psi| %.3g mSv, contours every %.3g mSv (solid > 0, dashed < 0)\n', ...
+            c.strip, A.r.Ly / 1e3 - c.strip, Pm, lv(2) - lv(1));
 end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
-ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
+ps_cbar(ax, L, S, '\Psi (mSv)');
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
