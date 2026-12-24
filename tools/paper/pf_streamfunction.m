@@ -23,12 +23,16 @@ function pf_streamfunction(varargin)
 % the bottom the deepest along y, no shoal): 0 at the surface, > 0 offshore
 % above and onshore below; at the bottom the net transport across x (the
 % domain is open in y).
-% Options: as ps_config. Writes pf_streamfunction.png/.pdf.
+% 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
+% instead (Psi_b, sig_b; the shoal in the bottom); writes
+% pf_streamfunction_shoal.
+% Options: as ps_config, and 'band' ('shelf' | 'shoal'). Writes pf_streamfunction.png.
 
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 twin = ~isempty(c.ref_cape);
 A = ps_fields(c, c.ref);
-if ~twin, single_(c, A, S); return; end
+if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal')); return; end
 if twin
     B = ps_fields(c, c.ref_cape);
     f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
@@ -83,7 +87,7 @@ end
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
-function single_(c, A, S)
+function single_(c, A, S, shoal)
 % the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
 % fixed panels (ps_layout): the recirculation exactly pf_reference_still's map
@@ -114,22 +118,26 @@ x = A.x / 1e3; z = A.z;
 % all of it over the shelf between the strips: sigma_0 of the alongshore-mean T
 % and S (ps_fields' sig_y; land only where every row is dry, so no shoal) and
 % the meridional overturning Psi_y (mSv), solid contours, not smoothed
-hp = pcolor(ax, x, z, A.sig_y'); set(hp, 'EdgeColor', 'none');
-Tc = A.sig_y(isfinite(A.sig_y)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-Pz = A.Psi_y / 1e3;
+if shoal                                  % the shoal band y0 +- psi_band alone: its bottom the shoal's
+    Sg = A.sig_b; Pz = A.Psi_b / 1e3; ys = sprintf('y0 +- %g km', A.psi_band / 1e3); nm = 'pf_streamfunction_shoal';
+else
+    Sg = A.sig_y; Pz = A.Psi_y / 1e3; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
+end
+hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none');
+Tc = Sg(isfinite(Sg)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
 Pm = max(abs(Pz(:)), [], 'omitnan');
 lv = nice_levels_(Pm, 10);
 if Pm > 0
     contour(ax, x, z, Pz', lv, 'k-', 'LineWidth', S.lw_cont);
-    fprintf('pf_streamfunction: meridional overturning over y = %g-%g km, max |Psi| %.3g mSv, contours every %.3g mSv (solid, both signs)\n', ...
-            c.strip, A.r.Ly / 1e3 - c.strip, Pm, lv(2) - lv(1));
+    fprintf('pf_streamfunction: meridional overturning over %s, max |Psi| %.3g mSv, contours every %.3g mSv (solid, both signs)\n', ...
+            ys, Pm, lv(2) - lv(1));
 end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
-ps_save(f, c, 'pf_streamfunction', S);
+ps_save(f, c, nm, S);
 end
 
 function lv = nice_levels_(m, n)

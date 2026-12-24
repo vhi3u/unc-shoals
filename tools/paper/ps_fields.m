@@ -25,6 +25,8 @@ function F = ps_fields(c, label)
 %   wet_y   wet in any row of r.ja (the deepest bottom along y)
 %   sig_y   sigma_0 (kg/m^3) of T and S averaged along y over the wet rows of
 %           r.ja (as sig_ax), NaN where no row is wet
+%   Psi_b, wet_b, sig_b   the same over the shoal band y0 +- psi_band (5 km)
+%           alone: the band lies on the shoal, so its bottom is the shoal's
 % Gates (c.strip, x_line = jet_xs):
 %   Qsb_off, Qsb_on, Qsb_net   shelf-break export through x = x_line between
 %       the strips, all depths, from the offshore (u > 0) and onshore cells (mSv)
@@ -51,7 +53,7 @@ cf = fullfile(c.cache, [label '.mat']);
 if ~c.refresh && isfile(cf)
     S = load(cf, 'F');
     if isfield(S.F, 'stamp') && S.F.stamp == r.stamp && isequal(S.F.span, c.span) ...
-            && S.F.Xmax == c.Xmax && S.F.strip == c.strip && isfield(S.F, 'Psi_y') && isfield(S.F, 'Uoff')   % older cache: rebuilt (these need u in 3-D)
+            && S.F.Xmax == c.Xmax && S.F.strip == c.strip && isfield(S.F, 'Psi_y') && isfield(S.F, 'Psi_b') && isfield(S.F, 'Uoff')   % older cache: rebuilt (these need u in 3-D)
         F = S.F;
         if ~isfield(F, 'sig_ax')                    % older cache: add the density section
             F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
@@ -59,7 +61,7 @@ if ~c.refresh && isfile(cf)
         if ~isfield(F, 'eke_b')                     % older cache: add the bottom-cell fields
             F = bottom_read_(F, r); save(cf, 'F', '-v7.3');
         end
-        if ~isfield(F, 'sig_y')                     % older cache: add the alongshore-mean density
+        if ~isfield(F, 'sig_y') || ~isfield(F, 'sig_b')   % older cache: add the alongshore-mean densities
             F = sig_y_(F, r); save(cf, 'F', '-v7.3');
         end
         F.r = r; return;
@@ -108,10 +110,8 @@ F.T_ax = squeeze(T(:, r.j0, :)); F.wet_ax = squeeze(wet(:, r.j0, :));
 F.T_ax(~F.wet_ax) = NaN;
 up = F.u_ax - (F.U(:, r.j0) ./ max(F.h(:, r.j0), eps)) .* F.wet_ax;     % u minus its depth mean
 F.Psi_ax = -cumsum(up .* r.dz', 2); F.Psi_ax(~F.wet_ax) = NaN;
-Uy = squeeze(sum(u(:, r.ja, :), 2)) * r.dy .* r.dz';               % (nx, nz) m^3/s per cell
-F.wet_y = squeeze(any(wet(:, r.ja, :), 2));
-F.Psi_y = flip(cumsum(flip(Uy, 2), 2), 2);                          % from the surface down (z ascending)
-F.Psi_y(~F.wet_y) = NaN;
+[F.Psi_y, F.wet_y] = merid_(u, wet, r.ja, r);
+F.psi_band = 5e3; [F.Psi_b, F.wet_b] = merid_(u, wet, band_(r, F), r);
 
 % shelf-break export, cell by cell
 q = squeeze(u(r.ixl, r.ja, :)) .* r.dz' * r.dy;                      % (ny_a, nz) m^3/s
@@ -213,10 +213,29 @@ end
 F.sig_ax(~F.wet_ax) = NaN;
 end
 
+function [P, wy] = merid_(u, wet, rows, r)
+% int_z^0 int u dy dz' over the rows (m^3/s), from the surface down (z ascending)
+Uy = squeeze(sum(u(:, rows, :), 2)) * r.dy .* r.dz';               % (nx, nz) m^3/s per cell
+wy = squeeze(any(wet(:, rows, :), 2));
+P = flip(cumsum(flip(Uy, 2), 2), 2); P(~wy) = NaN;
+end
+
+function jb = band_(r, F)
+jb = find(abs(r.y - r.y0) <= F.psi_band);
+end
+
 function F = sig_y_(F, r)
-% time-mean T and S averaged along y over the wet rows between the strips
-% (r.ja), then sigma_0 as sig_ax_: the density under the meridional overturning
-nx = numel(F.x); nz = numel(F.z); ja = r.ja(:)'; nj = numel(ja);
+% the alongshore-mean densities: between the strips (sig_y) and over the
+% shoal band (sig_b)
+if ~isfield(F, 'psi_band'), F.psi_band = 5e3; end
+F.sig_y = sig_rows_(F, r, r.ja);
+F.sig_b = sig_rows_(F, r, band_(r, F));
+end
+
+function sg = sig_rows_(F, r, rows)
+% time-mean T and S averaged along y over the wet rows (contiguous), then
+% sigma_0 as sig_ax_: the density under the meridional overturning
+nx = numel(F.x); nz = numel(F.z); ja = rows(:)'; nj = numel(ja);
 Ts = zeros(nx, nz); Ss = zeros(nx, nz); n = zeros(nx, nz);
 for m = r.use(:)'
     T = double(ncread(r.favg, 'T', [1 ja(1) 1 m], [nx nj nz 1]));
@@ -228,9 +247,9 @@ wy = n > 0; T = Ts ./ max(n, 1); Sx = Ss ./ max(n, 1); T(~wy) = NaN; Sx(~wy) = N
 if exist('gsw_sigma0', 'file')
     lat = 35.248; p = repmat(gsw_p_from_z(F.z(:)', lat), nx, 1);
     SA = gsw_SA_from_SP(Sx, p, 0, lat); CT = gsw_CT_from_t(SA, T, p);
-    F.sig_y = gsw_sigma0(SA, CT);
+    sg = gsw_sigma0(SA, CT);
 else
-    F.sig_y = 1027 * (1 - 1.7e-4 * (T - 10) + 7.6e-4 * (Sx - 35)) - 1000;
+    sg = 1027 * (1 - 1.7e-4 * (T - 10) + 7.6e-4 * (Sx - 35)) - 1000;
 end
-F.sig_y(~wy) = NaN;
+sg(~wy) = NaN;
 end
