@@ -234,8 +234,8 @@ report5_(T, SF);
 %     model's eddy buoyancy flux as a volume flux, int int <u'b'> dz dy / g'_0,
 %     <u'b'> = g (alpha (<uT> - <u><T>) - beta (<uS> - <u><S>)) over the span
 %     (the time_avg uT, uS: within and between windows; c.cache/gate_<label>.mat),
-%     at its peak over 2 km .. x_line (the gate x_line itself, the jet axis, sees
-%     almost none), against Zhao Eq. 5, Q_eddy = 1.1 f L Ld_0 (EKE / H) / g'_0
+%     at its largest magnitude over 2 km .. x_line (signed in the log; the gate
+%     x_line itself, the jet axis, sees almost none), against Zhao Eq. 5, Q_eddy = 1.1 f L Ld_0 (EKE / H) / g'_0
 %     (EKE_th and, in the log, the model EKE). What Zhao's Fig. 11b tests.
 %   MEAN offshore transport Q_sb,off (time-mean u > 0 cells through x_line):
 %     q v0 delta L_S (a standing meander: the shoal's cross-section times the
@@ -320,24 +320,26 @@ upq = tau > 0 & isfinite(Qsb); al_ek = NaN;
 if any(upq), ex = Qsb(upq) - qm * xm(upq); al_ek = sum(QEk(upq) .* ex) / sum(QEk(upq) .^ 2); end
 Qm_th = qm * xm + ternary_(isfinite(al_ek), al_ek, 0) * max(QEk, 0);
 Qth = Qm_th;
-% eddy flux: its peak across the shelf, 2 km .. x_line
+% eddy flux: its largest magnitude across the shelf, 2 km .. x_line (signed:
+% < 0 onshore, as where the light water is offshore); Eq. 5 is a magnitude
 n = height(T); [Qpk, xpk] = deal(nan(n, 1));
 for k = 1:n
     if isempty(X.Fbx{k}), continue; end
-    sel = X.xr{k} >= 2e3 & X.xr{k} <= T.Properties.UserData.xl(k);
-    fx = X.Fbx{k}; fx(~sel) = -Inf; [Qpk(k), ii] = max(fx); xpk(k) = X.xr{k}(ii);
+    sel = find(X.xr{k} >= 2e3 & X.xr{k} <= T.Properties.UserData.xl(k));
+    [~, ii] = max(abs(X.Fbx{k}(sel))); Qpk(k) = X.Fbx{k}(sel(ii)); xpk(k) = X.xr{k}(sel(ii));
 end
+Qpa = abs(Qpk);
 % steering: delta Q_up(min(L_c, L_S)), L_c fitted
 Lcs = 2:0.5:60; errs = nan(size(Lcs));
 for q = 1:numel(Lcs), errs(q) = rmsl_(steer_(X, Lcs(q)), Qsm); end
 [~, iq] = min(errs); Lc = Lcs(iq); Qs_th = steer_(X, Lc);
 m = sqrt(T.EKE ./ H);
 Th.R2 = r2_(sqrt(E ./ H), m); Th.R2q = r2_(Qm_th, Qsb);
-Th.R2e = r2_(Qe, Qpk); Th.R2s = r2_(Qs_th, Qsm);
+Th.R2e = r2_(Qe, Qpa); Th.R2s = r2_(Qs_th, Qsm);
 Th.par = struct('g_up', g_up, 'g_dn', g_dn, 'phi_bar', pb, 'eps_b', eb, 'c_out', c_out, 'l_int', l_int);
 Th.col = struct('eke_th', E, 'CBC_th', Cbc, 'CBT_th', Cbt, 'lam_th_all', lam, 'xx_pred', xxp, 'xx_meas', xxm, ...
                 'Qs_pred', Qsp, 'Qs_meas', Qsm, 'Qsb_off', Qsb, 'QEk', QEk, 'Qeddy_th', Qe, 'Q_th', Qth, ...
-                'Qeddy_mod', Qpk, 'x_eddy_pk', xpk, 'Qeddy_xline', X.Qbe, 'Qs_th', Qs_th, ...
+                'Qeddy_mod', Qpa, 'Qeddy_signed', Qpk, 'x_eddy_pk', xpk, 'Qeddy_xline', X.Qbe, 'Qs_th', Qs_th, ...
                 'Qup_blk', X.Qblk, 'Qup_Ls', X.Qupx);
 % which piece costs the most: swap one diagnosed term back in at a time
 Ed_src = (CBC + CBT) ./ lam;                   % diagnosed sources, theory losses
@@ -352,13 +354,13 @@ fprintf('  sqrt(EKE / H): R^2 %.2f, rms log10 error %.2f (without the wind loss:
 fprintf('    with the diagnosed C_BC + C_BT:  R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_src ./ H), m), rmsl_(Ed_src, T.EKE));
 fprintf('    with the diagnosed C_BT only:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_bt ./ H), m), rmsl_(Ed_bt, T.EKE));
 fprintf('    with the diagnosed loss rate:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_lam ./ H), m), rmsl_(Ed_lam, T.EKE));
-fprintf('\n  EDDY FLUX int int <u''b''> dz dy / g''_0 (mSv), at its peak over 2 km .. x_line, against Zhao Eq. 5:\n');
-fprintf('    with EKE_th: R^2 %.2f, rms log10 %.2f; with the model EKE: R^2 %.2f, rms log10 %.2f\n', Th.R2e, ...
-    rmsl_(Qe, Qpk), r2_(Qe_m, Qpk), rmsl_(Qe_m, Qpk));
-cfit = exp(mean(log(Qpk(Qpk > 0) ./ Qe_m(Qpk > 0)), 'omitnan'));
+fprintf('\n  EDDY FLUX int int <u''b''> dz dy / g''_0 (mSv, > 0 offshore), its largest magnitude over 2 km .. x_line, against Zhao Eq. 5:\n');
+fprintf('    with EKE_th: R^2 %.2f, rms log10 %.2f; with the model EKE: R^2 %.2f, rms log10 %.2f (magnitudes; %d of %d onshore)\n', Th.R2e, ...
+    rmsl_(Qe, Qpa), r2_(Qe_m, Qpa), rmsl_(Qe_m, Qpa), nnz(Qpk < 0), nnz(isfinite(Qpk)));
+cfit = exp(mean(log(Qpa(Qpa > 0) ./ Qe_m(Qpa > 0)), 'omitnan'));
 fprintf('    c_e that would fit (log mean, model EKE): %.2f x 1.1 = %.2f\n', cfit, 1.1 * cfit);
 xb = 0:5:60;
-fprintf('    profile (mSv) at x = %s km; then peak x (km), peak, at x_line\n', sprintf('%g ', xb));
+fprintf('    profile (mSv) at x = %s km; then x of the largest magnitude (km), its value, at x_line\n', sprintf('%g ', xb));
 for k = 1:n
     if isempty(X.Fbx{k}), continue; end
     pv = interp1(X.xr{k} / 1e3, X.Fbx{k}, xb, 'nearest', NaN);
@@ -423,7 +425,7 @@ ps_scatter(ax, T, T.Qs_th, T.Qs_meas, S, c, '\delta Q_{up}(L_c) (mSv)', ...
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2s), 'Units', 'normalized', 'FontSize', S.fs);
 ax = nexttile(tl);
 ps_scatter(ax, T, T.Qeddy_th, T.Qeddy_mod, S, c, 'Theory Q_{eddy} (mSv)', ...
-           'Model Peak <u''b''> / g''_0 (mSv)', 'Eddy Flux');
+           'Model |<u''b''>| / g''_0, Peak (mSv)', 'Eddy Flux');
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2e), 'Units', 'normalized', 'FontSize', S.fs);
 ae = [T.Qeddy_th; T.Qeddy_mod]; ae = ae(isfinite(ae));
 if ~isempty(ae) && min(ae) < 0                     % an onshore eddy flux: show it
