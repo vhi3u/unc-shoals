@@ -10,14 +10,14 @@ function pf_cross_shelf_u(varargin)
 % cross-shelf transport per unit length, U = int u dz (m^2/s), against y
 % along x = 'x_line' (default the shelf-break gate, 47.5 km), for each run
 % (PS_R red, the others green and blue) and the cape-only twin (gray dashed);
-% below it, the offshore part int max(u, 0) dz of the mean u alone. Integrated
-% over y between the strips, the two give Q_sb,net and Q_sb,off. Legend in the
-% upper plot's top-right corner.
-% Options: as ps_config, and 'x_line' (km, default the run's jet_xs).
+% below it, the same at x = 'x2' (default 50 km). Integrated over y between
+% the strips, U gives the net transport across that x. Legend in the upper
+% plot's top-right corner.
+% Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (km, 50).
 % Writes pf_cross_shelf_u.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'x_line', []); parse(ip, varargin{:});
+addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls', 'Zsh'}));
 F = cell(numel(sw), 3); TW = cell(numel(sw), 3);
@@ -32,7 +32,8 @@ cl = prctile(abs(cell2mat(cellfun(@(q) q.ubar(isfinite(q.ubar)), have(:), 'Unifo
 
 o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', 'cb_out', true, ...
            'prof', @(q) prof_(q, ip.Results.x_line, 'U'), 'ylabel', '\int u dz (m^2 s^{-1})', ...
-           'prof2', @(q) prof_(q, ip.Results.x_line, 'Uoff'), 'ylabel2', '\int u^+ dz (m^2 s^{-1})', ...
+           'prof2', @(q) prof_(q, ip.Results.x2, 'U'), 'ylabel2', '\int u dz (m^2 s^{-1})', ...
+           'title2', sprintf('x = %g km', ip.Results.x2), ...
            'lcol', [0.06 0.25 0.85; 0.10 0.55 0.20], 'lcol_ref', [0.80 0.06 0.06], 'leg_in', true, ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);

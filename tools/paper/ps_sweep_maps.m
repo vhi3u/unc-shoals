@@ -14,7 +14,7 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           right, labelled o.ylabel; o.logy for a log axis; legend below.
 %           With o.side, a function [h, names] = o.side(ax, Frow, colours, S, key)
 %           draws the panel instead (its own x and labels; legend below).
-%           o.prof2, o.ylabel2: a second plot of the same kind under the first,
+%           o.prof2, o.ylabel2 (o.title2): a second plot of the same kind under the first,
 %           its bottom level with the maps (x labels only on the last row's
 %           lower plot, as the maps).
 %           o.lcol (rows: the colours of the runs other than PS_R, in order),
@@ -95,7 +95,8 @@ for k = 1:nr
     [hl, nm] = lines_(ax, c, S, sw(k), F(k, :), TW(k, :), o, o.prof, o.ylabel, o.title, ~two);
     if two                                             % the second plot under the first, bottom level with the maps
         ax2 = axes(f, 'Position', L.px(P(1), P(2), side, side)); hold(ax2, 'on');
-        lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, '', k == nr);   % x labels on the last row only, as the maps
+        t2 = ''; if isfield(o, 'title2'), t2 = o.title2; end
+        lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, t2, k == nr);   % x labels on the last row only, as the maps
     end
     if isfield(o, 'leg_in') && o.leg_in
         legend(ax, hl, nm, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
