@@ -1,10 +1,20 @@
 function pf_conversion_overlap(varargin)
 % pf_conversion_overlap(...)   paper figure: where the baroclinic and the barotropic conversion feed the eddies
 %
-% One large square panel of the reference run (or 'run'): the bottom in 3-D
-% (x <= Xmax, between the strips), coloured by both depth-integrated
-% conversions to EKE at once (ps_energy_maps, time means over c.span, per unit
-% density, m^3 s^-3), a two-way colour scale:
+% One large square panel of the reference run (or 'run'), x <= Xmax, between
+% the strips, time means over c.span. 'view':
+%  '3d' (default)  the whole water column (ps_energy_3d, the local conversions
+%     per unit density, m^2 s^-3, every level): the bottom in gray (land in
+%     sand) and two see-through surfaces, red enclosing the water where
+%     C_BC > 'level' x t and blue where C_BT > 'level' x t, t the 'pct' (99th)
+%     percentile of the positive values of either, so they share one scale;
+%     where they overlap both show (purple through the red and blue). Both
+%     fields smoothed (3-D Gaussian, 'smooth3' [5 5 3] points) for the picture.
+%     The log has the shares of the shelf's water volume where each is above
+%     the level alone and where both are, and each one's share of its positive
+%     shelf total that is where both are.
+%  'drape' and '2d'  the depth-integrated conversions (ps_energy_maps, m^3
+%     s^-3) on the bottom in 3-D or in plan view, a two-way colour scale:
 %     red     C_BC (baroclinic, <w'b'>) feeds the eddies
 %     blue    C_BT (barotropic, shear production)
 %     purple  both, in the same place
@@ -18,16 +28,20 @@ function pf_conversion_overlap(varargin)
 % The log has the shares of the shelf (x < x_line, between the strips) where
 % each is above the line alone and where both are, and the share of each
 % conversion's shelf total that falls where both are.
-% Options: as ps_config, and 'run', 'view' ('3d' or '2d', a plan view),
-% 'pct', 'level', 'smooth', 'az_el' (the 3-D view, [40 38]).
-% Writes pf_conversion_overlap.png (pf_conversion_overlap_2d for the plan view).
+% Options: as ps_config, and 'run', 'view' ('3d', 'drape', '2d'), 'pct',
+% 'level', 'smooth' (cells, for 'drape' and '2d'), 'smooth3', 'az_el' (the
+% 3-D views, [40 38]), 'zexag' (vertical exaggeration of the 3-D volume, km
+% per m, 1).
+% Writes pf_conversion_overlap.png ('3d'), _drape.png, _2d.png.
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'run', ''); addParameter(ip, 'view', '3d'); addParameter(ip, 'pct', 99);
 addParameter(ip, 'level', 0.25); addParameter(ip, 'smooth', 5); addParameter(ip, 'az_el', [40 38]);
+addParameter(ip, 'smooth3', [5 5 3]); addParameter(ip, 'zexag', 1);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 lab = o.run; if isempty(lab), lab = c.ref; end
+if strcmp(o.view, '3d'), volume_(c, S, lab, o); return; end
 M = ps_energy_maps(c, lab);
 
 x = M.x / 1e3; y = M.y / 1e3;
@@ -53,7 +67,7 @@ for j = 1:3
 end
 Z = -H; Z(H <= 0) = 0.5;                                             % land just above the sea
 
-is3 = strcmp(o.view, '3d');
+is3 = strcmp(o.view, 'drape');
 f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
 if is3, P = [0.10 0.08 0.84 0.84]; else, P = [0.08 0.08 0.62 0.86]; end   % plan view: the key goes right of it
 ax = axes(f, 'Position', P); hold(ax, 'on');
@@ -80,12 +94,69 @@ if is3, kp = [0.13 0.70 0.16 0.16]; else, kp = [0.78 0.66 0.16 0.16]; end
 key_(f, S, red, blue, t, kp);
 
 report_(c, M, x, y, H, BC, BT, a, b, lev, t);
-nm = 'pf_conversion_overlap'; if ~is3, nm = [nm '_2d']; end
+nm = ['pf_conversion_overlap_' ternary_(is3, 'drape', '2d')];
 if ~isempty(o.run), nm = [nm '_' lab]; end
 ps_save(f, c, nm, S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
+function volume_(c, S, lab, o)
+% the 3-D view of the whole water column: see-through surfaces of C_BC and C_BT
+E = ps_energy_3d(c, lab);
+x = E.x; y = E.y; z = E.z(:)';
+BC = E.CBC; BT = E.CBT; wet = isfinite(BC) & isfinite(BT);
+BC(~wet) = 0; BT(~wet) = 0;
+BCs = smooth3(BC, 'gaussian', o.smooth3); BTs = smooth3(BT, 'gaussian', o.smooth3);
+v = [BCs(wet & BCs > 0); BTs(wet & BTs > 0)];
+t = max(prctile(v, o.pct), eps); lev = o.level * t;
+red = [0.80 0.06 0.06]; blue = [0.06 0.25 0.85];
+
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
+ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
+H = E.h; Zb = -H; Zb(H <= 0) = 0.5;
+Cb = repmat(reshape([0.78 0.78 0.78], 1, 1, 3), [size(H) 1]);
+for j = 1:3, Cj = Cb(:, :, j); Cj(H <= 0) = S.sand(j); Cb(:, :, j) = Cj; end
+hb = surf(ax, x, y, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
+[X, Y, Zm] = meshgrid(x, y, z);
+hp = gobjects(1, 2); A = {BCs, BTs}; col = {red, blue};
+for i = 1:2
+    V = permute(A{i}, [2 1 3]);
+    fv = isosurface(X, Y, Zm, V, lev);
+    if isempty(fv.vertices), continue; end
+    hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
+    isonormals(X, Y, Zm, V, hp(i));
+end
+xg = E.r.x_line / 1e3; zg = interp2(x, y, Zb', xg * ones(size(y)), y) + 0.3;
+plot3(ax, xg * ones(size(y)), y, zg, '--', 'Color', S.gate, 'LineWidth', 1.4);
+xlim(ax, [x(1) x(end)]); ylim(ax, [y(1) y(end)]); zlim(ax, [min(Zb(:)) 1]);
+view(ax, o.az_el); daspect(ax, [1 1 o.zexag]);
+light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud');
+set(hb, 'AmbientStrength', 0.75, 'DiffuseStrength', 0.45, 'SpecularStrength', 0);
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
+zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
+grid(ax, 'off'); box(ax, 'off');
+title(ax, 'Baroclinic and Barotropic Conversion', 'FontSize', S.fs_title, 'FontWeight', 'bold');
+ok = isgraphics(hp);
+e = floor(log10(lev)); ls = sprintf('%.2g\\times10^{%d} m^2 s^{-3}', lev / 10 ^ e, e);
+nms = {['C_{BC} > ' ls], ['C_{BT} > ' ls]};
+if any(ok), legend(ax, hp(ok), nms(ok), 'Location', 'northwest', 'FontSize', S.fs, 'Box', 'off'); end
+
+% the shares of the shelf's water volume (x < x_line), weighted by the cells' thickness
+dz = reshape(E.r.dz, 1, 1, []); W = repmat(dz, numel(x), numel(y), 1) .* wet;
+sh = repmat(x(:) < E.r.x_line / 1e3, 1, numel(y), numel(z)) & wet;
+a = BCs >= lev & sh; b = BTs >= lev & sh; n = sum(W(sh));
+fprintf('pf_conversion_overlap: %s, days %g-%g, 3-D; t = %.3g m^2/s^3, surfaces at %.3g (%.2g t)\n', lab, c.span, t, lev, o.level);
+fprintf('  share of the shelf water: C_BC alone %.1f%%, C_BT alone %.1f%%, both %.1f%%\n', ...
+        100 * sum(W(a & ~b)) / n, 100 * sum(W(b & ~a)) / n, 100 * sum(W(a & b)) / n);
+pc = max(BC, 0) .* W; pt = max(BT, 0) .* W;
+fprintf('  share of the positive shelf total where both are above the level: C_BC %.1f%%, C_BT %.1f%%\n', ...
+        100 * sum(pc(a & b)) / sum(pc(sh)), 100 * sum(pt(a & b)) / sum(pt(sh)));
+nm = 'pf_conversion_overlap'; if ~isempty(o.run), nm = [nm '_' lab]; end
+ps_save(f, c, nm, S);
+end
+
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end
+
 function line_(ax, x, y, Z, A, lev, col, is3)
 % the contour A = lev, laid on the bottom
 Cc = contourc(x, y, A', [lev lev]); k = 1;
