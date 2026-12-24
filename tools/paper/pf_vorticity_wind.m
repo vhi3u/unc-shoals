@@ -8,12 +8,15 @@ function pf_vorticity_wind(varargin)
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Isobaths 5-40 m; dashed: the shelf-break gate.
+% 'sign', 'pair': the condensed version, three columns: no wind, then the
+% downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
+% nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
 % Writes pf_vorticity_<upwelling|downwelling>.png ('Ro') or
 % pf_temperature_<upwelling|downwelling>.png ('T').
-% Options: as ps_config, 'sign', 'field', 'day' (Inf: the last snapshot), 'climRo'.
+% Options: as ps_config, 'sign' ('up', 'down', 'pair'), 'tau', 'field', 'day' (Inf: the last snapshot), 'climRo'.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'sign', 'up'); addParameter(ip, 'field', 'Ro'); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
+addParameter(ip, 'sign', 'up'); addParameter(ip, 'field', 'Ro'); addParameter(ip, 'tau', 0.02); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 if strcmp(o.sign, 'up'), labs = {'PS_R', 'PS_Wp005', 'PS_Wp01', 'PS_Wp02'}; nm = 'upwelling';
@@ -27,6 +30,7 @@ if ~c.legacy     % the reference, then the table's winds of this sign, weakest f
         i0 = find(strcmp(w.labels, c.ref));
         if strcmp(o.sign, 'up'), labs = [labs, w.labels(i0 + 1:end)]; else, labs = [labs, flip(w.labels(1:i0 - 1))]; end
     end
+    if strcmp(o.sign, 'pair'), labs = pair_(c, w, o.tau); nm = 'condensed'; end
     if isinf(o.day), o.day = c.span(2); end   % the same day in every run (the reference runs longer)
 end
 n = numel(labs); D = cell(1, n);
@@ -66,6 +70,19 @@ end
 % the bar beside the last column (its full height), coloured as the last drawn map
 if ~isempty(axl), ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(1, n))); end
 ps_save(f, c, [fn nm], S);
+end
+
+function L = pair_(c, w, t)
+% no wind (the reference), then the downwelling and the upwelling run nearest |tau| = t
+L = {c.ref}; if isempty(w) || ~isfile(c.toml), return; end
+T = read_sweep_table(c.toml); lab = {T.run_label}; tau = zeros(1, numel(w.labels));
+for k = 1:numel(w.labels)
+    r = T(find(strcmp(lab, w.labels{k}), 1)); if isfield(r, 'wind_stress'), tau(k) = r.wind_stress; end
+end
+for sg = [-1 1]
+    i = find(sign(tau) == sg); if isempty(i), continue; end
+    [~, j] = min(abs(abs(tau(i)) - t)); L{end + 1} = w.labels{i(j)}; %#ok<AGROW>
+end
 end
 
 function a = axes_at_(f, P)
