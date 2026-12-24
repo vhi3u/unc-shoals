@@ -27,13 +27,20 @@ function M = ps_energy_maps(c, label)
 %   CBC   baroclinic, rho0 int <w'b'> dz,  <w'b'> = g (alpha <w'T'> - beta <w'S'>),
 %         the same linear EOS
 %   > 0: the eddies gain energy.
+% The rest of the Lorenz cycle (W/m^2), for pf_energy_cycle:
+%   CPE   MAPE -> EAPE, the eddy buoyancy flux down the mean gradient (QG, as EAPE):
+%            -rho0 int ( <u'b'> bbar_x + <v'b'> bbar_y ) / N0^2 dz,
+%         <u'b'> = g (alpha <u'T'> - beta <u'S'>), the same linear EOS
+%   CM    MAPE -> MKE, the mean vertical buoyancy flux against b0:
+%            rho0 int wbar (bbar - b0) dz
+%   WIND  the wind's work on the mean flow, tau vbar(top) (tau along y, N/m^2)
 % Also M.h, the wet depth (m), so ps_map can take M for its F.
 
 r = ps_run(c, label);
 cf = fullfile(c.cache, sprintf('energymaps_%s.mat', label));
 if ~c.refresh && isfile(cf)
     L = load(cf, 'M');
-    if L.M.stamp == r.stamp && isequal(L.M.span, c.span) && L.M.Xmax == c.Xmax
+    if isfield(L.M, 'ver') && L.M.ver == ver_() && L.M.stamp == r.stamp && isequal(L.M.span, c.span) && L.M.Xmax == c.Xmax
         M = L.M; M.r = r; return;
     end
 end
@@ -43,7 +50,8 @@ f = r.favg; nx = r.nx; ny = numel(r.y); nz = numel(r.z);
 info = ncinfo(f); have = {info.Variables.Name};
 pick = @(a) a{find(ismember(a, have), 1)};
 nm = struct('u', pick({'u_c', 'u'}), 'v', pick({'v_c', 'v'}), 'w', pick({'w_c', 'w'}), 'T', 'T', 'S', 'S', ...
-            'uu', 'uu', 'vv', 'vv', 'uv', 'uv', 'wT', 'wT', 'wS', 'wS');
+            'uu', 'uu', 'vv', 'vv', 'uv', 'uv', 'wT', 'wT', 'wS', 'wS', ...
+            'uT', 'uT', 'uS', 'uS', 'vT', 'vT', 'vS', 'vS');
 hasb = all(ismember({'b', 'bb'}, have));
 if hasb, nm.b = 'b'; nm.bb = 'bb'; end
 fl = fieldnames(nm);
@@ -64,7 +72,7 @@ b0 = interp1(r.z(ok), bcol, r.z, 'linear', 'extrap');
 N2 = gradient(b0, r.z); N0sq = median(N2(r.z >= r.Zsh & N2 > 0));
 
 % ── in y slabs (one halo row each side for d/dy) ─────────────────────────
-out = {'MKE', 'EKE', 'MAPE', 'EAPE', 'CBT', 'CBC', 'h'};
+out = {'MKE', 'EKE', 'MAPE', 'EAPE', 'CBT', 'CBC', 'CPE', 'CM', 'WIND', 'h'};
 for q = out, M.(q{1}) = nan(nx, ny); end
 nslab = 96;
 for js = 1:nslab:ny
@@ -84,6 +92,9 @@ for js = 1:nslab:ny
     z3 = repmat(reshape(r.z, 1, 1, []), nx, nyc, 1);
     wb = buoy(A.wT - A.w .* A.T, A.wS - A.w .* A.S);
     bbar = buoy(A.T, A.S);
+    ub = buoy(A.uT - A.u .* A.T, A.uS - A.u .* A.S); vb = buoy(A.vT - A.v .* A.T, A.vS - A.v .* A.S);
+    [By, Bx] = gradient(bbar, r.dy, r.dx, 1);
+    bp = bbar - repmat(reshape(b0, 1, 1, []), nx, nyc, 1);            % the mean state's buoyancy anomaly
     E = Ef(bbar, z3); E(~wet) = NaN;
 
     zi = @(a) sum(fill0_(a(:, in, :)) .* dz3, 3);
@@ -95,10 +106,14 @@ for js = 1:nslab:ny
     M.MAPE(:, js:je) = put(rho0 * zi(E));
     M.CBT(:, js:je) = put(rho0 * zi(P));
     M.CBC(:, js:je) = put(rho0 * zi(wb));
+    M.CPE(:, js:je) = put(-rho0 * zi((ub .* Bx + vb .* By) / N0sq));
+    M.CM(:, js:je) = put(rho0 * zi(A.w .* bp));
+    [~, kt] = max(r.z); vt = A.v(:, in, kt); vt(~isfinite(vt)) = 0;    % the top level
+    M.WIND(:, js:je) = put(r.tau * vt);
     if hasb, M.EAPE(:, js:je) = put(rho0 * zi((A.bb - A.b .^ 2) / (2 * N0sq))); end
 end
 M.h(isnan(M.h)) = 0;
-M.label = label; M.stamp = r.stamp; M.span = c.span; M.Xmax = c.Xmax; M.hasb = hasb; M.N0sq = N0sq;
+M.ver = ver_(); M.label = label; M.stamp = r.stamp; M.span = c.span; M.Xmax = c.Xmax; M.hasb = hasb; M.N0sq = N0sq;
 M.alpha = al; M.beta = be;
 M.x = r.x(1:nx); M.y = r.y; M.b0 = b0; M.z = r.z;
 save(cf, 'M', '-v7.3');
@@ -107,6 +122,10 @@ fprintf('%.0f s%s\n', toc(t0), ternary_(hasb, '', ' (no b, bb in the output: EAP
 end
 
 % ═════════════════════════════════════════════════════════════════════════
+function v = ver_()
+v = 2;           % bump to rebuild old caches (2: CPE, CM, WIND)
+end
+
 function v = getf_(p, name, def)
 v = def;
 if isfield(p, name) && isnumeric(p.(name)) && ~isempty(p.(name)) && isfinite(p.(name)(1)), v = double(p.(name)(1)); end
