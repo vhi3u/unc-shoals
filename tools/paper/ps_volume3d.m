@@ -1,0 +1,54 @@
+function f = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
+% f = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)   the 3-D water-column figure
+%
+% For pf_conversion_overlap and pf_pv_3d: one large square panel, x <= c.Xmax,
+% y between the strips. The bottom as pf_bathymetry_sweep's 3-D view (the
+% exact model bottom from ps_zbot, isobaths 5-40 m, a land strip x < 0 and the
+% south and east cut faces in sand, the seafloor the same sand a little darker
+% deep, unlit), the shelf-break gate dashed, and for each field A{i} (nx x ny
+% x nz on x, y (km), z (m); 0 where dry) a see-through surface A{i} = lev(i)
+% in colour col{i}, legend name nms{i}. ttl: the title. o.az_el, o.zexag: the
+% view and the vertical exaggeration (daspect [1 1 zexag]). r: the run (ps_run).
+
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
+ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
+
+% the bottom: sand, a little darker deep; land x < 0; the cut faces dark sand
+p0 = ps_bottom(c, lab);
+x3 = -6:0.25:c.Xmax; y3 = y(1):0.25:y(end); [X3, Y3] = ndgrid(x3, y3);
+Zb = ps_zbot(p0, X3, Y3); Zb(X3 < 0) = 0; hd = min(Zb(:));
+G = 1 - 0.15 * max(min(Zb / hd, 1), 0);
+Cb = G .* reshape(S.sand, 1, 1, 3);
+hb = surf(ax, x3, y3, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
+contour3(ax, x3, y3, Zb', [-5 -10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.5);
+zs = ps_zbot(p0, x3, y(1) * ones(size(x3))); zs(x3 < 0) = 0;
+hb(2) = patch(ax, [x3 fliplr(x3)], y(1) * ones(1, 2 * numel(x3)), [zs hd * ones(size(x3))], S.sand_dark, ...
+              'EdgeColor', 'none');
+ze = ps_zbot(p0, c.Xmax * ones(size(y3)), y3);
+hb(3) = patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze hd * ones(size(y3))], S.sand_dark * 0.9, ...
+              'EdgeColor', 'none');
+
+% the surfaces
+[X, Y, Zm] = meshgrid(x, y, z(:)');
+hp = gobjects(1, numel(A));
+for i = 1:numel(A)
+    V = permute(A{i}, [2 1 3]);
+    fv = isosurface(X, Y, Zm, V, lev(i));
+    if isempty(fv.vertices), continue; end
+    hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
+    isonormals(X, Y, Zm, V, hp(i));
+end
+
+xg = r.x_line / 1e3; zg = ps_zbot(p0, xg * ones(size(y3)), y3) + 0.3;
+plot3(ax, xg * ones(size(y3)), y3, zg, '--', 'Color', S.gate, 'LineWidth', 1.4);
+xlim(ax, [x3(1) c.Xmax]); ylim(ax, [y(1) y(end)]); zlim(ax, [hd 1]);
+view(ax, o.az_el); daspect(ax, [1 1 o.zexag]);
+light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud');
+set(hb, 'FaceLighting', 'none');             % after lighting(), which lights every object: the bottom keeps its colours
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
+zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
+grid(ax, 'off'); box(ax, 'off');
+title(ax, ttl, 'FontSize', S.fs_title, 'FontWeight', 'bold');
+ok = isgraphics(hp);
+if any(ok), legend(ax, hp(ok), nms(ok), 'Location', 'northwest', 'FontSize', S.fs, 'Box', 'off'); end
+end

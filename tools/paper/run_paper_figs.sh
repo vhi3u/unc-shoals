@@ -34,7 +34,7 @@ if [ "${1:-paper_sweep_main}" = paper_sweep ] || [ "${1:-}" = paper_sweep2 ]; th
 else
     FIGS=(pf_bathymetry_sweep pf_reference_still pf_streamfunction
           pf_transport_eke pf_cross_shelf_u pf_surface_eke pf_surface_eke_log
-          pf_sections_energy pf_energy_summary pf_energy_sweep pf_energy_cycle pf_conversion_overlap
+          pf_sections_energy pf_energy_summary pf_energy_sweep pf_energy_cycle pf_conversion_overlap pf_pv_3d
           pf_vorticity_upwelling pf_vorticity_downwelling pf_vorticity_condensed
           pf_temperature_upwelling pf_temperature_downwelling)
 fi

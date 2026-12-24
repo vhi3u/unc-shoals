@@ -112,46 +112,9 @@ v = [BCs(wet & BCs > 0); BTs(wet & BTs > 0)];
 t = max(prctile(v, o.pct), eps); lev = o.level * t;
 red = [0.80 0.06 0.06]; blue = [0.06 0.25 0.85];
 
-f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
-ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
-% the bottom as pf_bathymetry_sweep: the exact model bottom (ps_zbot), a land
-% strip x < 0 and the cut faces in sand, unlit; the seafloor in the same sand, a little darker deep
-p0 = ps_bottom(c, lab);
-x3 = -6:0.25:c.Xmax; y3 = y(1):0.25:y(end); [X3, Y3] = ndgrid(x3, y3);
-Zb = ps_zbot(p0, X3, Y3); Zb(X3 < 0) = 0; hd = min(Zb(:));
-G = 1 - 0.15 * max(min(Zb / hd, 1), 0);                         % sand, as the land, a little darker deep
-Cb = G .* reshape(S.sand, 1, 1, 3);
-hb = surf(ax, x3, y3, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
-contour3(ax, x3, y3, Zb', [-5 -10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.5);
-zs = ps_zbot(p0, x3, y(1) * ones(size(x3))); zs(x3 < 0) = 0;
-hb(2) = patch(ax, [x3 fliplr(x3)], y(1) * ones(1, 2 * numel(x3)), [zs hd * ones(size(x3))], S.sand_dark, ...
-      'EdgeColor', 'none');
-ze = ps_zbot(p0, c.Xmax * ones(size(y3)), y3);
-hb(3) = patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze hd * ones(size(y3))], S.sand_dark * 0.9, ...
-      'EdgeColor', 'none');
-[X, Y, Zm] = meshgrid(x, y, z);
-hp = gobjects(1, 2); A = {BCs, BTs}; col = {red, blue};
-for i = 1:2
-    V = permute(A{i}, [2 1 3]);
-    fv = isosurface(X, Y, Zm, V, lev);
-    if isempty(fv.vertices), continue; end
-    hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
-    isonormals(X, Y, Zm, V, hp(i));
-end
-xg = E.r.x_line / 1e3; zg = ps_zbot(p0, xg * ones(size(y3)), y3) + 0.3;
-plot3(ax, xg * ones(size(y3)), y3, zg, '--', 'Color', S.gate, 'LineWidth', 1.4);
-xlim(ax, [x3(1) c.Xmax]); ylim(ax, [y(1) y(end)]); zlim(ax, [hd 1]);
-view(ax, o.az_el); daspect(ax, [1 1 o.zexag]);
-light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud');
-set(hb, 'FaceLighting', 'none');             % after lighting(), which lights every object: the bottom keeps its colours
-ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
-zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
-grid(ax, 'off'); box(ax, 'off');
-title(ax, 'Baroclinic and Barotropic Conversion', 'FontSize', S.fs_title, 'FontWeight', 'bold');
-ok = isgraphics(hp);
 e = floor(log10(lev)); ls = sprintf('%.2g\\times10^{%d} m^2 s^{-3}', lev / 10 ^ e, e);
-nms = {['C_{BC} > ' ls], ['C_{BT} > ' ls]};
-if any(ok), legend(ax, hp(ok), nms(ok), 'Location', 'northwest', 'FontSize', S.fs, 'Box', 'off'); end
+f = ps_volume3d(c, S, lab, E.r, x, y, z, {BCs, BTs}, [lev lev], {red, blue}, ...
+                {['C_{BC} > ' ls], ['C_{BT} > ' ls]}, 'Baroclinic and Barotropic Conversion', o);
 
 % the shares of the shelf's water volume (x < x_line), weighted by the cells' thickness
 dz = reshape(E.r.dz, 1, 1, []); W = repmat(dz, numel(x), numel(y), 1) .* wet;
