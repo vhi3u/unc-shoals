@@ -16,7 +16,9 @@ function pf_streamfunction(varargin)
 %         Solid: Psi > 0 (offshore above, onshore below); dashed: Psi < 0.
 % Without a twin (the clusters after the PS_* sweeps): the reference alone, its
 % recirculation and overturning side by side on panels of one size, titled
-% Recirculation and Overturning (the span and contour steps go in the log).
+% Recirculation and Overturning (the span and contour steps go in the log);
+% its overturning from u averaged alongshore over y0 +- 5 km (ps_fields'
+% Psi_band), one row being too noisy, in 10 contour steps, thin lines.
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
@@ -107,12 +109,15 @@ ax = axes(f, 'Position', pos(1, 2)); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
 hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
 Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-Ps = smooth_(A.Psi_ax, 9, 3);              % smoothed for the contours only (9 points in x, 3 in z)
-Pm = max(abs(Ps(:)), [], 'omitnan'); lv = nice_levels_(Pm, 6);
+% from u averaged alongshore over y0 +- psi_band (ps_fields), not the one row: the
+% eddies' residue averages out; smoothed for the contours only (9 points in x, 5 in z)
+Ps = smooth_(A.Psi_band, 9, 5);
+Pm = max(abs(Ps(:)), [], 'omitnan'); lv = nice_levels_(Pm, 10);
 if Pm > 1e-6
-    contour(ax, x, z, Ps', lv(lv > 0), 'k-', 'LineWidth', 2 * S.lw_cont);
-    contour(ax, x, z, Ps', lv(lv < 0), 'k--', 'LineWidth', 2 * S.lw_cont);
-    fprintf('pf_streamfunction: overturning contours (smoothed) every %.3g m^2/s (solid > 0, dashed < 0)\n', lv(2) - lv(1));
+    contour(ax, x, z, Ps', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
+    contour(ax, x, z, Ps', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
+    fprintf('pf_streamfunction: overturning from u averaged over y0 +- %g km, contours (smoothed) every %.3g m^2/s (solid > 0, dashed < 0), max %.3g\n', ...
+            A.psi_band / 1e3, lv(2) - lv(1), Pm);
 end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);

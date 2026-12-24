@@ -17,7 +17,9 @@ function F = ps_fields(c, label)
 %   T_s    surface T;  dT_s  surface T minus the inflow row's at the same x
 % Shoal-axis section y = y0 (nx x nz): u_ax, w_ax, T_ax, sig_ax (sigma_0,
 %   kg/m^3, as vishoals_still: S as SP, T in situ, TEOS-10), wet_ax, Psi_ax the
-%   overturning -int_{-H}^{z} (u - U/h) dz' (m^2/s)
+%   overturning -int_{-H}^{z} (u - U/h) dz' (m^2/s) on that one row;
+%   Psi_band the same from u averaged alongshore over y0 +- psi_band (5 km;
+%   dry cells left out), on the axis row's wet cells: far less eddy noise
 % Gates (c.strip, x_line = jet_xs):
 %   Qsb_off, Qsb_on, Qsb_net   shelf-break export through x = x_line between
 %       the strips, all depths, from the offshore (u > 0) and onshore cells (mSv)
@@ -44,7 +46,7 @@ cf = fullfile(c.cache, [label '.mat']);
 if ~c.refresh && isfile(cf)
     S = load(cf, 'F');
     if isfield(S.F, 'stamp') && S.F.stamp == r.stamp && isequal(S.F.span, c.span) ...
-            && S.F.Xmax == c.Xmax && S.F.strip == c.strip
+            && S.F.Xmax == c.Xmax && S.F.strip == c.strip && isfield(S.F, 'Psi_band')   % older cache: rebuilt (Psi_band needs u in 3-D)
         F = S.F;
         if ~isfield(F, 'sig_ax')                    % older cache: add the density section
             F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
@@ -98,6 +100,12 @@ F.T_ax = squeeze(T(:, r.j0, :)); F.wet_ax = squeeze(wet(:, r.j0, :));
 F.T_ax(~F.wet_ax) = NaN;
 up = F.u_ax - (F.U(:, r.j0) ./ max(F.h(:, r.j0), eps)) .* F.wet_ax;     % u minus its depth mean
 F.Psi_ax = -cumsum(up .* r.dz', 2); F.Psi_ax(~F.wet_ax) = NaN;
+F.psi_band = 5e3;                                                   % m, half-width of the alongshore band
+jb = abs(r.y - r.y0) <= F.psi_band;
+ua = sum(u(:, jb, :), 2) ./ max(sum(wet(:, jb, :), 2), 1); ua = squeeze(ua) .* F.wet_ax;
+ha = sum(F.wet_ax .* r.dz', 2);
+up = ua - (sum(ua .* r.dz', 2) ./ max(ha, eps)) .* F.wet_ax;
+F.Psi_band = -cumsum(up .* r.dz', 2); F.Psi_band(~F.wet_ax) = NaN;
 
 % shelf-break export, cell by cell
 q = squeeze(u(r.ixl, r.ja, :)) .* r.dz' * r.dy;                      % (ny_a, nz) m^3/s
