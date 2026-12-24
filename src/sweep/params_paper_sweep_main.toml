@@ -14,6 +14,8 @@
 #      (with 6 and 7: the wind sweep -0.03 .. +0.03; runs 10-13 added 2026-12-22)
 #  14  TEST: run 10 with the north T, S relaxation off
 #  15  TEST: run 13 with the north T, S relaxation off
+#  16  no shoal (Zs = h_deep, the bare shelf), otherwise the reference, 80 d: the
+#      shelf current's own APE (M0 in explore_eke_pathways' predicted MAPE)
 # Run 1 is shelf_ref run 11 (100 d), copied into sweep_output/paper_sweep_main/
 # (folder sweep_011_..., found by its label); it is not rerun.
 #
@@ -707,6 +709,52 @@ east_sponge_width = 0.0
 sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.03
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+
+# Run 16  no shoal: the reference with Zs = h_deep (shoal_bottom then gives the bare shelf;
+#    L_s, taper and sigma are kept but do nothing), 80 d. Its MAPE is the shelf current's
+#    own APE, M0 in explore_eke_pathways (fitted there until now). Not in any sweep.
+#    Run on the SLURM cluster (tools/make_slurm.sh).
+[[runs]]
+run_label = "SH_ramp10_noshoal_dx250"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -50.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 48.0
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 80.0
+v0 = 0.10
+wind_stress = 0.0
 strat_scale_T = 8.59
 strat_scale_S = 1.0
 deep_strat_frac = 0.1
