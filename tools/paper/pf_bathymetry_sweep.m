@@ -120,7 +120,6 @@ for r = 1:2
     title(ax, sprintf('%s sweep (%s)', sets{r, 2}, sets{r, 5}), 'FontSize', S.fs_title);
     legend(ax, [h0 h], 'Location', 'south', 'FontSize', S.fs_small, 'Box', 'off');
 end
-ps_letters(f, S, 'mode', 'title');   % the 3-D view too: a box would float in its 3-D axes
 ps_save(f, c, 'pf_bathymetry_sweep', S);
 end
 

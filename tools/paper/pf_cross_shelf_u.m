@@ -33,7 +33,6 @@ o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', '
            'prof', @(q) prof_(q, ip.Results.x_line), 'ylabel', '\int u dz (m^2 s^{-1})', ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);
-ps_letters(f, S);
 ps_save(f, c, 'pf_cross_shelf_u', S);
 end
 

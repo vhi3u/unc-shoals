@@ -63,13 +63,8 @@ run shorter than the span uses its own last 30 days.
 
 ## Adding a figure
 
-1. Write `pf_<name>.m` taking `varargin`, passed to `ps_config`. Get fields from `ps_fields` and finish with `ps_letters(f, S); ps_save(f, c, 'pf_<name>', S)`.
+1. Write `pf_<name>.m` taking `varargin`, passed to `ps_config`. Get fields from `ps_fields` and finish with `ps_save(f, c, 'pf_<name>', S)`.
 2. Copy any `run_pf_*.sh` to `run_pf_<name>.sh` and change the call.
 3. Add `pf_<name>` to `FIGS` in `run_paper_figs.sh`, at the place you want it in the order.
 
-Panel letters: `ps_letters(f, S)` just before `ps_save` letters every visible
-panel (a), (b), ... left to right, top to bottom. Maps and sections get a white
-box in the top-left corner; a line plot with a title gets the letter in front of
-the title. `'mode', 'title'` or `'box'` forces one way, `'corner'` moves the boxes.
-`ps_letter(ax, S, k, ...)` letters one panel (used by `pf_energy_sweep`, whose
-letters sit top right). `pf_reference_still` is not lettered. `ps_axes` ignores `'letter'`.
+Panel letters are not drawn: they are added by hand (`ps_axes` ignores `'letter'`).

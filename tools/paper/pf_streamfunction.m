@@ -74,7 +74,6 @@ for k = 1:numel(G)
             'title', sprintf('%s: overturning on the shoal axis%s', nm{k}, stp));
     cb = colorbar(ax); cb.FontSize = S.fs_cb; cb.Label.String = '\sigma_0 (kg m^{-3})'; cb.Label.FontSize = S.fs_cb;
 end
-ps_letters(f, S);
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
@@ -121,7 +120,6 @@ xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
-ps_letters(f, S);
 ps_save(f, c, 'pf_streamfunction', S);
 end
 

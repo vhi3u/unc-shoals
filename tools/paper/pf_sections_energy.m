@@ -96,7 +96,6 @@ for k = 1:n
 end
 fprintf('pf_sections_energy: y %g-%g km, days %g-%g; v to +-%.2g m/s; isopycnals every %.2g kg/m^3\n', ...
         yb, c.span, vm, median(diff(lv)));
-ps_letters(f, S);
 ps_save(f, c, 'pf_sections_energy', S);
 end
 

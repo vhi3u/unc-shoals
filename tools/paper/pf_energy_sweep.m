@@ -12,8 +12,7 @@ function pf_energy_sweep(varargin)
 % Isobaths and the gate x = x_line dashed. The colour scale: a small bar
 % inside the bottom-right corner of each map row's last panel (both rows the
 % same scale). Right of that panel a bracket names the row (Baroclinic,
-% Barotropic). Panel letters (a), (b), ... left to right, top to bottom: top
-% right on the maps, top left on the line panels (their legend is top right).
+% Barotropic). Panel letters are added by hand.
 % Sweeps (each run that differs from the reference in one parameter):
 %   Zs, Ls, v0      c.sweeps (the reference among them)
 %   upwelling       the reference (no wind), then the table's tau > 0, weakest first
@@ -65,7 +64,6 @@ for k = 1:n
         ps_map(ax, e, e.(qs{i}), S, 'cmap', cmocean(cm, 256), 'clim', [-t t], 'x_line', e.r.x_line / 1e3, ...
                'ylabels', k == 1, 'xlabels', false, 'title', ternary_(i == 1, s, ''), 'strip', c.strip, 'equal', false);
         xlim(ax, [0 c.Xmax]); ax.Position = pos(i, k);
-        ps_letter(ax, S, (i - 1) * n + k, 'corner', 'ne');
         if k == n                    % the last column: a small bar inside it, and the row's bracket
             cbar_in_(ax, L, S, t, un);
             bracket_(f, L, pos(i, k), S, side{i});
@@ -83,7 +81,6 @@ for k = 1:n
     if k > 1, set(ax, 'YTickLabel', []); end
     if k == n, legend(ax, h, lab, 'Location', 'northeast', 'FontSize', S.fs, 'Box', 'off'); end
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12); ax.Position = pos(3, k);
-    ps_letter(ax, S, 2 * n + k);     % top left: the legend is top right
 end
 fprintf('pf_energy_sweep: %s, %d runs; maps to +-%.2g m^3/s^3, means over y to +-%.2g m^3/s^3\n', tag, n, t, top);
 nm = sprintf('pf_energy_sweep_%s', tag); if ~strcmp(cm, 'balance'), nm = [nm '_' cm]; end
