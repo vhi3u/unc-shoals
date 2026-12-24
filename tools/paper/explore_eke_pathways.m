@@ -79,7 +79,7 @@ nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
 [xxp, xxm, Qsp, Qsm, Qsb, QEk] = deal(nan_);
-[Qbe, Qblk, Qupx, Qmo, Lsk] = deal(nan_); [Qcum, xrw, Fbx] = deal(cell(n, 1));
+[Qbe, Qblk, Qupx, Qmo, Lsk, N0s, esf] = deal(nan_); [Qcum, xrw, Fbx, Ecum, Uz] = deal(cell(n, 1));
 ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
@@ -129,6 +129,9 @@ for k = 1:n
     bw = r.b; if bw <= 0, bw = 2 * r.sigma; end
     jr = find(F.y >= r.y0 - bw & F.y <= r.y0 + bw); [~, jup] = min(abs(F.y - (c.strip + 1) * 1e3));
     Hx = F.h(:, jup); Hx(~isfinite(Hx)) = 0; hr = min(F.h(:, jr), [], 2); hr(~isfinite(hr)) = 0;
+    % steering lift: int_0^x eta^2 H dx, eta = H - h_ridge (m^4), for the steering APE
+    Ecum{k} = cumtrapz(F.x(:), max(Hx(:) - hr(:), 0) .^ 2 .* Hx(:)); N0s(k) = M.N0sq;
+    msf = bf & isfinite(F.eke_s) & isfinite(F.eke_bar); esf(k) = mean(F.eke_s(msf)) / mean(F.eke_bar(msf));
     ep = min(c.eps * r.v0 / 0.075, 0.99);
     ix_ = find((1 - hr ./ max(Hx, 1e-3)) <= ep & Hx > 0.5, 1);
     if isempty(ix_), xxp(k) = F.x(end); else, xxp(k) = F.x(ix_); end
@@ -151,7 +154,7 @@ for k = 1:n
         Qblk(k) = sum(Gt.vin(ixe, zb) .* r.dz(zb)', 'all') * r.dx / 1e3;
         Qupx(k) = sum(Gt.vin(ixe, :) .* r.dz(:)', 'all') * r.dx / 1e3;
         Qcum{k} = cumsum(sum(Gt.vin .* r.dz(:)', 2)) * r.dx / 1e3; xrw{k} = Gt.xr;   % Q_up(x), mSv
-        Fbx{k} = Gt.Fb_x / gp0(k) / 1e3;                                          % eddy flux at each x, mSv
+        Fbx{k} = Gt.Fb_x / gp0(k) / 1e3; Uz{k} = Gt.Uz;                                          % eddy flux at each x, mSv
     catch err
         fprintf('explore_eke_pathways: %s no gate fields (%s)\n', labs{k}, err.message);
     end
@@ -163,7 +166,7 @@ H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = p
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
 Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = pick(trd);
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
-Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo); Lsk = pick(Lsk);
+Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo); Lsk = pick(Lsk); N0s = pick(N0s); esf = pick(esf); Ecum = pick(Ecum); Uz = pick(Uz);
 Qcum = pick(Qcum); xrw = pick(xrw); Fbx = pick(Fbx);
 xxp = pick(xxp); xxm = pick(xxm); Qsp = pick(Qsp); Qsm = pick(Qsm); Qsb = pick(Qsb); QEk = pick(QEk);
 if n == 0, error('explore_eke_pathways: no runs'); end
@@ -258,6 +261,14 @@ X.Qcum = Qcum; X.xr = xrw; X.Fbx = Fbx;
 Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
              gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, fe.d.p, X);
 for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
+% ── items 1-4: predicted MAPE, barotropic closures, leave-one-out, scales ──
+Dd = struct('run', {T.run}, 'tau', tau, 'v0', v0, 'H', H, 'Cd', Cd, 'sbb', sbb, 'ekb', ekb, 'Vb', Vb, 'Lb', Lb, ...
+            'lam_flux', lam_flux, 'lam_res', lam_res, 'f0', f0, 'MAPE', MAPE, 'CBC', CBC, 'CBT', CBT, 'Pw', Pw, ...
+            'phi', phi, 'gp0', gp0, 'H0', H0, 'Qsm', Qsm, 'Qsb', Qsb, 'QEk', QEk, 'Qe_mod', T.Qeddy_mod, 'EKE', EKE, ...
+            'MKE', MKE, 'Sh', Sh, 'd', dcr, 'dlt', 1 - dcr, 'Ls', Lsk, 'W', W, 'N0s', N0s, 'esf', esf, 'rho0', rho0);
+r1 = ps_run(c, labs{1});
+Dd.Qcum = Qcum; Dd.xr = xrw; Dd.Ecum = Ecum; Dd.Uz = Uz; Dd.z = r1.z; Dd.dz = r1.dz;
+framework2_(Dd);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -446,7 +457,11 @@ function G = gate_(c, r, label, al, be)
 cf = fullfile(c.cache, ['gate_' label '.mat']);
 if ~c.refresh && isfile(cf)
     L = load(cf, 'G');
-    if isfield(L.G, 'Fb_x') && L.G.stamp == r.stamp && isequal(L.G.span, c.span) && L.G.strip == c.strip && L.G.Xmax == c.Xmax, G = L.G; return; end
+    if isfield(L.G, 'Fb_x') && L.G.stamp == r.stamp && isequal(L.G.span, c.span) && L.G.strip == c.strip && L.G.Xmax == c.Xmax
+        G = L.G;
+        if ~isfield(G, 'Uz'), G.Uz = uz_(r); save(cf, 'G'); end       % older cache: add the gate's u(z)
+        return
+    end
 end
 f = r.favg; ny = numel(r.y); nz = numel(r.z); nx = r.nx; ix = r.ixl; g = 9.80665;
 info = ncinfo(f); have = {info.Variables.Name};
@@ -478,6 +493,7 @@ G = struct('stamp', r.stamp, 'span', c.span, 'strip', c.strip, 'Xmax', c.Xmax);
 G.y = r.y; G.Fb_y = sum(fb .* dzr, 2); G.Fb_x = Fb_x;                                      % m^3/s^3 per unit y
 G.Fb = sum(G.Fb_y(r.ja)) * r.dy;                                            % m^4/s^3
 um(~wet) = 0; G.Qm_off = sum(max(um(r.ja, :), 0) .* dzr, 'all') * r.dy / 1e3;
+G.Uz = sum(um(r.ja, :), 1) * r.dy;                                         % offshore transport per unit z (m^2/s)
 vin(Tin == 0) = 0; G.vin = vin; G.xr = r.x(1:nx);
 save(cf, 'G');
 end
@@ -488,6 +504,191 @@ n = numel(X.dlt); Q = nan(n, 1);
 for k = 1:n
     if isempty(X.Qcum{k}), continue; end
     Q(k) = X.dlt(k) * interp1(X.xr{k}, X.Qcum{k}, min(Lc, X.Ls(k)) * 1e3, 'linear', NaN);
+end
+end
+
+function Uz = uz_(r)
+% time-mean u at the shelf-break column, summed over the box's y: m^2/s per unit z
+f = r.favg; ny = numel(r.y); nz = numel(r.z);
+info = ncinfo(f); have = {info.Variables.Name}; nu = 'u'; if any(strcmp(have, 'u_c')), nu = 'u_c'; end
+um = zeros(ny, nz); Tm = zeros(ny, nz); nwin = numel(r.use);
+for m = r.use(:)'
+    um = um + reshape(double(ncread(f, nu, [r.ixl 1 1 m], [1 ny nz 1])), ny, nz) / nwin;
+    Tm = Tm + reshape(double(ncread(f, 'T', [r.ixl 1 1 m], [1 ny nz 1])), ny, nz) / nwin;
+end
+um(Tm == 0) = 0; Uz = sum(um(r.ja, :), 1) * r.dy;
+end
+
+function P = closures_(D, tr, opt)
+% every closure fitted on the runs tr, predicted for all runs.
+% opt.mape: 'diag' (model MAPE), 'steer' (C 1/2 N0^2 int_0^L_S eta^2 H dx / W),
+%           'flux' (C Q_s,th N0^2 (delta H0)^2 / (v0 W): the steered water lifted
+%           by the shoal's height, over the time the mean flow keeps it in the box)
+% opt.cbt:  'phi' (fixed pathway fraction), 'shear' (C_BT = c EKE S: eddies
+%           drawing on the lateral shear at a rate S, moved into the loss rate),
+%           'jet' (C_BT = c v0^3 delta H0 / L_S, parameters only)
+n = numel(D.tau); un = D.tau == 0; f0 = D.f0; P = struct();
+ws = warning('off', 'MATLAB:polyfit:PolyNotUnique'); cw = onCleanup(@() warning(ws));
+ok_ = @(m) m & tr(:);
+% efficiency a d^m
+eff = D.CBC ./ (f0 * D.MAPE); s1 = ok_(un & eff > 0 & D.d > 0);
+pe = polyfit(log(D.d(s1)), log(eff(s1)), 1); effd = exp(pe(2)) * D.d .^ pe(1);
+% steering width L_c
+Lcs = 2:0.5:60; er = nan(size(Lcs));
+for q = 1:numel(Lcs), Q = steer_(D, Lcs(q)); er(q) = rmsl_(Q(tr), D.Qsm(tr)); end
+[~, iq] = min(er); P.Lc = Lcs(iq); P.Qs = steer_(D, P.Lc);
+% MAPE
+switch opt.mape
+    case 'diag', Mp = D.MAPE; P.Cm = NaN;
+    otherwise
+        if strcmp(opt.mape, 'steer')
+            raw = nan(n, 1);
+            for k = 1:n
+                if ~isempty(D.Ecum{k}), raw(k) = 0.5 * D.N0s(k) * interp1(D.xr{k}, D.Ecum{k}, D.Ls(k) * 1e3) / D.W(k); end
+            end
+        else
+            raw = P.Qs * 1e3 .* D.N0s .* (D.dlt .* D.H0) .^ 2 ./ (D.v0 .* D.W);
+        end
+        sm = ok_(un & raw > 0 & D.MAPE > 0);
+        P.Cm = exp(mean(log(D.MAPE(sm) ./ raw(sm)))); Mp = P.Cm * raw;
+end
+P.MAPE = Mp;
+res = D.CBC - effd .* f0 .* Mp;
+lsq = @(m) ternary_(any(m), sum(D.Pw(m) .* res(m)) / sum(D.Pw(m) .^ 2), 0);
+g_up = lsq(ok_(D.tau > 0 & isfinite(res))); g_dn = lsq(ok_(D.tau < 0 & isfinite(res)));
+Cbc = effd .* f0 .* Mp + g_up * max(D.Pw, 0) + g_dn * min(D.Pw, 0);
+% losses
+eb = median(D.ekb(tr) .* D.H(tr) ./ D.EKE(tr), 'omitnan');
+l_bot = 2 * D.Cd .* D.sbb * eb ./ D.H;
+xo = abs(D.Vb) ./ D.Lb; c_out = slope0_(xo(tr), D.lam_flux(tr)); l_ex = c_out * xo;
+l_int = max(median(D.lam_res(ok_(un)), 'omitnan'), 0);
+zw = sqrt(max(D.tau, 0) / D.rho0) ./ D.H; upw = ok_(D.tau > 0 & isfinite(D.lam_res));
+k_w = 0; if any(upw), k_w = sum(zw(upw) .* (D.lam_res(upw) - l_int)) / sum(zw(upw) .^ 2); end
+lam = l_bot + l_ex + l_int + k_w * zw;
+switch opt.cbt
+    case 'phi'
+        pb = median(D.phi(ok_(D.phi > 0 & D.phi <= 1)), 'omitnan'); E = Cbc / pb ./ lam; P.cbt = pb;
+    case 'shear'
+        sc = ok_(D.CBT > 0); cs = exp(mean(log(D.CBT(sc) ./ (D.EKE(sc) .* D.Sh(sc)))));
+        g = lam - cs * D.Sh; E = Cbc ./ g; E(g <= 0) = NaN; P.cbt = cs;
+    case 'jet'
+        xj = D.v0 .^ 3 .* D.dlt .* D.H0 ./ (D.Ls * 1e3); sc = ok_(D.CBT > 0);
+        cj = exp(mean(log(D.CBT(sc) ./ xj(sc)))); E = (Cbc + cj * xj) ./ lam; P.cbt = cj;
+end
+P.E = E; P.lam = lam;
+% transports
+xm = D.v0 .* D.dlt .* D.Ls; um_ = ok_(un & isfinite(D.Qsb));
+qm = sum(xm(um_) .* D.Qsb(um_)) / sum(xm(um_) .^ 2);
+upq = ok_(D.tau > 0 & isfinite(D.Qsb)); al = 0;
+if any(upq), ex = D.Qsb(upq) - qm * xm(upq); al = sum(D.QEk(upq) .* ex) / sum(D.QEk(upq) .^ 2); end
+P.Qm = qm * xm + al * max(D.QEk, 0); P.qm = qm; P.al = al;
+Ld0 = sqrt(D.gp0 .* D.H0) / f0;
+P.Qe = 1.1 * f0 * D.Lb .* Ld0 .* (E ./ D.H) ./ D.gp0 / 1e3;
+P.par = [exp(pe(2)), pe(1), g_up, g_dn, eb, c_out, l_int * 86400, k_w];
+end
+
+function framework2_(D)
+n = numel(D.tau); un = D.tau == 0; d = 86400; m = sqrt(D.EKE ./ D.H);
+q2 = @(p, y) sprintf('R^2 %5.2f, rms log10 %4.2f', r2_(p, y), rmsl_(p, y));
+% one in-sample fit and one leave-one-out prediction per option
+    function [P, L] = both_(opt)
+        P = closures_(D, true(n, 1), opt);
+        L = struct('E', nan(n, 1), 'Qs', nan(n, 1), 'Qm', nan(n, 1), 'Qe', nan(n, 1), 'MAPE', nan(n, 1));
+        for j = 1:n
+            tr = true(n, 1); tr(j) = false;
+            try
+                Pj = closures_(D, tr, opt);
+                L.E(j) = Pj.E(j); L.Qs(j) = Pj.Qs(j); L.Qm(j) = Pj.Qm(j); L.Qe(j) = Pj.Qe(j); L.MAPE(j) = Pj.MAPE(j);
+            catch
+            end
+        end
+    end
+fprintf('\n  ════ FRAMEWORK, ITEMS 1-4 ════\n');
+% ── 3. leave-one-out, the current theory ──
+[P0, L0] = both_(struct('mape', 'diag', 'cbt', 'phi'));
+fprintf('\n  3. LEAVE-ONE-OUT: every constant refitted without the run it predicts (in-sample | left out)\n');
+fprintf('    sqrt(EKE/H)      %s | %s\n', q2(sqrt(P0.E ./ D.H), m), q2(sqrt(L0.E ./ D.H), m));
+fprintf('    steered Q_s      %s | %s\n', q2(P0.Qs, D.Qsm), q2(L0.Qs, D.Qsm));
+fprintf('    mean Q_sb,off    %s | %s\n', q2(P0.Qm, D.Qsb), q2(L0.Qm, D.Qsb));
+fprintf('    eddy flux        %s | %s\n', q2(P0.Qe, D.Qe_mod), q2(L0.Qe, D.Qe_mod));
+fprintf('    %-34s %9s %9s %9s | %6s %6s %6s | %6s %6s %6s\n', 'run', 'EKE', 'in', 'loo', 'Qs', 'in', 'loo', 'Qsb', 'in', 'loo');
+for k = 1:n
+    fprintf('    %-34s %9.2e %9.2e %9.2e | %6.1f %6.1f %6.1f | %6.1f %6.1f %6.1f\n', D.run{k}, D.EKE(k), P0.E(k), L0.E(k), ...
+        D.Qsm(k), P0.Qs(k), L0.Qs(k), D.Qsb(k), P0.Qm(k), L0.Qm(k));
+end
+fprintf('    constants (a m gamma_up gamma_dn eps_b c_out lambda_0 k), all runs: %s\n', sprintf('%.3g ', P0.par));
+% ── 1. a predicted MAPE ──
+fprintf('\n  1. PREDICTED MAPE (the APE of the mean state), one constant C fitted on the unforced runs\n');
+[Ps, Ls] = both_(struct('mape', 'steer', 'cbt', 'phi'));
+[Pf, Lf] = both_(struct('mape', 'flux', 'cbt', 'phi'));
+fprintf('    steer: C 1/2 N0^2 int_0^L_S (H - h_ridge)^2 H dx / W        C = %.3g\n', Ps.Cm);
+fprintf('    flux:  C Q_s,th N0^2 (delta H0)^2 / (v0 W)                 C = %.3g\n', Pf.Cm);
+fprintf('    MAPE           steer: %s | loo %s\n', q2(Ps.MAPE, D.MAPE), q2(Ls.MAPE, D.MAPE));
+fprintf('                   flux:  %s | loo %s\n', q2(Pf.MAPE, D.MAPE), q2(Lf.MAPE, D.MAPE));
+fprintf('    sqrt(EKE/H), MAPE predicted   steer: %s | loo %s\n', q2(sqrt(Ps.E ./ D.H), m), q2(sqrt(Ls.E ./ D.H), m));
+fprintf('                                  flux:  %s | loo %s\n', q2(sqrt(Pf.E ./ D.H), m), q2(sqrt(Lf.E ./ D.H), m));
+ir = find(un & D.dlt > 0.79 & D.Ls >= 39 & abs(D.v0 - 0.1) < 1e-6, 1);
+fprintf('    %-34s %9s %9s %9s %7s\n', 'run', 'MAPE', 'steer', 'flux', 'M/Mref');
+for k = 1:n
+    rr = NaN; if ~isempty(ir), rr = D.MAPE(k) / D.MAPE(ir); end
+    fprintf('    %-34s %9.2e %9.2e %9.2e %7.2f\n', D.run{k}, D.MAPE(k), Ps.MAPE(k), Pf.MAPE(k), rr);
+end
+% ── 2. barotropic closures ──
+fprintf('\n  2. BAROTROPIC PATHWAY: C_BT against candidate scalings (spread over the runs with C_BT > 0)\n');
+sc = D.CBT > 0;
+cand = {'MKE S', D.MKE .* D.Sh; 'EKE S', D.EKE .* D.Sh; 'v0^3 delta H0 / L_S', D.v0 .^ 3 .* D.dlt .* D.H0 ./ (D.Ls * 1e3); ...
+        'C_BC (fixed share)', D.CBC};
+for q = 1:size(cand, 1)
+    rt = D.CBT(sc) ./ cand{q, 2}(sc); rt = rt(rt > 0 & isfinite(rt));
+    fprintf('    C_BT / %-22s log-mean %9.3g, rms log10 spread %.2f\n', cand{q, 1}, exp(mean(log(rt))), std(log10(rt), 1));
+end
+fprintf('    C_BT < 0 in:%s\n', sprintf(' %s', D.run{~sc}));
+[Ph, Lh] = both_(struct('mape', 'diag', 'cbt', 'shear')); [Pj, Lj] = both_(struct('mape', 'diag', 'cbt', 'jet'));
+fprintf('    sqrt(EKE/H)  phi (now): %s | loo %s\n', q2(sqrt(P0.E ./ D.H), m), q2(sqrt(L0.E ./ D.H), m));
+fprintf('                 shear:     %s | loo %s   (c = %.3g; EKE = C_BC / (lambda - c S))\n', ...
+    q2(sqrt(Ph.E ./ D.H), m), q2(sqrt(Lh.E ./ D.H), m), Ph.cbt);
+fprintf('                 jet:       %s | loo %s   (c = %.3g)\n', q2(sqrt(Pj.E ./ D.H), m), q2(sqrt(Lj.E ./ D.H), m), Pj.cbt);
+fprintf('    %-34s %9s %9s %9s %9s %6s\n', 'run', 'C_BT', '/EKE S', '/MKE S', '/jet', 'phi');
+for k = 1:n
+    fprintf('    %-34s %9.2e %9.2e %9.2e %9.2e %6.2f\n', D.run{k}, D.CBT(k), D.CBT(k) / (D.EKE(k) * D.Sh(k)), ...
+        D.CBT(k) / (D.MKE(k) * D.Sh(k)), D.CBT(k) / cand{3, 2}(k), D.phi(k));
+end
+% ── 4. the scales ──
+fprintf('\n  4. SCALES\n');
+fprintf('  (a) L_c: per run, the width L with delta Q_up(L) = Q_s, against the inflow''s cross-shelf structure\n');
+fprintf('    %-34s %6s %6s %5s | %6s %7s %7s %7s\n', 'run', 'v0', 'tau', 'L_S', 'L_c*', 'x(qmax)', 'x(Q/2)', 'Qup(55)');
+Lst = nan(n, 1);
+for k = 1:n
+    if isempty(D.Qcum{k}), continue; end
+    x = D.xr{k} / 1e3; Qc = D.Qcum{k}; qx = gradient(Qc, x);
+    tgt = D.Qsm(k) / D.dlt(k); i1 = find(Qc >= tgt, 1); if ~isempty(i1), Lst(k) = x(i1); end
+    [~, imx] = max(qx); ih = find(Qc >= Qc(end) / 2, 1);
+    fprintf('    %-34s %6.3f %6.3f %5.0f | %6.1f %7.1f %7.1f %7.1f\n', D.run{k}, D.v0(k), D.tau(k), D.Ls(k), Lst(k), x(imx), x(ih), Qc(end));
+end
+fprintf('    (x(qmax): where the depth-integrated inflow per unit width peaks; x(Q/2): half the inflow inshore of Xmax)\n');
+us = sqrt(abs(D.tau) / D.rho0); dE = 0.4 * us / D.f0;
+fprintf('  (b) Ekman share alpha: per wind run, (Q_sb,off - q v0 delta L_S) / Q_Ek, the Ekman depth 0.4 u*/f, and the\n');
+fprintf('      time-mean offshore transport through the shelf break in the top 5 and 10 m and above the Ekman depth (mSv)\n');
+fprintf('    %-34s %7s %7s %7s %7s | %7s %7s %7s %7s\n', 'run', 'tau', 'alpha', 'dE (m)', 'dE/H0', 'Q 5m', 'Q 10m', 'Q dE', 'Q_Ek');
+for k = find(D.tau ~= 0)'
+    a_k = (D.Qsb(k) - P0.qm * D.v0(k) * D.dlt(k) * D.Ls(k)) / D.QEk(k);
+    qt = @(h) ternary_(isempty(D.Uz{k}), NaN, sum(D.Uz{k}(D.z(:)' > -h) .* D.dz(D.z(:)' > -h)') / 1e3);
+    fprintf('    %-34s %7.3f %7.2f %7.1f %7.2f | %7.1f %7.1f %7.1f %7.1f\n', D.run{k}, D.tau(k), a_k, dE(k), dE(k) / D.H0(k), ...
+        qt(5), qt(10), qt(dE(k)), D.QEk(k));
+end
+ex = D.lam_res - median(D.lam_res(un), 'omitnan');
+fprintf('  (c) wind loss: the excess loss (lambda_res - lambda_0, day^-1) against candidate rates, and the surface\n');
+fprintf('      share of the EKE (surface EKE / depth-mean EKE: > 1 surface-intensified)\n');
+fprintf('    %-34s %7s %8s %8s %8s %7s\n', 'run', 'tau', 'excess', 'u*/H', 'tau', 'EKEs/EKE');
+for k = 1:n
+    fprintf('    %-34s %7.3f %8.3f %8.2e %8.3f %7.2f\n', D.run{k}, D.tau(k), d * ex(k), sqrt(max(D.tau(k), 0) / D.rho0) / D.H(k), D.tau(k), D.esf(k));
+end
+upw = D.tau > 0 & isfinite(ex); dnw = D.tau < 0 & isfinite(ex);
+fm = {'u*/H', sqrt(abs(D.tau) / D.rho0) ./ D.H; '|tau|', abs(D.tau); 'u*^3 / EKE', (abs(D.tau) / D.rho0) .^ 1.5 ./ D.EKE};
+for q = 1:size(fm, 1)
+    xq = fm{q, 2}; kq = sum(xq(upw) .* ex(upw)) / sum(xq(upw) .^ 2);
+    fprintf('    excess = k %-12s upwelling: k = %9.3g, rms %.3f day^-1; same k on downwelling: rms %.3f day^-1\n', fm{q, 1}, ...
+        kq, d * sqrt(mean((ex(upw) - kq * xq(upw)) .^ 2)), d * sqrt(mean((ex(dnw) - kq * xq(dnw)) .^ 2)));
 end
 end
 
