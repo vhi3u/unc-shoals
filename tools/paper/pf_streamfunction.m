@@ -18,10 +18,11 @@ function pf_streamfunction(varargin)
 % recirculation and overturning side by side on panels of one size, titled
 % Recirculation and Overturning (the span and contour steps go in the log);
 % its overturning the meridional one of the whole shelf between the strips,
-% Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y), contoured in 10
-% steps over sigma_0 on the shoal axis: 0 at the surface, > 0 offshore above
-% and onshore below; at the bottom the net transport across x (the domain is
-% open in y).
+% Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y), solid contours in
+% 10 steps, not smoothed, over sigma_0 of the alongshore-mean T and S (sig_y;
+% the bottom the deepest along y, no shoal): 0 at the surface, > 0 offshore
+% above and onshore below; at the bottom the net transport across x (the
+% domain is open in y).
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
@@ -110,18 +111,17 @@ fprintf('pf_streamfunction: %s, days %g-%g; psi contours every %.3g mSv\n', A.la
 
 ax = axes(f, 'Position', pos(1, 2)); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
-hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
-Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-% contours: the meridional overturning of the whole shelf between the strips
-% (ps_fields' Psi_y, mSv)
+% all of it over the shelf between the strips: sigma_0 of the alongshore-mean T
+% and S (ps_fields' sig_y; land only where every row is dry, so no shoal) and
+% the meridional overturning Psi_y (mSv), solid contours, not smoothed
+hp = pcolor(ax, x, z, A.sig_y'); set(hp, 'EdgeColor', 'none');
+Tc = A.sig_y(isfinite(A.sig_y)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
 Pz = A.Psi_y / 1e3;
 Pm = max(abs(Pz(:)), [], 'omitnan');
-Ps = smooth_(Pz, 5, 3);                    % smoothed for the contours only (5 points in x, 3 in z)
 lv = nice_levels_(Pm, 10);
 if Pm > 0
-    contour(ax, x, z, Ps', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
-    contour(ax, x, z, Ps', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
-    fprintf('pf_streamfunction: meridional overturning over y = %g-%g km, max |Psi| %.3g mSv, contours every %.3g mSv (solid > 0, dashed < 0)\n', ...
+    contour(ax, x, z, Pz', lv, 'k-', 'LineWidth', S.lw_cont);
+    fprintf('pf_streamfunction: meridional overturning over y = %g-%g km, max |Psi| %.3g mSv, contours every %.3g mSv (solid, both signs)\n', ...
             c.strip, A.r.Ly / 1e3 - c.strip, Pm, lv(2) - lv(1));
 end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
@@ -130,13 +130,6 @@ ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, 'pf_streamfunction', S);
-end
-
-function B = smooth_(A, nx, nz)
-% running mean over nx-by-nz points (Hann weights), NaN (land) left out and kept as NaN
-w = @(n) sin(pi * (1:n)' / (n + 1)) .^ 2; K = w(nx) * w(nz)';
-m = isfinite(A); A0 = A; A0(~m) = 0;
-B = conv2(A0, K, 'same') ./ conv2(double(m), K, 'same'); B(~m) = NaN;
 end
 
 function lv = nice_levels_(m, n)

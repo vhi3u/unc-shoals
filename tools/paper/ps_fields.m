@@ -23,6 +23,8 @@ function F = ps_fields(c, label)
 %   Psi_y   int_z^0 int u dy dz' (m^3/s): 0 at the surface, > 0 offshore above
 %           onshore below; at the bottom the net transport across x
 %   wet_y   wet in any row of r.ja (the deepest bottom along y)
+%   sig_y   sigma_0 (kg/m^3) of T and S averaged along y over the wet rows of
+%           r.ja (as sig_ax), NaN where no row is wet
 % Gates (c.strip, x_line = jet_xs):
 %   Qsb_off, Qsb_on, Qsb_net   shelf-break export through x = x_line between
 %       the strips, all depths, from the offshore (u > 0) and onshore cells (mSv)
@@ -56,6 +58,9 @@ if ~c.refresh && isfile(cf)
         end
         if ~isfield(F, 'eke_b')                     % older cache: add the bottom-cell fields
             F = bottom_read_(F, r); save(cf, 'F', '-v7.3');
+        end
+        if ~isfield(F, 'sig_y')                     % older cache: add the alongshore-mean density
+            F = sig_y_(F, r); save(cf, 'F', '-v7.3');
         end
         F.r = r; return;
     end
@@ -140,6 +145,7 @@ F.PsiE = F.Cd * F.ub ^ 2 / c.f;
 F.QEk = r.tau * (r.Ly - 2 * c.strip * 1e3) / (c.rho0 * c.f) / 1e3;
 [F.eke_b, F.sb] = bottom_(u, v, uu, vv, wet);
 F = sig_ax_(F, r);
+F = sig_y_(F, r);
 save(cf, 'F', '-v7.3');
 F.r = r;
 fprintf('%.0f s\n', toc(t0));
@@ -205,4 +211,26 @@ else
     F.sig_ax = 1027 * (1 - 1.7e-4 * (T - 10) + 7.6e-4 * (Sx - 35)) - 1000;
 end
 F.sig_ax(~F.wet_ax) = NaN;
+end
+
+function F = sig_y_(F, r)
+% time-mean T and S averaged along y over the wet rows between the strips
+% (r.ja), then sigma_0 as sig_ax_: the density under the meridional overturning
+nx = numel(F.x); nz = numel(F.z); ja = r.ja(:)'; nj = numel(ja);
+Ts = zeros(nx, nz); Ss = zeros(nx, nz); n = zeros(nx, nz);
+for m = r.use(:)'
+    T = double(ncread(r.favg, 'T', [1 ja(1) 1 m], [nx nj nz 1]));
+    Sa = double(ncread(r.favg, 'S', [1 ja(1) 1 m], [nx nj nz 1]));
+    w = T ~= 0;
+    Ts = Ts + squeeze(sum(T .* w, 2)); Ss = Ss + squeeze(sum(Sa .* w, 2)); n = n + squeeze(sum(w, 2));
+end
+wy = n > 0; T = Ts ./ max(n, 1); Sx = Ss ./ max(n, 1); T(~wy) = NaN; Sx(~wy) = NaN;
+if exist('gsw_sigma0', 'file')
+    lat = 35.248; p = repmat(gsw_p_from_z(F.z(:)', lat), nx, 1);
+    SA = gsw_SA_from_SP(Sx, p, 0, lat); CT = gsw_CT_from_t(SA, T, p);
+    F.sig_y = gsw_sigma0(SA, CT);
+else
+    F.sig_y = 1027 * (1 - 1.7e-4 * (T - 10) + 7.6e-4 * (Sx - 35)) - 1000;
+end
+F.sig_y(~wy) = NaN;
 end
