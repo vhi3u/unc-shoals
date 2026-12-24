@@ -80,13 +80,12 @@ end
 function single_(c, A, S)
 % the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
-% fixed panels (ps_layout), small: a strip to go under pf_reference_still at
-% its scale (the same 18-pt fonts). Both panels h px tall; the recirculation
-% shaped as that figure's maps (247/577), the overturning as its x-z sections
-% (247/271)
+% fixed panels (ps_layout): the recirculation exactly pf_reference_still's map
+% panel (L0.map_w x L0.map_h px); the overturning as tall, shaped as that
+% figure's x-z sections (247/271)
 [~, ~, L0] = ps_layout(1, 1); close(gcf);
-h = 400;
-wr = round(h * L0.map_w / L0.map_h); wo = round(h * L0.map_w / L0.xz_h);
+h = L0.map_h;
+wr = L0.map_w; wo = round(h * L0.map_w / L0.xz_h);
 [f, pos, L] = ps_layout([wr wo], h, 'gx', L0.cb_gap + L0.cb_w + 100 + 22, ...
                         'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 100 L0.top]);
 iy = A.y >= c.strip * 1e3 & A.y <= A.r.Ly - c.strip * 1e3;

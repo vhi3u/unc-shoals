@@ -70,9 +70,12 @@ end
 
 % ═════════════════════════════════════════════════════════════════════════
 function f = grid_(c, S, M, rows, lab, unit, cmap, get, kind)
+% fixed panels (ps_layout): each map exactly pf_reference_still's (L0.map_w x
+% L0.map_h px); each row's colorbar outside its last map, its full height
 n = numel(M); nr = numel(rows);
-f = figure('Color', 'w', 'Position', [40 40 330 * n + 260 560 * nr + 60], 'Visible', 'off');
-tl = tiledlayout(f, nr, n, 'TileSpacing', 'compact', 'Padding', 'compact');
+[~, ~, L0] = ps_layout(1, 1); close(gcf);
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), repmat(L0.map_h, 1, nr), ...
+                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 100 L0.top]);
 if strcmp(kind, 'div')                                % one symmetric scale for all rows
     v = cell2mat(cellfun(@(q) cell2mat(cellfun(@(m) col_(get(m, q), m, c), M(:), 'UniformOutput', false)), ...
                  rows(:), 'UniformOutput', false));
@@ -88,19 +91,16 @@ for i = 1:nr
     end
     for k = 1:n
         m = M{k}; A = get(m, q);
-        ax = nexttile(tl, (i - 1) * n + k);
+        ax = axes(f, 'Position', pos(i, k));
         if all(~isfinite(A(:)))
             axis(ax, 'off'); text(ax, 0.5, 0.5, 'not in this run', 'Units', 'normalized', ...
                  'HorizontalAlignment', 'center', 'FontSize', S.fs_small); continue;
         end
         ttl = ''; if i == 1, ttl = strrep(m.label, '_', '\_'); end
         ps_map(ax, m, A, S, 'cmap', cmap, 'clim', cl, 'x_line', m.r.x_line / 1e3, 'strip', c.strip, ...
-               'ylabels', k == 1, 'xlabels', i == nr, 'title', ttl);
-        if k == n
-            cb = colorbar(ax); cb.FontSize = S.fs;
-            cb.Label.String = sprintf('%s (%s)', lab.(q), unit); cb.Label.FontSize = S.fs;
-            if max(abs(cl)) < 0.01, cb.Ruler.Exponent = floor(log10(max(abs(cl)))); end
-        end
+               'ylabels', k == 1, 'xlabels', i == nr, 'title', ttl, 'equal', false);
+        ax.Position = pos(i, k);
+        if k == n, ps_cbar(ax, L, S, sprintf('%s (%s)', lab.(q), unit)); end
     end
 end
 end
