@@ -64,6 +64,9 @@ const DEFAULTS = (
     north_ts_hours = 48.0,         # north: T, S
     east_sponge_width = 0.0,       # east: > 0 adds a viscosity rising to east_sponge_visc (m^2/s)
     east_sponge_visc = 20.0,
+    # open boundaries under wind (flow_over_shoals_sweep.jl, "The wind's current")
+    wind_exterior = false,         # south and north exterior (and east eta) carry the wind's spun-up current
+    free_east_north = false,       # north transport not pinned, east barotropic U, eta zero gradient
 )
 
 function read_run(file, index)

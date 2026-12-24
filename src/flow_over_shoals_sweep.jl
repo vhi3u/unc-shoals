@@ -144,6 +144,43 @@ const Q_in = sum(v_jet(x) * (Lx / Nx) * (Lz / Nz)
                  for x in Array(xnodes(grid, Center())) for z in Array(znodes(grid, Center())) if z > bottom(x, 0.0))
 
 # ═══════════════════════════════════════════════════════════════════════════
+# The wind's current at the y boundaries (wind_exterior)
+# ═══════════════════════════════════════════════════════════════════════════
+# A steady alongshore wind over a long coast drives a current everywhere, offshore
+# included, that bottom drag balances, ~sqrt(tau / rho0 C_d) = 0.1 m/s at 0.03 N/m^2.
+# With the no-wind jet at both ends and the transport pinned to the jet's, the
+# domain cannot carry it and closes it inside (a return flow offshore, the jet
+# pushed toward the north-east corner). wind_exterior = true: the exterior is the
+# jet plus that current, from C_d v|v| = C_d v_jet|v_jet| + tau / rho0 in each column
+# (whatever holds the jet up stays), following the wind's ramp and a spin-up time
+# |Zsh| / (C_d |v_w|); used for v (south strip target, south and north radiation),
+# the barotropic V and its geostrophic eta (south, north, and eta on the east). The
+# transport at the ends is then left to Flather, toward that ramped exterior: a pin
+# is read once by Oceananigans, so it could only be the spun-up Q_in + Q_wind from
+# t = 0, which blew up a downwelling test (-0.03: Q_wind -0.43 Sv against the jet's
+# +0.15) within 3 days at 2.5 km. With wind_stress 0 nothing changes.
+const wind_ext = RUN.wind_exterior && RUN.wind_stress != 0
+const a_wind = τ_kinematic / Cd_full                       # v_w^2, signed (m^2/s^2)
+const T_spin = wind_ext ? abs(RUN.Zsh) / (Cd_full * sqrt(abs(a_wind))) : 1.0
+const Δx_c = Lx / Nx
+@inline v_spun(x) = (A = v_jet(x)^2 + a_wind; sign(A) * sqrt(abs(A)))
+@inline wind_on(t) = ifelse(wind_ext, (1 - exp(-t / T_ramp)) * (1 - exp(-t / T_spin)), zero(t))
+@inline v_ext(x, t) = v_jet(x) + wind_on(t) * (v_spun(x) - v_jet(x))
+# eta of the exterior at column i: eta_geo plus f/g times the wind current's integral from the coast
+@inline function η_ext(i, grid, t)
+    η = η_geo(xnode(i, grid, Center()))
+    wind_ext || return η
+    Δη = zero(η)
+    for i′ in 1:i
+        x′ = xnode(i′, grid, Center())
+        Δη += ifelse(i′ == i, 0.5, 1.0) * (v_spun(x′) - v_jet(x′)) * Δx_c
+    end
+    return η + f₀ / g_earth * wind_on(t) * Δη
+end
+const Q_wind = wind_ext ? sum((v_spun(x) - v_jet(x)) * (Lx / Nx) * (Lz / Nz)
+                              for x in Array(xnodes(grid, Center())) for z in Array(znodes(grid, Center())) if z > bottom(x, 0.0)) : 0.0
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Relaxation strips
 # ═══════════════════════════════════════════════════════════════════════════
 # South: all fields to the inflow; without it the jet, sheared by bottom drag,
@@ -151,7 +188,7 @@ const Q_in = sum(v_jet(x) * (Lx / Nx) * (Lz / Nz)
 # with v left free, so the shoal's cross-shelf transport is not forced back onto
 # the shelf. Relaxation faster than the inertial period radiates inertia-gravity
 # waves. The analysis leaves both strips out.
-@inline v_target(x, y, z, t) = v_jet(x)
+@inline v_target(x, y, z, t) = v_ext(x, t)
 @inline T_target(x, y, z, t) = T_profile(z)
 @inline S_target(x, y, z, t) = S_profile(z)
 
@@ -174,16 +211,27 @@ forcing = (u = RUN.outflow_sponge ? (south(0.0), north(0.0, RUN.outflow_sponge_h
 # ends so the mean sea level cannot drift, and the geostrophic η outside (with
 # η = 0 it would fight the jet's own balance). T, S: a reservoir of the inflow's
 # water. Developed in src/test_open_boundaries.jl.
-@inline v_exterior(x, z, t) = v_jet(x)
+@inline v_exterior(x, z, t) = v_ext(x, t)
 @inline T_exterior(x, z, t) = T_profile(z)
 @inline S_exterior(x, z, t) = S_profile(z)
-@inline V_exterior(i, k, grid, clock, fields) = v_jet(xnode(i, grid, Center())) * static_column_depthᶜᶜᵃ(i, 1, grid)
-@inline η_exterior(i, k, grid, clock, fields) = η_geo(xnode(i, grid, Center()))
+@inline V_exterior(i, k, grid, clock, fields) = v_ext(xnode(i, grid, Center()), clock.time) * static_column_depthᶜᶜᵃ(i, 1, grid)
+@inline η_exterior(i, k, grid, clock, fields) = η_ext(i, grid, clock.time)
+@inline η_east(j, k, grid, clock, fields) = η_ext(grid.Nx, grid, clock.time)
 
 south_scheme = ObliqueRadiation(inflow_timescale=1hour, outflow_timescale=30days)
 north_scheme = ObliqueRadiation(inflow_timescale=1day, outflow_timescale=30days)
 reservoir = TracerReservoir(inflow_length_scale=10e3, outflow_length_scale=10e3)
-V_flather = GravityWaveRadiationBoundaryCondition((V_exterior, η_exterior); target_transport=Q_in)
+V_flather = wind_ext ? GravityWaveRadiationBoundaryCondition((V_exterior, η_exterior)) :
+                       GravityWaveRadiationBoundaryCondition((V_exterior, η_exterior); target_transport=Q_in)
+# free_east_north: the wind's current may come in through the east and leave through the
+# north. The north transport is left to Flather (not pinned), and the east barotropic
+# condition takes its exterior U and eta from the column inside (zero gradient), so it
+# no longer holds the east at the no-wind sea level with no net flow (with only the
+# north freed, a 2.5 km Wp03 test was the base run to 0.001 Sv after 5 days).
+const free_east_north = RUN.free_east_north
+V_flather_north = free_east_north ? GravityWaveRadiationBoundaryCondition((V_exterior, η_exterior)) : V_flather
+@inline U_east_in(j, k, grid, clock, fields) = @inbounds fields.U[grid.Nx, j, 1]
+@inline η_east_in(j, k, grid, clock, fields) = @inbounds fields.η[grid.Nx, j, 1]
 
 # East: zero gradient on u, T and S, so the wind's Ekman layer leaves and enters
 # freely; v free; no net transport, with the jet's η outside. A viscous strip
@@ -201,8 +249,9 @@ tracer_bcs(exterior) = FieldBoundaryConditions(; east=GradientBoundaryCondition(
                                                south=ValueBoundaryCondition(exterior; scheme=reservoir),
                                                north=ValueBoundaryCondition(exterior; scheme=reservoir))
 U_bcs = FieldBoundaryConditions(ib_grid, (Face(), Center(), nothing);
-                                east=GravityWaveRadiationBoundaryCondition((0.0, η_geo(Lx))))
-V_bcs = FieldBoundaryConditions(south=V_flather, north=V_flather)
+                                east=free_east_north ? GravityWaveRadiationBoundaryCondition((U_east_in, η_east_in)) :
+                                     GravityWaveRadiationBoundaryCondition((0.0, wind_ext ? η_east : η_geo(Lx))))
+V_bcs = FieldBoundaryConditions(south=V_flather, north=V_flather_north)
 boundary_conditions = (; u=u_bcs, v=v_bcs, T=tracer_bcs(T_exterior), S=tracer_bcs(S_exterior), U=U_bcs, V=V_bcs)
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -332,7 +381,10 @@ set!(model, u=0.0, v=(x, y, z) -> v_jet(x), T=(x, y, z) -> T_profile(z), S=(x, y
 set!(model, η=(x, y, z) -> η_geo(x))
 
 strips = "strips $(RUN.inflow_tau_hours) h south, $(RUN.north_ts_hours) h north, " *
-         (RUN.east_sponge_width > 0 ? "viscous $(RUN.east_sponge_width / 1e3) km east" : "none east")
+         (RUN.east_sponge_width > 0 ? "viscous $(RUN.east_sponge_width / 1e3) km east" : "none east") *
+         (wind_ext ? @sprintf("; wind exterior (v_w %.3f m/s, spin-up %.1f h, Q_in %.3f + Q_wind %.3f Sv, ends not pinned)",
+                              sign(a_wind) * sqrt(abs(a_wind)), T_spin / 3600, Q_in / 1e6, Q_wind / 1e6) : "") *
+         (free_east_north ? "; east and north transport free" : "")
 drag = RUN.free_slip ? "none" : (RUN.offshore_free_slip ? "shelf only" : "everywhere") * ", z0 = $(RUN.z0) m"
 @info """
 $(RUN.run_label)  ($(PARAMS_NAME) run $(RUN.run_index), on $(arch isa GPU ? "GPU" : "CPU"))

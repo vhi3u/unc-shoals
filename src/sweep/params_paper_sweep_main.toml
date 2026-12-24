@@ -18,6 +18,8 @@
 #      shelf current's own APE (M0 in explore_eke_pathways' predicted MAPE)
 #  17  TEST: run 14 with the viscous east strip (10 km, 20 m^2/s)
 #  18  TEST: run 15 with the viscous east strip
+#  19  TEST: run 15, 40 d, wind_exterior     20  TEST: run 15, 40 d, free_east_north
+#  21  TEST: run 14, 40 d, wind_exterior     22  TEST: run 14, 40 d, free_east_north
 # Run 1 is shelf_ref run 11 (100 d), copied into sweep_output/paper_sweep_main/
 # (folder sweep_011_..., found by its label); it is not rerun.
 #
@@ -863,3 +865,183 @@ offshore_free_slip = false
 z0 = 0.00025
 nu4 = 45000.0
 kappa4 = 0.0
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Runs 19-22  TEST, not paper runs: the open boundaries under wind, 40 d, from runs 14-15
+#    (north T, S relaxation off, no east strip). wind_exterior (wext): the south and north
+#    exterior carry the wind's spun-up alongshore current (v_w ~ 0.11 m/s at 0.03 N/m^2),
+#    the ends not pinned. free_east_north (free): the north transport not pinned and the
+#    east barotropic U, eta zero gradient. 2.5 km, 5 d CPU tests: wext Wp03 0.32 Sv uniform in
+#    y, +0.10 offshore; wext Wm03 -0.11 Sv (south, offshore -0.09); free Wp03 0.14 -> 0.08 Sv
+#    northward (the offshore Ekman leaves through the east). Run on the SLURM cluster.
+[[runs]]
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250_Wp03_nTSoff_wext"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 40.0
+v0 = 0.10
+wind_stress = 0.03
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+wind_exterior = true
+
+[[runs]]
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250_Wp03_nTSoff_free"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 40.0
+v0 = 0.10
+wind_stress = 0.03
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+free_east_north = true
+
+[[runs]]
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250_Wm03_nTSoff_wext"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 40.0
+v0 = 0.10
+wind_stress = -0.03
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+wind_exterior = true
+
+[[runs]]
+run_label = "SH_ramp10_Zs5_Ls40_sig5_dx250_Wm03_nTSoff_free"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -5.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 150000.0
+shoal_y0 = 50000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 40.0
+v0 = 0.10
+wind_stress = -0.03
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+free_east_north = true

@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N psm_obc_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of paper_sweep_main runs 19-22 (the open-boundary test), the last 30 days
+# of each, all four at once (4 cores). On Derecho, once their sweep_019_* .. sweep_022_* folders
+# are copied from the SLURM cluster into sweep_output/paper_sweep_main/:
+#   qsub src/sweep/vis_paper_sweep_main_obc.pbs.template
+# Logs: out/sweep/paper_sweep_main/vis_<label>.log; animations in animations/.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_sweep_main
+export LAST_DAYS=30
+for n in 19 20 21 22; do
+    label=$(awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_paper_sweep_main.toml | sed -n "${n}p")
+    echo "run ${n}: ${label}"
+    ./tools/run_vishoals.sh "sweep_${label}" paper_sweep_main > "out/sweep/paper_sweep_main/vis_${label}.log" 2>&1 &
+done
+wait
+echo "done $(date)"
