@@ -7,7 +7,8 @@ function pf_vorticity_wind(varargin)
 % time mean), the last day by default ('day'). One row of maps, 'field':
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
-% Isobaths 5-40 m; dashed: the shelf-break gate.
+% Titles as pf_sections_energy (No wind stress; Upwelling / Downwelling over
+% tau); the snapshot's day goes to the log. Isobaths 5-40 m; dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
 % downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
 % nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
@@ -43,6 +44,7 @@ for k = 1:n
     end
 end
 if all(cellfun(@isempty, D)), error('pf_vorticity_wind: no run could be read'); end
+for k = find(~cellfun(@isempty, D)), fprintf('pf_vorticity_wind: %s, day %.0f\n', labs{k}, D{k}.day); end   % the day, here (not in the titles)
 isT = strcmp(o.field, 'T');
 if isT
     Ta = cell2mat(cellfun(@(d) d.T(isfinite(d.T)), D(~cellfun(@isempty, D))', 'UniformOutput', false));
@@ -53,16 +55,15 @@ end
 
 [~, ~, L0] = ps_layout(1, 1); close(gcf);              % panels the size of pf_reference_still's maps
 [f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), L0.map_h, ...
-                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 90 L0.top]);
+                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 90 L0.top + 46]);   % two-line titles
 axl = [];
 for k = 1:n
     ax = axes(f, 'Position', pos(1, k));
     d = D{k};
     if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
-    [~, s] = ps_value(d.F.r, 'tau');
     if isT, A = d.T; else, A = d.Ro; end
     ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', d.F.r.x_line / 1e3, ...
-           'ylabels', k == 1, 'xlabels', true, 'title', sprintf('%s, day %.0f', s, d.day), ...
+           'ylabels', k == 1, 'xlabels', true, 'title', name_(d.F.r), ...
            'strip', c.strip, 'equal', false);
     ax.Position = pos(1, k);
     axl = ax;                                       % the last drawn map: its colours go on the bar
@@ -70,6 +71,15 @@ end
 % the bar beside the last column (its full height), coloured as the last drawn map
 if ~isempty(axl), ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(1, n))); end
 ps_save(f, c, [fn nm], S);
+end
+
+function s = name_(r)
+% the column titles of pf_sections_energy, two lines: the regime, then tau
+if r.iscape, s = 'Cape only';
+elseif r.tau > 0, s = {'Upwelling', sprintf('\\tau = %g N m^{-2}', r.tau)};
+elseif r.tau < 0, s = {'Downwelling', sprintf('\\tau = %g N m^{-2}', r.tau)};
+else, s = {'No wind stress', ''};
+end
 end
 
 function L = pair_(c, w, t)
