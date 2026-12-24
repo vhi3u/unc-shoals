@@ -681,8 +681,8 @@ row_('C_BT from the wake shear', Pw, Lw);
 fprintf('    %-34s %9s %9s %9s\n', 'run', 'S_box', 'S_wake', 'C_BT/EKE S_wake');
 for k = 1:n, fprintf('    %-34s %9.2e %9.2e %9.3g\n', D.run{k}, D.Sh(k), D.Swk(k), D.CBT(k) / (D.EKE(k) * D.Swk(k))); end
 % ── together: the fully predictive set ──
-fprintf('\n  TOGETHER: MAPE predicted (wind in MAPE only), C_BT from the wake shear, L_c from the coastal jet\n');
-[Pt, Lt] = both_(struct('mape', 'steer0', 'cbt', 'shearwk', 'gam', false, 'lc', 'edge'));
+fprintf('\n  TOGETHER: MAPE predicted (with gamma P_w kept in C_BC), C_BT from the wake shear, L_c fitted\n');
+[Pt, Lt] = both_(struct('mape', 'steer0', 'cbt', 'shearwk', 'gam', true));
 fprintf('    sqrt(EKE/H)      %s | loo %s\n', q2(sqrt(Pt.E ./ D.H), m), q2(sqrt(Lt.E ./ D.H), m));
 fprintf('    steered Q_s      %s | loo %s\n', q2(Pt.Qs, D.Qsm), q2(Lt.Qs, D.Qsm));
 fprintf('    mean Q_sb,off    %s | loo %s\n', q2(Pt.Qm, D.Qsb), q2(Lt.Qm, D.Qsb));
