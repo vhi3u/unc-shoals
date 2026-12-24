@@ -1,0 +1,11 @@
+#!/bin/bash
+# run_pf_conversion_overlap.sh -- the reference run's bottom in 3-D, coloured by C_BC (red), C_BT (blue) and both (purple)
+#
+#   bash tools/paper/run_pf_conversion_overlap.sh [cluster]       (default paper_sweep_main; Derecho/Casper login node)
+#
+# Writes plots/<cluster>/pf_conversion_overlap.png and the plan view pf_conversion_overlap_2d.png ;
+# log plots/<cluster>/logs/pf_conversion_overlap.log (the shares of the shelf where each, and both, feed the eddies).
+# Runs on its own: fix tools/paper/pf_conversion_overlap.m and rerun just this script.
+# REFRESH=1 bash ... rebuilds the cached run fields first.
+source "$(dirname "${BASH_SOURCE[0]}")/paper_env.sh" "${1:-paper_sweep_main}" || exit 1
+pf_run pf_conversion_overlap "pf_conversion_overlap(${PF_OPTS}); pf_conversion_overlap(${PF_OPTS}, 'view', '2d');"
