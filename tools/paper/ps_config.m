@@ -58,6 +58,9 @@ if strcmp(c.cluster, 'shelf_ref') && isempty(ip.Results.Xmax), c.Xmax = 90; end 
 if strcmp(c.cluster, 'paper_sweep_main') && isempty(ip.Results.Xmax), c.Xmax = 90; end   % the shelf_ref setup
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
+    % paper_sweep_main run 16, the bare shelf (Zs = h_deep): not a point of the Zs
+    % sweep, only explore_eke_pathways' no-shoal baseline (it loads it by name)
+    if strcmp(c.cluster, 'paper_sweep_main'), c.exclude = {'SH_ramp10_noshoal_dx250'}; end
     end
 c.repo = char(java.io.File(repo).getCanonicalPath());
 if isempty(c.outdir), c.outdir = fullfile(c.repo, 'plots', c.cluster); end

@@ -60,6 +60,11 @@ function T = explore_eke_pathways(varargin)
 %                        boundary row, inflow (v < 0) and outflow, shelf and
 %                        offshore (mSv)
 %   second figure        explore_eke_pathways_y.png, those profiles against y
+% WAKE LENGTH (log): the shelf-mean MAPE against y, its e-folding length downstream
+%   of the shoal, and the length implied by the predicted MAPE's C, against the
+%   frictional H / C_d, the arrested-wave f s L_S^2 / (C_d u_b) and the Taylor-cap
+%   parameters; the bare shelf (paper_sweep_main run 16), when there, gives M0
+%   and the baseline profile.
 % Writes plots/<cluster>/explore/explore_eke_pathways.png (log axes for the
 % conversions: a run with one < 0 is not drawn, but it is in the log); the
 % log has the table per run. Returns the table. Options: as ps_config.
@@ -80,6 +85,7 @@ nan_ = nan(n, 1);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
 [xxp, xxm, Qsp, Qsm, Qsb, QEk] = deal(nan_);
 [Qbe, Qblk, Qupx, Qmo, Lsk, N0s, esf, Swk] = deal(nan_); [Qcum, xrw, Fbx, Ecum, Uz] = deal(cell(n, 1));
+[Pyw, yw] = deal(cell(n, 1)); [y0s, sgs, sls, ytp] = deal(nan_);
 ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
@@ -93,6 +99,9 @@ for k = 1:n
     am = @(A) mean(A(box & isfinite(A)), 'omitnan');
     EKE(k) = am(M.EKE) / rho0; MKE(k) = am(M.MKE) / rho0; MAPE(k) = am(M.MAPE) / rho0;
     EAPE(k) = am(M.EAPE) / rho0; CBC(k) = am(M.CBC) / rho0; CBT(k) = am(M.CBT) / rho0;
+    % the shelf-mean MAPE at each y (x <= x_line, per rho0), for the wake length
+    msh = M.MAPE(M.x(:) <= r.x_line, :) / rho0; msh(~isfinite(msh)) = NaN;
+    Pyw{k} = mean(msh, 1, 'omitnan')'; yw{k} = M.y(:); y0s(k) = r.y0; sgs(k) = r.sigma; ytp(k) = r.Ly - c.strip * 1e3;
     hb = M.h; hb(hb <= 0) = NaN; H(k) = am(hb);
     % the depth-mean flow (ps_fields' grid is the maps' grid: x <= Xmax, all y)
     hf = F.h; hf(hf <= 0) = NaN; vb = F.V ./ hf; ubr = F.U ./ hf;
@@ -134,6 +143,8 @@ for k = 1:n
     Hx = F.h(:, jup); Hx(~isfinite(Hx)) = 0; hr = min(F.h(:, jr), [], 2); hr(~isfinite(hr)) = 0;
     % steering lift: int_0^x eta^2 H dx, eta = H - h_ridge (m^4), for the steering APE
     Ecum{k} = cumtrapz(F.x(:), max(Hx(:) - hr(:), 0) .^ 2 .* Hx(:)); N0s(k) = M.N0sq;
+    iL = find(F.x(:) <= r.x_line & Hx(:) > 0);                    % shelf slope of the inflow row
+    if numel(iL) >= 2, sls(k) = (Hx(iL(end)) - Hx(iL(1))) / (F.x(iL(end)) - F.x(iL(1))); end
     msf = bf & isfinite(F.eke_s) & isfinite(F.eke_bar); esf(k) = mean(F.eke_s(msf)) / mean(F.eke_bar(msf));
     ep = min(c.eps * r.v0 / 0.075, 0.99);
     ix_ = find((1 - hr ./ max(Hx, 1e-3)) <= ep & Hx > 0.5, 1);
@@ -171,6 +182,7 @@ Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = 
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
 Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo); Lsk = pick(Lsk); Swk = pick(Swk); N0s = pick(N0s); esf = pick(esf); Ecum = pick(Ecum); Uz = pick(Uz);
 Qcum = pick(Qcum); xrw = pick(xrw); Fbx = pick(Fbx);
+Pyw = pick(Pyw); yw = pick(yw); y0s = pick(y0s); sgs = pick(sgs); sls = pick(sls); ytp = pick(ytp);
 xxp = pick(xxp); xxm = pick(xxm); Qsp = pick(Qsp); Qsm = pick(Qsm); Qsb = pick(Qsb); QEk = pick(QEk);
 if n == 0, error('explore_eke_pathways: no runs'); end
 
@@ -268,12 +280,28 @@ for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
 Dd = struct('run', {T.run}, 'tau', tau, 'v0', v0, 'H', H, 'Cd', Cd, 'sbb', sbb, 'ekb', ekb, 'Vb', Vb, 'Lb', Lb, ...
             'lam_flux', lam_flux, 'lam_res', lam_res, 'f0', f0, 'MAPE', MAPE, 'CBC', CBC, 'CBT', CBT, 'Pw', Pw, ...
             'phi', phi, 'gp0', gp0, 'H0', H0, 'Qsm', Qsm, 'Qsb', Qsb, 'QEk', QEk, 'Qe_mod', T.Qeddy_mod, 'EKE', EKE, ...
-            'MKE', MKE, 'Sh', Sh, 'Swk', Swk, 'd', dcr, 'dlt', 1 - dcr, 'Ls', Lsk, 'W', W, 'N0s', N0s, 'esf', esf, 'rho0', rho0);
+            'MKE', MKE, 'Sh', Sh, 'Swk', Swk, 'd', dcr, 'dlt', 1 - dcr, 'Ls', Lsk, 'W', W, 'N0s', N0s, 'esf', esf, 'rho0', rho0, 'ub', ub, 'sB', sB, 'sl', sls, ...
+            'y0', y0s, 'sig', sgs, 'ytop', ytp, 'ybot', c.strip * 1e3);
 r1 = ps_run(c, labs{1});
 Dd.Qcum = Qcum; Dd.xr = xrw; Dd.Ecum = Ecum; Dd.Uz = Uz; Dd.z = r1.z; Dd.dz = r1.dz;
 Dd.xedge = edges_(Dd);
 framework2_(Dd);
 framework3_(Dd);
+Dd.Py = Pyw; Dd.yv = yw; Dd.nosh = [];
+% the bare shelf (paper_sweep_main run 16, excluded from the sweeps): its MAPE is M0
+% measured, its P(y) the wake's baseline
+if strcmp(c.cluster, 'paper_sweep_main')
+    try
+        cn = c; cn.exclude = {};                                     % excluded from the sweeps only
+        Mn = ps_energy_maps(cn, 'SH_ramp10_noshoal_dx250'); rn = Mn.r;
+        bn = (Mn.x(:) <= rn.x_line) & (Mn.y(:)' >= c.strip * 1e3 & Mn.y(:)' <= rn.Ly - c.strip * 1e3) & isfinite(Mn.MAPE);
+        mn = Mn.MAPE(Mn.x(:) <= rn.x_line, :) / rho0; mn(~isfinite(mn)) = NaN;
+        Dd.nosh = struct('MAPE', mean(Mn.MAPE(bn)) / rho0, 'Py', mean(mn, 1, 'omitnan')', 'y', Mn.y(:));
+    catch err
+        fprintf('explore_eke_pathways: no bare-shelf run (%s)\n', err.message);
+    end
+end
+wake_(Dd);
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -689,6 +717,109 @@ fprintf('    mean Q_sb,off    %s | loo %s\n', q2(Pt.Qm, D.Qsb), q2(Lt.Qm, D.Qsb)
 fprintf('    eddy flux        %s | loo %s\n', q2(Pt.Qe, D.Qe_mod), q2(Lt.Qe, D.Qe_mod));
 fprintf('    %-34s %9s %9s %9s\n', 'run', 'EKE', 'theory', 'loo');
 for k = 1:n, fprintf('    %-34s %9.2e %9.2e %9.2e\n', D.run{k}, D.EKE(k), Pt.E(k), Lt.E(k)); end
+end
+
+function wake_(D)
+% WAKE LENGTH: over how far alongshore does the shoal's lifted water hold its
+% APE? The predicted MAPE's C APE_steer is the full lift over L_w = C L_box.
+% Measured: the shelf-mean MAPE P(y) downstream (+y) of its peak near the shoal,
+% fitted as P_inf + A exp(-(y - y_pk) / l); the implied length per run,
+% (MAPE - M0) L_box / APE_steer (M0, C from the unforced runs; wind runs carry
+% their wind APE as well). Candidates, per run:
+%   frictional (Signell & Geyer 1991)       l_f  = H / C_d,   l_fV = |Vbar| H / (C_d u_b)
+%   arrested topographic wave (Csanady 1978) l_A  = f s L_S^2 / (C_d u_b)  (s the shelf slope;
+%        on this coast, coast on the left of the flow, it spreads against the current)
+%   Taylor cap (Huppert & Bryan 1976, Chapman & Haidvogel 1992): no length, its
+%        parameters Bu = alpha N / f (the shoal's slope Burger number), Ro / delta,
+%        Ro = v0 / (f L_S), delta = 1 - d the shoal's height over H0
+n = numel(D.tau); f0 = D.f0; un = D.tau == 0;
+P = closures_(D, true(n, 1), struct('mape', 'steer0', 'cbt', 'phi', 'gam', true));
+fprintf('\n  ════ WAKE LENGTH ════\n');
+fprintf('  fitted: M0 = %.3g m^3 s^-2, C = %.3g, L_w = C L_box = %.1f km\n', P.M0, P.Cm, P.Cm * median(D.Lb) / 1e3);
+hasn = ~isempty(D.nosh);
+if hasn
+    fprintf('  bare shelf (run 16): M0 measured = %.3g m^3 s^-2 (fitted %.3g); below, P - P_bare(y) and L_imp use it\n', D.nosh.MAPE, P.M0);
+    % C refitted with M0 fixed at the bare shelf's (unforced shoal runs)
+    rw0 = nan(n, 1);
+    for k = 1:n
+        if ~isempty(D.Ecum{k}) && D.Ls(k) > 0, rw0(k) = 0.5 * D.N0s(k) * interp1(D.xr{k}, D.Ecum{k}, D.Ls(k) * 1e3) / D.W(k); end
+    end
+    q = un & isfinite(rw0) & isfinite(D.MAPE); C0 = sum(rw0(q) .* (D.MAPE(q) - D.nosh.MAPE)) / sum(rw0(q) .^ 2);
+    fprintf('  C with M0 = the bare shelf''s: %.3g, L_w = %.1f km; MAPE %s\n', C0, C0 * median(D.Lb) / 1e3, ...
+        sprintf('R^2 %.2f', r2_(D.nosh.MAPE + C0 * rw0(q), D.MAPE(q))));
+    P.M0 = D.nosh.MAPE;
+end
+[lm, lq, Pin, Pup, ypk] = deal(nan(n, 1)); flat = false(n, 1); raw = nan(n, 1);
+for k = 1:n
+    y = D.yv{k}; Pk = D.Py{k};
+    if ~isempty(D.Ecum{k}) && D.Ls(k) > 0
+        raw(k) = 0.5 * D.N0s(k) * interp1(D.xr{k}, D.Ecum{k}, D.Ls(k) * 1e3) / D.W(k);
+    end
+    if isempty(y) || D.Ls(k) <= 0, continue; end
+    up = y >= D.ybot & y <= D.y0(k) - 3 * D.sig(k) & isfinite(Pk); Pup(k) = mean(Pk(up));
+    nr = find(y >= D.y0(k) - 2 * D.sig(k) & y <= D.y0(k) + 4 * D.sig(k) & isfinite(Pk));
+    if isempty(nr), continue; end
+    [~, im] = max(Pk(nr)); ypk(k) = y(nr(im));
+    dn = find(y >= ypk(k) & y <= D.ytop(k) & isfinite(Pk)); if numel(dn) < 3, continue; end
+    if hasn                                                          % the excess over the bare shelf
+        Pb = interp1(D.nosh.y, D.nosh.Py, y(dn), 'linear', NaN); Pk = Pk(dn) - Pb(:); Pup(k) = 0;
+    else
+        Pk = Pk(dn);
+    end
+    [lm(k), Pin(k), flat(k)] = efold_(y(dn) - ypk(k), Pk);
+    ex = Pk - Pup(k); if ex(1) > 0.1 * max(abs(Pk)), lq(k) = trapz(y(dn), ex) / ex(1); end
+end
+Li = (D.MAPE - P.M0) .* D.Lb ./ raw;                             % implied wake length, m
+r = D.Cd .* D.ub;                                                % linear drag velocity, m/s
+lf = D.H ./ D.Cd; lfv = abs(D.Vb) .* D.H ./ r; lA = f0 * D.sl .* (D.Ls * 1e3) .^ 2 ./ r;
+Ro = D.v0 ./ (f0 * D.Ls * 1e3); dl = D.dlt;
+fprintf('  %-34s %6s %6s %6s %6s | %6s %6s %6s | %5s %6s %6s %7s\n', 'run', 'y_pk', 'l_fit', 'l_eq', 'L_imp', ...
+    'H/Cd', 'l_fV', 'l_A', 'Bu', 'Ro/dl', 'P_inf', 'P_up');
+for k = 1:n
+    fl = ''; if flat(k), fl = '*'; end
+    fprintf('  %-34s %6.1f %5.1f%1s %6.1f %6.1f | %6.1f %6.1f %6.1f | %5.2f %6.2f %6.3f %7.3f\n', D.run{k}, ypk(k) / 1e3, ...
+        lm(k) / 1e3, fl, lq(k) / 1e3, Li(k) / 1e3, lf(k) / 1e3, lfv(k) / 1e3, lA(k) / 1e3, D.sB(k), Ro(k) / dl(k), Pin(k), Pup(k));
+end
+fprintf('  (km; l_fit the e-folding length downstream of y_pk, * at the search''s upper bound: no decay in the box;\n');
+fprintf('   l_eq = int (P - P_up) dy / (P_pk - P_up), P_up the mean over y_bot .. y0 - 3 sigma (with the bare shelf: P - P_bare, P_up = 0); P m^3 s^-2)\n');
+fprintf('  alongshore profile P(y) (m^3 s^-2), every 10 km:\n  %-34s', 'y (km)');
+yg = 20:10:130; fprintf(' %6.0f', yg); fprintf('\n');
+for k = 1:n
+    if isempty(D.yv{k}), continue; end
+    fprintf('  %-34s', D.run{k}); fprintf(' %6.3f', interp1(D.yv{k} / 1e3, D.Py{k}, yg)); fprintf('\n');
+end
+if hasn, fprintf('  %-34s', 'bare shelf (run 16)'); fprintf(' %6.3f', interp1(D.nosh.y / 1e3, D.nosh.Py, yg)); fprintf('\n'); end
+% each candidate against the measured lengths (unforced shoal runs)
+s = un & D.Ls > 0 & isfinite(lm) & ~flat;
+fprintf('  measured / candidate over the unforced runs (%d with a decay in the box): log-mean ratio, rms log10 spread, corr(log)\n', nnz(s));
+C = {'H/C_d', lf; '|V| H/(C_d u_b)', lfv; 'f s L_S^2/(C_d u_b)', lA};
+M = {'l_fit', lm; 'L_imp', Li};
+for i = 1:size(M, 1)
+    for j = 1:size(C, 1)
+        q = s & M{i, 2} > 0 & C{j, 2} > 0; if nnz(q) < 2, continue; end
+        lr = log10(M{i, 2}(q) ./ C{j, 2}(q)); cc = corrcoef(log(M{i, 2}(q)), log(C{j, 2}(q)));
+        fprintf('    %-6s vs %-20s ratio %6.2f  spread %5.2f  corr %5.2f\n', M{i, 1}, C{j, 1}, 10 ^ mean(lr), std(lr, 1), cc(1, 2));
+    end
+end
+% the sweep's own exponents: log l = c + a log L_S + b log delta + e log v0
+for i = 1:size(M, 1)
+    q = s & M{i, 2} > 0 & dl > 0;
+    if nnz(q) >= 5
+        X = [ones(nnz(q), 1), log(D.Ls(q)), log(dl(q)), log(D.v0(q))];
+        ws = warning('off', 'MATLAB:rankDeficientMatrix'); b = X \ log(M{i, 2}(q)); warning(ws);
+        fprintf('    %-6s ~ L_S^%.2f delta^%.2f v0^%.2f  (frictional: 0 0 0 (l_fV: v0^~0); arrested wave: L_S^2; Taylor cap: a delta dependence)\n', ...
+            M{i, 1}, b(2), b(3), b(4));
+    end
+end
+end
+
+function [l, Pinf, flat] = efold_(y, P)
+% P = Pinf + A exp(-y / l), l on a log grid 1 .. 500 km, least squares
+ls = logspace(3, log10(500e3), 300); er = inf(size(ls)); cf = cell(size(ls));
+for q = 1:numel(ls)
+    X = [ones(numel(y), 1), exp(-y(:) / ls(q))]; cf{q} = X \ P(:); er(q) = sum((X * cf{q} - P(:)) .^ 2);
+end
+[~, iq] = min(er); l = ls(iq); Pinf = cf{iq}(1); flat = iq == numel(ls);
 end
 
 function framework2_(D)
