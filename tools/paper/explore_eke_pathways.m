@@ -79,6 +79,7 @@ nan_ = nan(n, 1);
 [EKE, MKE, MAPE, EAPE, CBC, CBT, H, ub, Cd, Vb, Sh, tau, v0, gp0, H0, W, Lb, Dbot, ekb, sbb, dcr, sB] = deal(nan_);
 [Fout, Fin, Foff, Etot, trd] = deal(nan_);
 [xxp, xxm, Qsp, Qsm, Qsb, QEk] = deal(nan_);
+[Qbe, Qblk, Qupx, Qmo] = deal(nan_);
 ytops = [130 120 110 100]; BX = cell(n, 1); SF = cell(n, 1);
 ok = false(n, 1);
 for k = 1:n
@@ -142,6 +143,16 @@ for k = 1:n
     tau(k) = r.tau; v0(k) = r.v0; W(k) = r.x_line; Lb(k) = r.Ly - 2 * c.strip * 1e3;
     H0(k) = -r.Zsh;
     zt = max(M.z); gp0(k) = interp1(M.z, M.b0, zt) - interp1(M.z, M.b0, r.Zsh);
+    % the shelf-break gate (eddy buoyancy flux) and the inflow row (steering)
+    try
+        Gt = gate_(c, r, labs{k}, M.alpha, M.beta);
+        Qbe(k) = Gt.Fb / gp0(k) / 1e3; Qmo(k) = Gt.Qm_off;
+        ixe = Gt.xr <= r.Ls_km * 1e3; zb = r.z(:)' < r.Zs;
+        Qblk(k) = sum(Gt.vin(ixe, zb) .* r.dz(zb)', 'all') * r.dx / 1e3;
+        Qupx(k) = sum(Gt.vin(ixe, :) .* r.dz(:)', 'all') * r.dx / 1e3;
+    catch err
+        fprintf('explore_eke_pathways: %s no gate fields (%s)\n', labs{k}, err.message);
+    end
 end
 labs = labs(ok); grp = grp(ok); n = numel(labs); BX = BX(ok); SF = SF(ok);
 pick = @(a) a(ok);
@@ -150,6 +161,7 @@ H = pick(H); ub = pick(ub); Cd = pick(Cd); Vb = pick(Vb); Sh = pick(Sh); tau = p
 gp0 = pick(gp0); H0 = pick(H0); W = pick(W); Lb = pick(Lb);
 Fout = pick(Fout); Fin = pick(Fin); Foff = pick(Foff); Etot = pick(Etot); trd = pick(trd);
 Dbot = pick(Dbot); ekb = pick(ekb); sbb = pick(sbb); dcr = pick(dcr); sB = pick(sB);
+Qbe = pick(Qbe); Qblk = pick(Qblk); Qupx = pick(Qupx); Qmo = pick(Qmo);
 xxp = pick(xxp); xxm = pick(xxm); Qsp = pick(Qsp); Qsm = pick(Qsm); Qsb = pick(Qsb); QEk = pick(QEk);
 if n == 0, error('explore_eke_pathways: no runs'); end
 
@@ -214,15 +226,28 @@ report5_(T, SF);
 %             + c_out |Vbar| / L_box       export by the mean flow
 %             + lambda_int                 interior loss, median residual of the
 %                                          unforced runs
-% Transport through the shelf break x = x_line: Q_sb,off = Q_Ek,up + Q_eddy
-%   Q_Ek,up   max(tau, 0) L / (rho0 f), upwelling only
-%   Q_eddy    Zhao Eq. 5, 1.1 f L Ld_0 (EKE_th / H) / g'_0
-% The steered transport is NOT in it: the shoal (L_S <= 40 km) ends inshore
-% of x_line, so the water it turns stays on the shelf. Q_s (flank gate over
-% y0 - 2 sigma .. y0) and Q_s,pred (Q_up at the predicted crossing point,
-% eps = c.eps v0 / 0.075) are in the log only.
+% Three transports, each against its own closure:
+%   EDDY FLUX through the shelf break x = x_line (between the strips): the
+%     model's eddy buoyancy flux as a volume flux, int int <u'b'> dz dy / g'_0,
+%     <u'b'> = g (alpha (<uT> - <u><T>) - beta (<uS> - <u><S>)) over the span
+%     (the time_avg uT, uS: within and between windows; c.cache/gate_<label>.mat),
+%     against Zhao Eq. 5, Q_eddy = 1.1 f L Ld_0 (EKE / H) / g'_0 (EKE_th and,
+%     in the log, the model EKE). This is what Zhao's Fig. 11b tests.
+%   MEAN offshore transport Q_sb,off (time-mean u > 0 cells through x_line):
+%     q0 + q1 v0 (unforced runs) + alpha Q_Ek,up (alpha: the upwelling runs'
+%     excess over the reference against Q_Ek, through 0); downwelling adds none
+%   STEERED transport through the flank gate (y0 - 2 sigma .. y0; the shoal
+%     ends inshore of x_line, so this water stays on the shelf):
+%     Q_s = Q_up,blk, the upstream inflow inshore of the shoal's end (x <= L_S)
+%     and below the crest (z < Z_S): the ridge blocks the column below its crest.
+%     Also delta Q_up(L_S), delta = 1 + Z_S / H0, and steering_test's
+%     crossing-point rule (eps = c.eps v0 / 0.075) in the log.
+% LOSS RESIDUAL lambda_res = lambda_diag - drag - export - trend per run, with
+% its correlation against candidate variables, to choose its closure.
+X = struct('Qbe', Qbe, 'Qblk', Qblk, 'Qupx', Qupx, 'Qmo', Qmo, 'v0', v0, 'dlt', 1 - dcr, 'd', dcr, 'Sh', Sh, ...
+           'Vb', Vb, 'MKE', MKE, 'lam_bot', lam_bot, 'lam_flux', lam_flux);
 Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
-             gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, fe.d.p);
+             gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, fe.d.p, X);
 for q = fieldnames(Th.col)', T.(q{1}) = Th.col.(q{1}); end
 
 % ── figure ──────────────────────────────────────────────────────────────
@@ -259,7 +284,7 @@ fig_th_(T, Th, c, S);
 end
 
 function Th = theory_(T, H, Cd, sbb, ekb, Vb, Lb, lam_flux, lam_res, lam_diag, eff_d, f0, MAPE, CBC, CBT, Pw, tau, phi, ...
-                      gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, pd)
+                      gp0, H0, xxp, xxm, Qsp, Qsm, Qsb, QEk, pd, X)
 d = 86400; un = tau == 0;
 res = CBC - eff_d .* f0 .* MAPE;
 lsq = @(m) ternary_(any(m), sum(Pw(m) .* res(m)) / sum(Pw(m) .^ 2), 0);
@@ -276,12 +301,20 @@ E = (Cbc + Cbt) ./ lam;
 Ld0 = sqrt(gp0 .* H0) / f0; ce = 1.1;
 Qe = ce * f0 * Lb .* Ld0 .* (E ./ H) ./ gp0 / 1e3;
 Qe_m = ce * f0 * Lb .* Ld0 .* (T.EKE ./ H) ./ gp0 / 1e3;
-Qth = max(QEk, 0) + Qe;
+% mean transport: q0 + q1 v0 over the unforced runs, alpha Q_Ek,up over the upwelling excess
+ir = find(strcmp(T.run, T.Properties.UserData.ref), 1);
+pq = polyfit(X.v0(un & isfinite(Qsb)), Qsb(un & isfinite(Qsb)), 1);
+upw = tau > 0 & isfinite(Qsb); al_ek = NaN;
+if any(upw) && ~isempty(ir), ex = Qsb(upw) - Qsb(ir); al_ek = sum(QEk(upw) .* ex) / sum(QEk(upw) .^ 2); end
+Qm_th = polyval(pq, X.v0) + ternary_(isfinite(al_ek), al_ek, 0) * max(QEk, 0);
+Qth = Qm_th;
 m = sqrt(T.EKE ./ H);
-Th.R2 = r2_(sqrt(E ./ H), m); Th.R2q = r2_(Qth, Qsb);
+Th.R2 = r2_(sqrt(E ./ H), m); Th.R2q = r2_(Qm_th, Qsb);
+Th.R2e = r2_(Qe, X.Qbe); Th.R2s = r2_(X.Qblk, Qsm);
 Th.par = struct('g_up', g_up, 'g_dn', g_dn, 'phi_bar', pb, 'eps_b', eb, 'c_out', c_out, 'l_int', l_int);
 Th.col = struct('eke_th', E, 'CBC_th', Cbc, 'CBT_th', Cbt, 'lam_th_all', lam, 'xx_pred', xxp, 'xx_meas', xxm, ...
-                'Qs_pred', Qsp, 'Qs_meas', Qsm, 'Qsb_off', Qsb, 'QEk', QEk, 'Qeddy_th', Qe, 'Q_th', Qth);
+                'Qs_pred', Qsp, 'Qs_meas', Qsm, 'Qsb_off', Qsb, 'QEk', QEk, 'Qeddy_th', Qe, 'Q_th', Qth, ...
+                'Qeddy_mod', X.Qbe, 'Qup_blk', X.Qblk, 'Qup_Ls', X.Qupx);
 % which piece costs the most: swap one diagnosed term back in at a time
 Ed_src = (CBC + CBT) ./ lam;                   % diagnosed sources, theory losses
 Ed_lam = (Cbc + Cbt) ./ lam_diag;              % theory sources, diagnosed loss rate
@@ -293,12 +326,41 @@ fprintf('  sqrt(EKE / H): R^2 %.2f, rms log10 error %.2f\n', Th.R2, rmsl_(E, T.E
 fprintf('    with the diagnosed C_BC + C_BT:  R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_src ./ H), m), rmsl_(Ed_src, T.EKE));
 fprintf('    with the diagnosed C_BT only:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_bt ./ H), m), rmsl_(Ed_bt, T.EKE));
 fprintf('    with the diagnosed loss rate:    R^2 %.2f, rms log10 %.2f\n', r2_(sqrt(Ed_lam ./ H), m), rmsl_(Ed_lam, T.EKE));
-fprintf('  Q_sb,off: R^2 %.2f (Q_Ek,up + Q_eddy); with the model EKE in Q_eddy: R^2 %.2f\n', Th.R2q, ...
-    r2_(max(QEk, 0) + Qe_m, Qsb));
-ir = find(strcmp(T.run, T.Properties.UserData.ref), 1);
+fprintf('\n  EDDY FLUX through x_line, int int <u''b''> dz dy / g''_0 (mSv), against Zhao Eq. 5:\n');
+fprintf('    with EKE_th: R^2 %.2f, rms log10 %.2f; with the model EKE: R^2 %.2f, rms log10 %.2f\n', Th.R2e, ...
+    rmsl_(Qe, X.Qbe), r2_(Qe_m, X.Qbe), rmsl_(Qe_m, X.Qbe));
+cfit = exp(mean(log(X.Qbe(X.Qbe > 0) ./ Qe_m(X.Qbe > 0)), 'omitnan'));
+fprintf('    c_e that would fit (log mean, model EKE): %.2f x 1.1 = %.2f\n', cfit, 1.1 * cfit);
+fprintf('  MEAN Q_sb,off = %.3g + %.3g v0 + alpha Q_Ek,up, alpha = %.2f: R^2 %.2f (Q_sb,off counted %.1f..%.1f, gate column %.1f..%.1f)\n', ...
+    pq(2), pq(1), al_ek, Th.R2q, min(Qsb), max(Qsb), min(X.Qmo), max(X.Qmo));
 if ~isempty(ir)
-    fprintf('  wind runs, (Q_sb,off - Q_sb,off,ref) / Q_Ek:%s\n', sprintf(' %+.2f', (Qsb(tau ~= 0) - Qsb(ir)) ./ QEk(tau ~= 0)));
+    fprintf('    wind runs, (Q_sb,off - Q_sb,off,ref) / Q_Ek:%s\n', sprintf(' %+.2f', (Qsb(tau ~= 0) - Qsb(ir)) ./ QEk(tau ~= 0)));
 end
+fprintf('  STEERED Q_s (flank gate) against Q_up,blk (inflow inshore of L_S, below the crest): R^2 %.2f, rms log10 %.2f\n', ...
+    Th.R2s, rmsl_(X.Qblk, Qsm));
+fprintf('    against delta Q_up(L_S): R^2 %.2f, rms log10 %.2f\n', r2_(X.dlt .* X.Qupx, Qsm), rmsl_(X.dlt .* X.Qupx, Qsm));
+fprintf('    %-34s %6s %7s %7s %7s %7s %7s %6s %6s\n', 'run', 'delta', 'Q_s', 'Qup_blk', 'dQup', 'Qup_Ls', 'Q_s/dl', 'xx_m', 'xx_p');
+for k = 1:height(T)
+    fprintf('    %-34s %6.2f %7.1f %7.1f %7.1f %7.1f %7.1f %6.1f %6.1f\n', T.run{k}, X.dlt(k), Qsm(k), X.Qblk(k), ...
+        X.dlt(k) * X.Qupx(k), X.Qupx(k), Qsm(k) / X.dlt(k), xxm(k) / 1e3, xxp(k) / 1e3);
+end
+% loss residual against candidates
+lr = lam_res * d;
+cand = {'tau+', max(tau, 0); 'tau-', -min(tau, 0); 'd', X.d; 'v0', X.v0; 'shear S', X.Sh; '|Vbar|', abs(X.Vb); ...
+        'MKE/EKE', X.MKE ./ T.EKE; 'EKE/H', T.EKE ./ H; 'lambda_bot', d * X.lam_bot; 'lambda_flux', d * X.lam_flux};
+fprintf('\n  LOSS RESIDUAL lambda_res (day^-1), unforced median %.3f:%s\n', median(lr(un), 'omitnan'), ...
+    sprintf(' %.3f', lr));
+fprintf('    correlation with:'); 
+for q = 1:size(cand, 1)
+    v = cand{q, 2}; okc = isfinite(v) & isfinite(lr);
+    rr = corrcoef(v(okc), lr(okc)); fprintf('  %s %+.2f', cand{q, 1}, rr(1, 2));
+end
+fprintf('\n    the same over the unforced runs only:');
+for q = [3 4 5 6 7 8 9 10]
+    v = cand{q, 2}; okc = isfinite(v) & isfinite(lr) & un;
+    rr = corrcoef(v(okc), lr(okc)); fprintf('  %s %+.2f', cand{q, 1}, rr(1, 2));
+end
+fprintf('\n');
 fprintf('  %-34s %7s %8s %8s | %7s %7s %7s %7s | %7s %7s %6s %6s %6s %7s\n', 'run', 'tau', 'EKE', 'EKE_th', ...
     'bot', 'export', 'int', 'diag', 'Qsb_off', 'Q_th', 'Qs', 'Qs_prd', 'QEk', 'Qeddy');
 for k = 1:height(T)
@@ -310,18 +372,63 @@ fprintf('  (EKE m^3 s^-2, depth integrated; rates day^-1; Q mSv. x_x measured / 
 end
 
 function fig_th_(T, Th, c, S)
-fg = figure('Color', 'w', 'Position', [40 40 1500 720], 'Visible', 'off');
-tl = tiledlayout(fg, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+fg = figure('Color', 'w', 'Position', [40 40 1500 1450], 'Visible', 'off');
+tl = tiledlayout(fg, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 ax = nexttile(tl);
 ps_scatter(ax, T, sqrt(T.eke_th ./ T.H), sqrt(T.EKE ./ T.H), S, c, 'Theory \surdEKE (m s^{-1})', ...
            'Model \surdEKE (m s^{-1})', 'Eddy Kinetic Energy', 'legend', true);
 lg = findobj(fg, 'Type', 'Legend'); if ~isempty(lg), set(lg, 'Location', 'southeast'); end
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2), 'Units', 'normalized', 'FontSize', S.fs);
 ax = nexttile(tl);
-ps_scatter(ax, T, T.Q_th, T.Qsb_off, S, c, 'Q_{Ek,up} + Q_{eddy} (mSv)', ...
-           'Model Q_{sb,off} (mSv)', 'Offshore Transport');
+ps_scatter(ax, T, T.Qup_blk, T.Qs_meas, S, c, 'Theory Q_{up} Below The Crest (mSv)', ...
+           'Model Q_s (mSv)', 'Steered Transport');
+text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2s), 'Units', 'normalized', 'FontSize', S.fs);
+ax = nexttile(tl);
+ps_scatter(ax, T, T.Qeddy_th, T.Qeddy_mod, S, c, 'Theory Q_{eddy} (mSv)', ...
+           'Model <u''b''> / g''_0 (mSv)', 'Eddy Flux');
+text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2e), 'Units', 'normalized', 'FontSize', S.fs);
+ae = [T.Qeddy_th; T.Qeddy_mod]; ae = ae(isfinite(ae));
+if ~isempty(ae) && min(ae) < 0                     % an onshore eddy flux: show it
+    lim = [min(ae) max(ae)] * 1.1; plot(ax, lim, lim, 'k--', 'LineWidth', 1.4); xlim(ax, lim); ylim(ax, lim);
+    xline(ax, 0, 'Color', [0.5 0.5 0.5]); yline(ax, 0, 'Color', [0.5 0.5 0.5]);
+end
+ax = nexttile(tl);
+ps_scatter(ax, T, T.Q_th, T.Qsb_off, S, c, 'q_0 + q_1 v_0 + \alpha Q_{Ek,up} (mSv)', ...
+           'Model Q_{sb,off} (mSv)', 'Mean Offshore Transport');
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', Th.R2q), 'Units', 'normalized', 'FontSize', S.fs);
 ps_save(fg, c, 'explore_eke_theory', S);
+end
+
+function G = gate_(c, r, label, al, be)
+% time-mean fields at the shelf-break column x = x_line (all y, z) and the
+% inflow row y = strip + 1 km (x <= Xmax, all z), from time_avg_3d over the
+% span; cached in c.cache/gate_<label>.mat
+cf = fullfile(c.cache, ['gate_' label '.mat']);
+if ~c.refresh && isfile(cf)
+    L = load(cf, 'G');
+    if L.G.stamp == r.stamp && isequal(L.G.span, c.span) && L.G.strip == c.strip && L.G.Xmax == c.Xmax, G = L.G; return; end
+end
+f = r.favg; ny = numel(r.y); nz = numel(r.z); nx = r.nx; ix = r.ixl; g = 9.80665;
+info = ncinfo(f); have = {info.Variables.Name};
+nu = 'u'; if any(strcmp(have, 'u_c')), nu = 'u_c'; end
+nv = 'v'; if any(strcmp(have, 'v_c')), nv = 'v_c'; end
+col = @(name, m) reshape(double(ncread(f, name, [ix 1 1 m], [1 ny nz 1])), ny, nz);
+row = @(name, m) reshape(double(ncread(f, name, [1 r.jin 1 m], [nx 1 nz 1])), nx, nz);
+nwin = numel(r.use);
+[um, Tm, Sm, uTm, uSm] = deal(zeros(ny, nz)); [vin, Tin] = deal(zeros(nx, nz));
+for m = r.use(:)'
+    um = um + col(nu, m) / nwin; Tm = Tm + col('T', m) / nwin; Sm = Sm + col('S', m) / nwin;
+    uTm = uTm + col('uT', m) / nwin; uSm = uSm + col('uS', m) / nwin;
+    vin = vin + row(nv, m) / nwin; Tin = Tin + row('T', m) / nwin;
+end
+wet = Tm ~= 0; dzr = r.dz(:)';
+fb = g * (al * (uTm - um .* Tm) - be * (uSm - um .* Sm)); fb(~wet) = 0;     % <u'b'>, m^2/s^3
+G = struct('stamp', r.stamp, 'span', c.span, 'strip', c.strip, 'Xmax', c.Xmax);
+G.y = r.y; G.Fb_y = sum(fb .* dzr, 2);                                      % m^3/s^3 per unit y
+G.Fb = sum(G.Fb_y(r.ja)) * r.dy;                                            % m^4/s^3
+um(~wet) = 0; G.Qm_off = sum(max(um(r.ja, :), 0) .* dzr, 'all') * r.dy / 1e3;
+vin(Tin == 0) = 0; G.vin = vin; G.xr = r.x(1:nx);
+save(cf, 'G');
 end
 
 function v = r2_(p, m)
