@@ -67,6 +67,7 @@ for row = 1:2
     if row == 1, lb = '\zeta / f'; else, lb = 'Surface T (°C)'; end
     ps_cbar(axl, L, S, lb, 'to', axes_at_(f, pos(row, n)));
 end
+ps_letters(f, S);
 ps_save(f, c, ['pf_vorticity_' nm], S);
 end
 

@@ -37,6 +37,7 @@ if islog
     o.cbticklabels = arrayfun(@(e) sprintf('10^{%d}', e), tk, 'UniformOutput', false);
 end
 f = ps_sweep_maps(c, S, sw, F, TW, o);
+ps_letters(f, S);
 ps_save(f, c, ['pf_surface_eke' ternary_(islog, '_log', '')], S);
 end
 

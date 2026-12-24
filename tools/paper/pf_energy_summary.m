@@ -39,6 +39,7 @@ for k = 1:ns
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
     pbaspect(ax, [1 1 1]);
 end
+ps_letters(f, S);
 ps_save(f, c, 'pf_energy_summary', S);
 end
 

@@ -53,6 +53,7 @@ for v = 1:size(V, 1)
     ps_scatter(nexttile(tl), T, et, Em, S, c, '\surd EKE, theory (cm s^{-1})', '\surd EKE, model (cm s^{-1})', ['EKE, ' elab], 'legend', true);
     ps_scatter(nexttile(tl), T, qs, T.Qs, S, c, 'Q_{s,pred} + Q_{Ek,b} (mSv)', 'Q_s, model (mSv)', 'Flank gate');
     ps_scatter(nexttile(tl), T, qt, T.Q, S, c, 'Q_{s,pred} + Q_{Ek} + Q_{eddy} (mSv)', 'Q_{sb,off}, model (mSv)', 'Shelf break');
+    ps_letters(f, S);
     ps_save(f, c, [V{v, 2} sfx], S);
     fprintf('%s (%s): rms log10 error sqrt(EKE) %.2f, Q_s %.2f, Q_sb,off %.2f\n', [V{v, 2} sfx], V{v, 3}, ...
             rmsl_(et, Em), rmsl_(qs, T.Qs), rmsl_(qt, T.Q));

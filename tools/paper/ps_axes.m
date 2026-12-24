@@ -1,7 +1,8 @@
 function ps_axes(ax, S, varargin)
 % ps_axes(ax, S, 'xlabel', .., 'ylabel', .., 'title', .., 'letter', 'a')
 % Box, fonts and labels as vishoals_still.m. 'letter' is accepted and ignored:
-% the panel letters are added by hand (2026-12-13).
+% the panel letters are drawn once the figure is laid out, by ps_letters
+% (or ps_letter for one panel) just before ps_save.
 ip = inputParser;
 addParameter(ip, 'xlabel', ''); addParameter(ip, 'ylabel', '');
 addParameter(ip, 'title', ''); addParameter(ip, 'letter', '');
