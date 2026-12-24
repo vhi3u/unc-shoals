@@ -67,6 +67,7 @@ const DEFAULTS = (
     # open boundaries under wind (flow_over_shoals_sweep.jl, "The wind's current")
     wind_exterior = false,         # south and north exterior (and east eta) carry the wind's spun-up current
     free_east_north = false,       # north transport not pinned, east barotropic U, eta zero gradient
+    flow_strips = false,           # with wind_exterior: the south/north strips relax only where the exterior flows in
 )
 
 function read_run(file, index)

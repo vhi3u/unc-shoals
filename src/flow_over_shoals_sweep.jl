@@ -197,11 +197,49 @@ north_mask = PiecewiseLinearMask{:y}(center=Ly, width=strip_width)
 south(target) = Relaxation(; rate=1 / (RUN.inflow_tau_hours * hours), mask=south_mask, target)
 north(target, τ_hours) = Relaxation(; rate=1 / (τ_hours * hours), mask=north_mask, target)
 
-forcing = (u = RUN.outflow_sponge ? (south(0.0), north(0.0, RUN.outflow_sponge_hours)) : south(0.0),
-           v = RUN.outflow_sponge && RUN.outflow_sponge_v ? (south(v_target), north(v_target, RUN.outflow_sponge_hours)) :
-                                                            south(v_target),
-           T = (south(T_target), north(T_target, RUN.north_ts_hours)),
-           S = (south(S_target), north(S_target, RUN.north_ts_hours)))
+# flow_strips (with wind_exterior): the strips follow the exterior flow. Where the wind
+# turns the exterior current southward (downwelling), the south end is where water
+# leaves, and relaxing it to the inflow there makes a front at the strip's edge (the
+# east-wall ripples of a Wm03 test); the north end is where it enters. Each column of
+# the south strip is weighted by s(x, t) = clamp(1 + v_ext / v_gate, 0, 1) (1 where the
+# exterior flows north or not at all, 0 once it flows south faster than v_gate); the
+# north strip's own terms (u sponge, T, S) by 1 - n, with n(x, t) = clamp(-v_ext / v_gate,
+# 0, 1), and an inflow strip at the north, the south's terms and rate, by n. Without wind
+# or with northward wind (v_ext >= 0 everywhere) s = 1, n = 0: the strips as before.
+const flow_strips = RUN.flow_strips && wind_ext
+const v_gate = 0.02
+@inline south_on(x, t) = clamp(1 + v_ext(x, t) / v_gate, zero(t), one(t))
+@inline north_in(x, t) = clamp(-v_ext(x, t) / v_gate, zero(t), one(t))
+@inline north_out(x, t) = 1 - north_in(x, t)
+@inline strip_target(a::Number, x, y, z, t) = a
+@inline strip_target(a, x, y, z, t) = a(x, y, z, t)
+struct GatedStrip{M, G, A}
+    rate::Float64
+    mask::M
+    gate::G
+    target::A
+end
+@inline (s::GatedStrip)(x, y, z, t, φ) = s.rate * s.mask(x, y, z) * s.gate(x, t) * (strip_target(s.target, x, y, z, t) - φ)
+gated(name, rate, mask, gate, target) = Forcing(GatedStrip(rate, mask, gate, target); field_dependencies=name)
+
+const rate_in = 1 / (RUN.inflow_tau_hours * hours)
+forcing = if flow_strips
+    (u = (gated(:u, rate_in, south_mask, south_on, 0.0), gated(:u, rate_in, north_mask, north_in, 0.0),
+          (RUN.outflow_sponge ? (gated(:u, 1 / (RUN.outflow_sponge_hours * hours), north_mask, north_out, 0.0),) : ())...),
+     v = (gated(:v, rate_in, south_mask, south_on, v_target), gated(:v, rate_in, north_mask, north_in, v_target),
+          (RUN.outflow_sponge && RUN.outflow_sponge_v ?
+               (gated(:v, 1 / (RUN.outflow_sponge_hours * hours), north_mask, north_out, v_target),) : ())...),
+     T = (gated(:T, rate_in, south_mask, south_on, T_target), gated(:T, rate_in, north_mask, north_in, T_target),
+          gated(:T, 1 / (RUN.north_ts_hours * hours), north_mask, north_out, T_target)),
+     S = (gated(:S, rate_in, south_mask, south_on, S_target), gated(:S, rate_in, north_mask, north_in, S_target),
+          gated(:S, 1 / (RUN.north_ts_hours * hours), north_mask, north_out, S_target)))
+else
+    (u = RUN.outflow_sponge ? (south(0.0), north(0.0, RUN.outflow_sponge_hours)) : south(0.0),
+     v = RUN.outflow_sponge && RUN.outflow_sponge_v ? (south(v_target), north(v_target, RUN.outflow_sponge_hours)) :
+                                                      south(v_target),
+     T = (south(T_target), north(T_target, RUN.north_ts_hours)),
+     S = (south(S_target), north(S_target, RUN.north_ts_hours)))
+end
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Open boundaries
@@ -384,7 +422,8 @@ strips = "strips $(RUN.inflow_tau_hours) h south, $(RUN.north_ts_hours) h north,
          (RUN.east_sponge_width > 0 ? "viscous $(RUN.east_sponge_width / 1e3) km east" : "none east") *
          (wind_ext ? @sprintf("; wind exterior (v_w %.3f m/s, spin-up %.1f h, Q_in %.3f + Q_wind %.3f Sv, ends not pinned)",
                               sign(a_wind) * sqrt(abs(a_wind)), T_spin / 3600, Q_in / 1e6, Q_wind / 1e6) : "") *
-         (free_east_north ? "; east and north transport free" : "")
+         (free_east_north ? "; east and north transport free" : "") *
+         (flow_strips ? "; strips follow the exterior flow (v_gate $(v_gate) m/s)" : "")
 drag = RUN.free_slip ? "none" : (RUN.offshore_free_slip ? "shelf only" : "everywhere") * ", z0 = $(RUN.z0) m"
 @info """
 $(RUN.run_label)  ($(PARAMS_NAME) run $(RUN.run_index), on $(arch isa GPU ? "GPU" : "CPU"))
