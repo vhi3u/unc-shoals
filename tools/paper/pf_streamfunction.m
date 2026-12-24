@@ -18,9 +18,10 @@ function pf_streamfunction(varargin)
 % recirculation and overturning side by side on panels of one size, titled
 % Recirculation and Overturning (the span and contour steps go in the log);
 % its overturning the meridional one of the whole shelf between the strips,
-% Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y), coloured (balance)
-% and contoured in 10 steps: 0 at the surface, > 0 offshore above and onshore
-% below; at the bottom the net transport across x (the domain is open in y).
+% Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y), contoured in 10
+% steps over sigma_0 on the shoal axis: 0 at the surface, > 0 offshore above
+% and onshore below; at the bottom the net transport across x (the domain is
+% open in y).
 % Options: as ps_config. Writes pf_streamfunction.png/.pdf.
 
 c = ps_config(varargin{:}); S = ps_style();
@@ -109,12 +110,12 @@ fprintf('pf_streamfunction: %s, days %g-%g; psi contours every %.3g mSv\n', A.la
 
 ax = axes(f, 'Position', pos(1, 2)); hold(ax, 'on');
 x = A.x / 1e3; z = A.z;
-% the meridional overturning of the whole shelf between the strips (ps_fields'
-% Psi_y, mSv), coloured and contoured; land: dry in every row
+hp = pcolor(ax, x, z, A.sig_ax'); set(hp, 'EdgeColor', 'none');
+Tc = A.sig_ax(isfinite(A.sig_ax)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
+% contours: the meridional overturning of the whole shelf between the strips
+% (ps_fields' Psi_y, mSv)
 Pz = A.Psi_y / 1e3;
-hp = pcolor(ax, x, z, Pz'); set(hp, 'EdgeColor', 'none');
 Pm = max(abs(Pz(:)), [], 'omitnan');
-set(ax, 'Color', S.land); colormap(ax, S.balance); clim(ax, [-Pm Pm]);
 Ps = smooth_(Pz, 5, 3);                    % smoothed for the contours only (5 points in x, 3 in z)
 lv = nice_levels_(Pm, 10);
 if Pm > 0
@@ -127,7 +128,7 @@ xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
-ps_cbar(ax, L, S, '\Psi (mSv)');
+ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
