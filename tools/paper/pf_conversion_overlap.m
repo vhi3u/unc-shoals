@@ -4,8 +4,9 @@ function pf_conversion_overlap(varargin)
 % One large square panel of the reference run (or 'run'), x <= Xmax, between
 % the strips, time means over c.span. 'view':
 %  '3d' (default)  the whole water column (ps_energy_3d, the local conversions
-%     per unit density, m^2 s^-3, every level): the bottom in gray (land in
-%     sand) and two see-through surfaces, red enclosing the water where
+%     per unit density, m^2 s^-3, every level): the bottom as pf_bathymetry_sweep
+%     (the exact model bottom, isobaths, a land strip x < 0 and the cut faces in
+%     sand; the water gray, lighter shallow) and two see-through surfaces, red enclosing the water where
 %     C_BC > 'level' x t and blue where C_BT > 'level' x t, t the 'pct' (99th)
 %     percentile of the positive values of either, so they share one scale;
 %     where they overlap both show (purple through the red and blue). Both
@@ -113,10 +114,21 @@ red = [0.80 0.06 0.06]; blue = [0.06 0.25 0.85];
 
 f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
 ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
-H = E.h; Zb = -H; Zb(H <= 0) = 0.5;
-Cb = repmat(reshape([0.78 0.78 0.78], 1, 1, 3), [size(H) 1]);
-for j = 1:3, Cj = Cb(:, :, j); Cj(H <= 0) = S.sand(j); Cb(:, :, j) = Cj; end
-hb = surf(ax, x, y, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
+% the bottom as pf_bathymetry_sweep: the exact model bottom (ps_zbot), a land
+% strip x < 0 and the cut faces in sand, unlit; the water gray, lighter shallow
+p0 = ps_bottom(c, lab);
+x3 = -6:0.25:c.Xmax; y3 = y(1):0.25:y(end); [X3, Y3] = ndgrid(x3, y3);
+Zb = ps_zbot(p0, X3, Y3); Zb(X3 < 0) = 0; hd = min(Zb(:));
+G = 0.93 - 0.28 * min(Zb / hd, 1); Cb = repmat(G, 1, 1, 3);
+for j = 1:3, Cj = Cb(:, :, j); Cj(Zb >= 0) = S.sand(j); Cb(:, :, j) = Cj; end
+hb = surf(ax, x3, y3, Zb', permute(Cb, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');
+contour3(ax, x3, y3, Zb', [-5 -10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.5);
+zs = ps_zbot(p0, x3, y(1) * ones(size(x3))); zs(x3 < 0) = 0;
+hb(2) = patch(ax, [x3 fliplr(x3)], y(1) * ones(1, 2 * numel(x3)), [zs hd * ones(size(x3))], S.sand_dark, ...
+      'EdgeColor', 'none');
+ze = ps_zbot(p0, c.Xmax * ones(size(y3)), y3);
+hb(3) = patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze hd * ones(size(y3))], S.sand_dark * 0.9, ...
+      'EdgeColor', 'none');
 [X, Y, Zm] = meshgrid(x, y, z);
 hp = gobjects(1, 2); A = {BCs, BTs}; col = {red, blue};
 for i = 1:2
@@ -126,12 +138,12 @@ for i = 1:2
     hp(i) = patch(ax, fv, 'FaceColor', col{i}, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
     isonormals(X, Y, Zm, V, hp(i));
 end
-xg = E.r.x_line / 1e3; zg = interp2(x, y, Zb', xg * ones(size(y)), y) + 0.3;
-plot3(ax, xg * ones(size(y)), y, zg, '--', 'Color', S.gate, 'LineWidth', 1.4);
-xlim(ax, [x(1) x(end)]); ylim(ax, [y(1) y(end)]); zlim(ax, [min(Zb(:)) 1]);
+xg = E.r.x_line / 1e3; zg = ps_zbot(p0, xg * ones(size(y3)), y3) + 0.3;
+plot3(ax, xg * ones(size(y3)), y3, zg, '--', 'Color', S.gate, 'LineWidth', 1.4);
+xlim(ax, [x3(1) c.Xmax]); ylim(ax, [y(1) y(end)]); zlim(ax, [hd 1]);
 view(ax, o.az_el); daspect(ax, [1 1 o.zexag]);
 light(ax, 'Position', [-1 -1 2], 'Style', 'infinite'); lighting(ax, 'gouraud');
-set(hb, 'AmbientStrength', 0.75, 'DiffuseStrength', 0.45, 'SpecularStrength', 0);
+set(hb, 'FaceLighting', 'none');             % after lighting(), which lights every object: the bottom keeps its colours
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)');
 zlabel(ax, 'z (m)', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
 grid(ax, 'off'); box(ax, 'off');
