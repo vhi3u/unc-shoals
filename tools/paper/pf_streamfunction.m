@@ -22,7 +22,8 @@ function pf_streamfunction(varargin)
 % 10 steps, not smoothed, over sigma_0 of the alongshore-mean T and S (sig_y;
 % the bottom the deepest along y, no shoal): 0 at the surface, > 0 offshore
 % above and onshore below; at the bottom the net transport across x (the
-% domain is open in y).
+% domain is open in y). The shoal crest (the y0 row's bottom) drawn see-through
+% gray where it stands above the deepest bottom, so the shoal shows through.
 % 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
 % instead (Psi_b, sig_b; the shoal in the bottom); writes
 % pf_streamfunction_shoal.
@@ -119,12 +120,13 @@ x = A.x / 1e3; z = A.z;
 % and S (ps_fields' sig_y; land only where every row is dry, so no shoal) and
 % the meridional overturning Psi_y (mSv), solid contours, not smoothed
 if shoal                                  % the shoal band y0 +- psi_band alone: its bottom the shoal's
-    Sg = A.sig_b; Pz = A.Psi_b / 1e3; ys = sprintf('y0 +- %g km', A.psi_band / 1e3); nm = 'pf_streamfunction_shoal';
+    Sg = A.sig_b; Pz = A.Psi_b / 1e3; Wd = A.wet_b; ys = sprintf('y0 +- %g km', A.psi_band / 1e3); nm = 'pf_streamfunction_shoal';
 else
-    Sg = A.sig_y; Pz = A.Psi_y / 1e3; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
+    Sg = A.sig_y; Pz = A.Psi_y / 1e3; Wd = A.wet_y; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
 end
 hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none');
 Tc = Sg(isfinite(Sg)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
+shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's bottom), see-through, under the contours
 Pm = max(abs(Pz(:)), [], 'omitnan');
 lv = nice_levels_(Pm, 10);
 if Pm > 0
@@ -138,6 +140,25 @@ ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
 set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, nm, S);
+end
+
+function shoal_(ax, x, z, dz, wcrest, wdeep)
+% the shoal on the axis row y0: see-through gray between the crest's bottom
+% and the deepest bottom along y (where they differ), its top edge a thin line
+zb = @(W) arrayfun(@(i) bot_(W(i, :), z, dz), 1:size(W, 1));
+zc = zb(wcrest); zd = zb(wdeep);
+if ~any(zc ~= zd), return; end
+xe = [x(:)' - diff(x(1:2)) / 2, x(end) + diff(x(1:2)) / 2];       % cell edges
+[xs, yc] = stairs(xe, [zc zc(end)]); [~, yd] = stairs(xe, [zd zd(end)]);
+patch(ax, [xs; flipud(xs)], [yc; flipud(yd)], [0.35 0.35 0.35], 'FaceAlpha', 0.35, 'EdgeColor', 'none', 'HandleVisibility', 'off');
+ye = yc; ye(abs(yc - yd) < 1e-9) = NaN;    % the crest's edge where it stands above the deepest bottom
+plot(ax, xs, ye, '-', 'Color', [0.3 0.3 0.3], 'LineWidth', 0.8, 'HandleVisibility', 'off');
+end
+
+function b = bot_(w, z, dz)
+% the bottom face of the lowest wet cell (z ascending); 0 on land
+k = find(w, 1);
+if isempty(k), b = 0; else, b = z(k) - dz(k) / 2; end
 end
 
 function lv = nice_levels_(m, n)
