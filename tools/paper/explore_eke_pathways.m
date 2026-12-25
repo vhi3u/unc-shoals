@@ -302,6 +302,7 @@ if strcmp(c.cluster, 'paper_sweep_main')
     end
 end
 wake_(Dd);
+if ~isempty(Dd.nosh), baseline_(Dd); end
 
 % ── figure ──────────────────────────────────────────────────────────────
 c.outdir = fullfile(c.outdir, 'explore'); if ~isfolder(c.outdir), mkdir(c.outdir); end
@@ -809,6 +810,95 @@ for i = 1:size(M, 1)
         ws = warning('off', 'MATLAB:rankDeficientMatrix'); b = X \ log(M{i, 2}(q)); warning(ws);
         fprintf('    %-6s ~ L_S^%.2f delta^%.2f v0^%.2f  (frictional: 0 0 0 (l_fV: v0^~0); arrested wave: L_S^2; Taylor cap: a delta dependence)\n', ...
             M{i, 1}, b(2), b(3), b(4));
+    end
+end
+end
+
+function baseline_(D)
+% BACKGROUND APE: three tests of the MAPE predictor with the bare shelf (run 16).
+%  (1) M0 = the bare shelf's box-mean MAPE, C the only fitted constant.
+%  (2) A per-run background: the run's own P(y) upstream of the shoal (y_bot ..
+%      y0 - 3 sigma), scaled to a box mean by the bare shelf's ratio (box mean /
+%      upstream mean; its P(y) grows downstream): M0_k = g P_up,k. Measured, not
+%      fitted. Over the wind runs, how much of the wind's APE it carries (mu refitted
+%      on what is left).
+%  (3) The shoal's height exponent: MAPE - M0 = C APE_steer delta^q, q fitted (APE_steer
+%      goes as delta^2 through (H - h_S)^2: q = 0 keeps it, the excess then goes as
+%      delta^(2+q)); and the implied wake length with it, (MAPE - M0) L_box / (APE_steer
+%      delta^q): one L_w if its spread is small.
+% Fits over the unforced shoal runs; leave-one-out (LOO) refits without the run.
+n = numel(D.tau); un = D.tau == 0;
+raw = nan(n, 1); Pup = nan(n, 1);
+for k = 1:n
+    if ~isempty(D.Ecum{k}) && D.Ls(k) > 0, raw(k) = 0.5 * D.N0s(k) * interp1(D.xr{k}, D.Ecum{k}, D.Ls(k) * 1e3) / D.W(k); end
+    y = D.yv{k}; if isempty(y), continue; end
+    u = y >= D.ybot & y <= D.y0(k) - 3 * D.sig(k) & isfinite(D.Py{k}); Pup(k) = mean(D.Py{k}(u));
+end
+yb = D.nosh.y; ub = yb >= D.ybot & yb <= median(D.y0 - 3 * D.sig) & isfinite(D.nosh.Py);
+Pub = mean(D.nosh.Py(ub)); g = D.nosh.MAPE / Pub;
+M0b = D.nosh.MAPE * ones(n, 1); M0k = g * Pup;
+s = un & isfinite(raw) & isfinite(D.MAPE) & raw > 0;
+fprintf('\n  ════ BACKGROUND APE (bare shelf, run 16) ════\n');
+fprintf('  bare shelf: box mean %.4f, upstream (y %.0f-%.0f km) %.4f m^3 s^-2, ratio g = %.2f\n', D.nosh.MAPE, ...
+    D.ybot / 1e3, median(D.y0 - 3 * D.sig) / 1e3, Pub, g);
+fprintf('  per run: P_up, M0_k = g P_up, MAPE, MAPE - M0_bare, MAPE - M0_k, APE_steer, delta\n');
+for k = 1:n
+    fprintf('    %-34s %7.4f %7.4f %7.4f %8.4f %8.4f %8.4f %5.2f\n', D.run{k}, Pup(k), M0k(k), D.MAPE(k), ...
+        D.MAPE(k) - M0b(k), D.MAPE(k) - M0k(k), raw(k), D.dlt(k));
+end
+% the fitted intercept, for reference
+cf = [ones(nnz(s), 1), raw(s)] \ D.MAPE(s); pf = cf(1) + cf(2) * raw;
+lo = nan(n, 1); is = find(s);
+for i = is', q = s; q(i) = false; c2 = [ones(nnz(q), 1), raw(q)] \ D.MAPE(q); lo(i) = c2(1) + c2(2) * raw(i); end
+fprintf('\n  MAPE over the %d unforced runs:            in sample R^2 (rms log10) | LOO R^2 (rms log10)\n', nnz(s));
+fprintf('    fitted M0 %.4f + C APE_steer, C %.3g:     %5.2f (%4.2f) | %5.2f (%4.2f)\n', cf(1), cf(2), ...
+    r2_(pf(s), D.MAPE(s)), rmsl_(pf(s), D.MAPE(s)), r2_(lo(s), D.MAPE(s)), rmsl_(lo(s), D.MAPE(s)));
+B = {'(1) M0 bare', M0b; '(2) M0_k = g P_up', M0k};
+qx = nan(2, 1);
+for b = 1:2
+    M0 = B{b, 2}; e = D.MAPE - M0;
+    t = s & isfinite(M0);
+    C = sum(raw(t) .* e(t)) / sum(raw(t) .^ 2); pr = M0 + C * raw;
+    lo = nan(n, 1);
+    for i = find(t)', q = t; q(i) = false; lo(i) = M0(i) + sum(raw(q) .* e(q)) / sum(raw(q) .^ 2) * raw(i); end
+    fprintf('    %-18s + C APE_steer, C %.3g:     %5.2f (%4.2f) | %5.2f (%4.2f)   L_w = %.1f km\n', B{b, 1}, C, ...
+        r2_(pr(t), D.MAPE(t)), rmsl_(pr(t), D.MAPE(t)), r2_(lo(t), D.MAPE(t)), rmsl_(lo(t), D.MAPE(t)), C * median(D.Lb) / 1e3);
+    % (3) the height exponent: log(MAPE - M0) = log C + log APE_steer + q log delta
+    t3 = t & e > 0 & D.dlt > 0;
+    if nnz(t3) >= 3 && numel(unique(round(D.dlt(t3), 3))) >= 2
+        X = [ones(nnz(t3), 1), log(D.dlt(t3))]; bq = X \ (log(e(t3)) - log(raw(t3)));
+        qx(b) = bq(2); C3 = exp(bq(1)); pr3 = M0 + C3 * raw .* D.dlt .^ qx(b);
+        lo3 = nan(n, 1);
+        for i = find(t3)'
+            q = t3; q(i) = false; X2 = [ones(nnz(q), 1), log(D.dlt(q))]; b2 = X2 \ (log(e(q)) - log(raw(q)));
+            lo3(i) = M0(i) + exp(b2(1)) * raw(i) * D.dlt(i) ^ b2(2);
+        end
+        fprintf('    %-18s + C APE_steer delta^q, q %+.2f (excess ~ delta^%.2f), C %.3g: %5.2f (%4.2f) | %5.2f (%4.2f)\n', B{b, 1}, ...
+            qx(b), 2 + qx(b), C3, r2_(pr3(t3), D.MAPE(t3)), rmsl_(pr3(t3), D.MAPE(t3)), r2_(lo3(t3), D.MAPE(t3)), rmsl_(lo3(t3), D.MAPE(t3)));
+        Li = e .* D.Lb ./ raw; Lq = e .* D.Lb ./ (raw .* D.dlt .^ qx(b));
+        fprintf('      implied L_w (km), APE_steer | with delta^q:%s\n', sprintf(' %s', strjoin(arrayfun(@(k) ...
+            sprintf('%.0f|%.0f', Li(k) / 1e3, Lq(k) / 1e3), find(t3)', 'uni', 0), ' ')));
+        fprintf('      spread (rms log10): %.2f | %.2f\n', std(log10(Li(t3)), 1), std(log10(Lq(t3)), 1));
+    end
+end
+fprintf('      (runs:%s)\n', sprintf(' %s', strjoin(regexprep(D.run(s), '^SH_ramp10_|_sig5_dx250', ''), ', ')));
+% the wind runs: how much of their APE the per-run background carries
+w = D.tau ~= 0 & isfinite(raw) & isfinite(D.MAPE);
+if any(w)
+    fprintf('\n  wind runs: MAPE against the backgrounds (C from the unforced fit of each)\n');
+    fprintf('    %-34s %7s %7s %7s %7s %7s %8s\n', 'run', 'tau', 'MAPE', 'M0b+CA', 'M0k+CA', 'P_up', 'P_w');
+    Cb = sum(raw(s) .* (D.MAPE(s) - M0b(s))) / sum(raw(s) .^ 2); Ck = sum(raw(s) .* (D.MAPE(s) - M0k(s))) / sum(raw(s) .^ 2);
+    for k = find(w)'
+        fprintf('    %-34s %7.3f %7.4f %7.4f %7.4f %7.4f %8.2e\n', D.run{k}, D.tau(k), D.MAPE(k), M0b(k) + Cb * raw(k), ...
+            M0k(k) + Ck * raw(k), Pup(k), D.Pw(k));
+    end
+    for b = 1:2
+        M1 = B{b, 2} + ternary_(b == 1, Cb, Ck) * raw; rw = D.MAPE - M1;
+        lsm = @(m) ternary_(any(m), sum(D.Pw(m) .* rw(m)) / sum(D.Pw(m) .^ 2), 0);
+        mu = [lsm(w & D.tau > 0 & isfinite(rw)), lsm(w & D.tau < 0 & isfinite(rw))];
+        Mp = M1 + mu(1) * max(D.Pw, 0) + mu(2) * min(D.Pw, 0); a = (s | w) & isfinite(Mp);
+        fprintf('    %-18s: wind left over, mu_up %.1f d, mu_dn %.1f d; all runs with mu R^2 %.2f (rms log10 %.2f), without mu R^2 %.2f\n', ...
+            B{b, 1}, mu(1) / 86400, mu(2) / 86400, r2_(Mp(a), D.MAPE(a)), rmsl_(Mp(a), D.MAPE(a)), r2_(M1(a), D.MAPE(a)));
     end
 end
 end
