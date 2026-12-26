@@ -23,7 +23,8 @@ function pf_streamfunction(varargin)
 % Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y) less each column's
 % net transport (the domain is open in y; the net is in the recirculation), so
 % 0 at the top and the bottom and its cells closed; about 7 contour levels inside the data's range (few,
-% so the weak offshore cells stay clean), not smoothed, solid > 0 (clockwise:
+% so the weak offshore cells stay clean), smoothed in x alone by a running mean
+% over 'xsmooth' km (default 1; 0 for none), solid > 0 (clockwise:
 % offshore above, onshore below), dashed < 0 (anticlockwise), no arrows (the
 % caption gives the sense; 'arrows', true puts an arrowhead along the flow on
 % each line, with 10 steps); over sigma_0 of the alongshore-mean T
@@ -33,15 +34,16 @@ function pf_streamfunction(varargin)
 % 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
 % instead (Psi_b, sig_b; the shoal in the bottom); writes
 % pf_streamfunction_shoal.
-% Options: as ps_config, 'band' ('shelf' | 'shoal') and 'arrows' (false). Writes
+% Options: as ps_config, 'band' ('shelf' | 'shoal'), 'arrows' (false) and
+% 'xsmooth' (km, 1). Writes
 % pf_streamfunction.png.
 
 varargin = [{'span', [50 100]}, varargin];   % a later 'span' wins (inputParser keeps the last)
-ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); addParameter(ip, 'arrows', false); parse(ip, varargin{:});
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); addParameter(ip, 'arrows', false); addParameter(ip, 'xsmooth', 1); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 twin = ~isempty(c.ref_cape);
 A = ps_fields(c, c.ref);
-if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal'), ip.Results.arrows); return; end
+if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal'), ip.Results.arrows, ip.Results.xsmooth); return; end
 if twin
     B = ps_fields(c, c.ref_cape);
     f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
@@ -96,7 +98,7 @@ end
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
-function single_(c, A, S, shoal, arr)
+function single_(c, A, S, shoal, arr, xsm)
 % the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
 % fixed panels (ps_layout): the recirculation exactly pf_reference_still's map
@@ -144,6 +146,10 @@ shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's botto
 D = flip(cumsum(flip(Wd .* A.dz(:)', 2), 2), 2); hc = sum(Wd .* A.dz(:)', 2);
 Pb = Pz; Pb(~Wd) = NaN; Q = arrayfun(@(i) lastwet_(Pb(i, :), Wd(i, :)), (1:size(Pz, 1))');
 Pz = Pz - Q .* D ./ max(hc, eps); Pz(~Wd) = NaN;
+% a running mean in x alone over xsm km (wet cells only; z untouched), for the
+% grid-scale zigzags along the stepped slope; 0 for none
+nw = max(1, round(xsm * 1e3 / median(diff(A.x))));
+if nw > 1, Pz = movmean(Pz, nw, 1, 'omitnan'); Pz(~Wd) = NaN; end
 Pm = max(abs(Pz(:)), [], 'omitnan');
 if arr, lv = nice_levels_(Pm, 10); else, lv = count_levels_(Pz, 7); end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
@@ -155,8 +161,9 @@ if Pm > 0
     contour(ax, x, z, Pz', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
     if arr, arrows_(ax, x, z, Pz, lv); end
     fprintf(['pf_streamfunction: meridional overturning over %s, net transport removed per column; max |Psi| %.3g mSv, ' ...
-             'contours every %.3g mSv (solid > 0: offshore above, onshore below; dashed < 0)%s\n'], ...
-            ys, Pm, lv(2) - lv(1), ternary_(arr, ', arrows along the flow', ''));
+             'contours every %.3g mSv (solid > 0: offshore above, onshore below; dashed < 0)%s; ' ...
+             'x running mean over %g km (%d cells)\n'], ...
+            ys, Pm, lv(2) - lv(1), ternary_(arr, ', arrows along the flow', ''), xsm * (nw > 1), nw);
 end
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, nm, S);
