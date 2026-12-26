@@ -12,7 +12,7 @@ function pf_sections_energy(varargin)
 %           C_BT barotropic, -int <u_h'u_h'> : grad_h u_h dz (blue)
 %           C_BC baroclinic, int <w'b'> dz (red); > 0 feeds the eddies.
 %           Shared y limits.
-% The shelf-break gate x = 47.5 km dashed. x <= c.Xmax.
+% The shelf-break gate x = x_line (jet_xs, 63.5 km) dashed. x <= c.Xmax.
 % Options: as ps_config, and
 %   'runs'    labels (default {PS_R, PS_Wp02, PS_Wm02, PS_cape} in the old sweeps;
 %             else the reference, then the wind runs of c.sweeps)
