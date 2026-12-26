@@ -43,6 +43,7 @@ for m = 1:nm
     hold(ax, 'on');
     contour(ax, q.x / 1e3, q.y / 1e3, q.lfr', [0 0], 'k-', 'LineWidth', 1.6, 'HandleVisibility', 'off');
     set(ax, 'XTick', [0 40 80]);
+    ax.Title.Color = ternary_(strcmp(key{m}, 'Zs'), [0.80 0.06 0.06], [0.06 0.25 0.85]);   % Z_S red, L_S blue
     ax.Position = pos(1, m); last = ax;
 end
 cb = ps_cbar(last, L, S, 'Fr = |u| / c_1', 'exp', false);
@@ -64,3 +65,5 @@ catch err
     fprintf('pf_froude_sweep: %s skipped (%s)\n', label, err.message); q = [];
 end
 end
+
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end
