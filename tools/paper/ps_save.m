@@ -1,10 +1,14 @@
 function ps_save(f, c, name, S)
-% ps_save(f, c, name, S)   <c.outdir>/<name>.png at S.dpi, and <c.outdir>/pdfs/<name>.pdf
+% ps_save(f, c, name, S)   <c.outdir>/<name>.png at S.dpi, and <c.outdir>/pdfs/<name>.pdf;
+% a figure not in the paper (S.paper_figs) in <c.outdir>/extra/ instead
 % The PNG is rendered at S.dpi and tagged S.dpi_paste (its size when pasted).
 % The PDF keeps lines and text as vectors; maps go in as images at S.dpi
 % (a vector pcolor of 360 x 480 cells is tens of MB and slow to open).
-png = fullfile(c.outdir, [name '.png']);
-pdf = fullfile(c.outdir, 'pdfs', [name '.pdf']);
+% a figure not in the paper (S.paper_figs) goes to <outdir>/extra/
+od = c.outdir; if isfield(S, 'paper_figs') && ~ismember(name, S.paper_figs), od = fullfile(od, 'extra'); end
+if ~isfolder(od), mkdir(od); end
+png = fullfile(od, [name '.png']);
+pdf = fullfile(od, 'pdfs', [name '.pdf']);
 % print, not exportgraphics: the whole canvas, not cropped to the content, so
 % every figure's PNG is S.fig_w px (x S.dpi / 72) wide and its text one size
 u = f.Units; f.Units = 'inches'; sz = f.Position(3:4); f.Units = u;

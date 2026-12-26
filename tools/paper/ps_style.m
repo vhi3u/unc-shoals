@@ -46,6 +46,11 @@ S.sweep_col = struct('Zs', [0.00 0.45 0.74], 'Ls', [0.85 0.33 0.10], 'Zsh', [0.4
 % its S.fs = 18 pt text prints at 18 * 6.5 / (S.fig_w / 72) = 8.4 pt in every
 % figure alike (2026-12-25). ps_layout scales its panels to this width.
 S.fig_w = 1000;
+% the figures in the paper (2026-12-25); ps_save writes every other figure to
+% <outdir>/extra/. Add a name here to move a figure into the paper.
+S.paper_figs = {'pf_bathymetry_sweep', 'pf_reference_still', 'pf_streamfunction', ...
+                'pf_cross_shelf_u', 'pf_surface_eke', 'pf_transport_eke', ...
+                'pf_vorticity_upwelling', 'pf_sections_energy', 'pf_theory'};
 S.dpi = 300;                        % render resolution of the PNGs (a 1000 px figure: ~4170 px)
 S.dpi_paste = 641;                  % the resolution written in them: pasted or placed at that
                                     % resolution, a figure is (px / 641) in, 6.5 in wide
