@@ -4,7 +4,7 @@ function pf_surface_eke(varargin)
 % Layout as pf_cross_shelf_u (ps_sweep_maps): one row per bathymetry sweep (Z_S, L_S),
 % one map per run, of the surface EKE rebuilt over c.span,
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
-% at the top level (m^2/s^2), flipud(hot) (white at 0; or cmocean('matter', 256)), one shared
+% at the top level (m^2/s^2), pmkmp 'swtth' as vishoals' KE but white at 0 (S.ke_w), one shared
 % scale; its colorbar outside, right of each row's last map, as pf_cross_shelf_u
 % (the same layout, so the same figure size). Right column: its alongshore profile, the mean over x < x_line (63.5 km)
 % (the shelf), against y; cape-only twins gray dashed.
@@ -31,7 +31,7 @@ top = prctile(allE, 99.5);
 if islog, cl = [log10(top) - o.decades, log10(top)]; else, cl = [0 top]; end
 tr = @(E) ternary_(islog, log10(max(E, 10 ^ cl(1))), E);
 
-o = struct('map', @(q) tr(q.eke_s), 'cmap', flipud(hot(256)), 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', 'cb_out', true, ...
+o = struct('map', @(q) tr(q.eke_s), 'cmap', S.ke_w, 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', 'cb_out', true, ...
            'prof', @prof_, 'ylabel', 'Shelf EKE (m^2 s^{-2})', 'title', 'Shelf mean', 'logy', islog, 'shoal_iso', true);
 if islog
     tk = ceil(cl(1)):floor(cl(2)); o.cbticks = tk;
