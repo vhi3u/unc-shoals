@@ -11,7 +11,7 @@ function pf_vorticity_wind(varargin)
 % tau); the snapshot's day goes to the log. No isobaths; thick
 % dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
-% downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
+% upwelling and the downwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
 % nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
 % Writes pf_vorticity_<upwelling|downwelling>.png ('Ro') or
 % pf_temperature_<upwelling|downwelling>.png ('T').
@@ -85,13 +85,13 @@ end
 end
 
 function L = pair_(c, w, t)
-% no wind (the reference), then the downwelling and the upwelling run nearest |tau| = t
+% no wind (the reference), then the upwelling and the downwelling run nearest |tau| = t
 L = {c.ref}; if isempty(w) || ~isfile(c.toml), return; end
 T = read_sweep_table(c.toml); lab = {T.run_label}; tau = zeros(1, numel(w.labels));
 for k = 1:numel(w.labels)
     r = T(find(strcmp(lab, w.labels{k}), 1)); if isfield(r, 'wind_stress'), tau(k) = r.wind_stress; end
 end
-for sg = [-1 1]
+for sg = [1 -1]                     % upwelling (tau > 0), then downwelling
     i = find(sign(tau) == sg); if isempty(i), continue; end
     [~, j] = min(abs(abs(tau(i)) - t)); L{end + 1} = w.labels{i(j)}; %#ok<AGROW>
 end
