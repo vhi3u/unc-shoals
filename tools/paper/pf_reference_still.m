@@ -13,7 +13,7 @@ function pf_reference_still(varargin)
 % (T, S padded min-max; u, v symmetric at the 99.5th percentile of |.|;
 % Ro [-1 1]; KE 0 to the 99.5th percentile), surface and transect separately.
 % Isopycnals sigma_0 (S practical, T in situ, TEOS-10 as vishoals_still; a
-% linear EOS without GSW), 1.5 pt and labelled, on every panel: 'rho_levels', or by default
+% linear EOS without GSW), 1.5 pt on every panel, labelled on the transects only (two colorbar ticks, the ends): 'rho_levels', or by default
 % at most ~7 across the transect's range, at a step of 0.25, 0.5 or 1 kg/m^3.
 % Options: as ps_config, and
 %   'run'        default PS_R
@@ -70,8 +70,7 @@ for k = 1:6
         if q == 1
             ax(q, k) = nexttile(tl, k, [2 1]);
             hp = pcolor(ax(q, k), x, y, A{q, k}); hold(ax(q, k), 'on');
-            [C, h] = contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
-            if ~isempty(C), clabel(C, h, 'FontSize', S.fs_clabel, 'LabelSpacing', 900); end
+            contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);   % unlabelled: they piled up along the coast
             yline(ax(q, k), ym, '--', 'Color', S.gate, 'LineWidth', 1);
             ylim(ax(q, k), [y(1) y(end)]);
             ps_axes(ax(q, k), S, 'ylabel', ternary_(k == 1, 'y (km)', ''), 'title', ttl{k});
@@ -162,8 +161,9 @@ end
 function cbstyle_(cb, S, ttl, l, k)
 cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;   % ttl '': the units are in the panel titles
 d = diff(l); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
-if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m 0 m];     % Ro [-1 1]: m = 1, not 0
-else, t = unique([r(l(1) + 0.05 * d), r(mean(l)), r(l(2) - 0.05 * d)]); end
+% two ticks, the ends (signed fields +-m, white at 0 between)
+if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m m];     % Ro [-1 1]: m = 1, not 0
+else, t = unique([r(l(1) + 0.05 * d), r(l(2) - 0.05 * d)]); end
 t = unique(t(t >= l(1) - 1e-12 & t <= l(2) + 1e-12));
 if numel(t) >= 2, cb.Ticks = t; end
 end
