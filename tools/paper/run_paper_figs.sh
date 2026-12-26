@@ -20,8 +20,9 @@
 # paper_sweep_main (params_paper_sweep_main.toml: the reference, Z_s, L_s, wind,
 # v0), in the order of the results: the setup (bathymetry, a reference snapshot,
 # its circulation), Q_off and EKE across the sweeps, their maps, then the
-# energetics (sections with C_BT, C_BC; the reservoir and conversion maps, whose
-# log has the shelf means of every run) and the wind runs' surface vorticity, then their surface temperature.
+# energetics (sections with C_BT, C_BC; the Lorenz cycle; where C_BC and C_BT
+# feed the eddies, the reference and across the sweeps) and the wind runs'
+# surface vorticity, then their surface temperature.
 # Left out there: pf_theory, pf_scalings, pf_friction (they need the no-shoal
 # twins and the roughness runs of the old sweeps), and the exploration tools
 # pf_transport_res, pf_ratio_window (run their own scripts).
@@ -30,11 +31,11 @@ if [ "${1:-paper_sweep_main}" = paper_sweep ] || [ "${1:-}" = paper_sweep2 ]; th
     # (east-boundary front, 2026-12-13); pf_bathymetry, pf_plan_view, pf_upwelling left out.
     FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
           pf_vorticity_upwelling pf_surface_eke pf_surface_eke_log
-          pf_sections_energy pf_energy_maps pf_theory pf_scalings pf_friction)
+          pf_sections_energy pf_theory pf_scalings pf_friction)
 else
     FIGS=(pf_bathymetry_sweep pf_reference_still pf_streamfunction
-          pf_transport_eke pf_cross_shelf_u pf_cross_shelf_ensemble pf_surface_eke pf_surface_eke_log
-          pf_sections_energy pf_energy_summary pf_energy_sweep pf_energy_cycle pf_conversion_overlap pf_pv_3d
+          pf_transport_eke pf_cross_shelf_u pf_surface_eke pf_surface_eke_log
+          pf_sections_energy pf_energy_cycle pf_conversion_overlap pf_conversion_sweep pf_pv_3d
           pf_vorticity_upwelling pf_vorticity_downwelling pf_vorticity_condensed
           pf_temperature_upwelling pf_temperature_downwelling)
 fi

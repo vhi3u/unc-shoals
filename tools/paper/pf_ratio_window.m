@@ -4,7 +4,7 @@ function pf_ratio_window(varargin)
 % one line per run.
 %
 % For each window: the time means and eddy moments over the window
-% (ps_energy_maps, as pf_energy_maps), then C_BT and C_BC averaged over the
+% (ps_energy_maps), then C_BT and C_BC averaged over the
 % shelf (x < x_line, between the y strips, wet), and their ratio. The log
 % lists C_BT, C_BC and the ratio per run and window.
 % Options: as ps_config, and

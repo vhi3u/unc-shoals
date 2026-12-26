@@ -5,7 +5,6 @@
 #
 # Days 50-100 of the reference (its 100-day run), set in pf_streamfunction.m.
 # Writes plots/<cluster>/pf_streamfunction.png (the recirculation and the whole shelf's overturning).
-# The shoal band alone (y0 +- 5 km, pf_streamfunction_shoal.png) is pf_streamfunction(..., 'band', 'shoal'), not run here.
 # log plots/<cluster>/logs/pf_streamfunction.log.
 # Runs on its own: fix tools/paper/pf_streamfunction.m and rerun just this script.
 # REFRESH=1 bash ... rebuilds the cached run fields first.

@@ -31,19 +31,16 @@ function pf_streamfunction(varargin)
 % and S (sig_y; the bottom the deepest along y). The shoal crest (the y0 row's
 % bottom) a solid red outline where it stands above the deepest bottom. The
 % recirculation's colours span the data, white at 0.
-% 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
-% instead (Psi_b, sig_b; the shoal in the bottom); writes
-% pf_streamfunction_shoal.
-% Options: as ps_config, 'band' ('shelf' | 'shoal'), 'arrows' (false) and
+% Options: as ps_config, 'arrows' (false) and
 % 'xsmooth' (km, 1). Writes
 % pf_streamfunction.png.
 
 varargin = [{'span', [50 100]}, varargin];   % a later 'span' wins (inputParser keeps the last)
-ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); addParameter(ip, 'arrows', false); addParameter(ip, 'xsmooth', 1); parse(ip, varargin{:});
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'arrows', false); addParameter(ip, 'xsmooth', 1); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 twin = ~isempty(c.ref_cape);
 A = ps_fields(c, c.ref);
-if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal'), ip.Results.arrows, ip.Results.xsmooth); return; end
+if ~twin, single_(c, A, S, ip.Results.arrows, ip.Results.xsmooth); return; end
 if twin
     B = ps_fields(c, c.ref_cape);
     f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
@@ -98,7 +95,7 @@ end
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
-function single_(c, A, S, shoal, arr, xsm)
+function single_(c, A, S, arr, xsm)
 % the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
 % fixed panels (ps_layout): the recirculation exactly pf_reference_still's map
@@ -133,11 +130,7 @@ x = A.x / 1e3; z = A.z;
 % and S (ps_fields' sig_y; land only where every row is dry, so no shoal) and
 % the meridional overturning Psi_y (mSv) less each column's net transport, so
 % 0 at the top and the bottom and its contours closed; not smoothed
-if shoal                                  % the shoal band y0 +- psi_band alone: its bottom the shoal's
-    Sg = A.sig_b; Pz = A.Psi_b / 1e3; Wd = A.wet_b; ys = sprintf('y0 +- %g km', A.psi_band / 1e3); nm = 'pf_streamfunction_shoal';
-else
-    Sg = A.sig_y; Pz = A.Psi_y / 1e3; Wd = A.wet_y; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
-end
+Sg = A.sig_y; Pz = A.Psi_y / 1e3; Wd = A.wet_y; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
 hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none');
 Tc = Sg(isfinite(Sg)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
 shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's bottom), a red outline
