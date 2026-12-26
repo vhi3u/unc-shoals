@@ -40,10 +40,13 @@ const Lx, Ly, Lz = RUN.Lx, RUN.Ly, RUN.Lz
 const Nx, Ny, Nz = round(Int, Lx / RUN.dx), round(Int, Ly / RUN.dx), round(Int, Lz / RUN.dz)
 const x_break = RUN.cape_length + RUN.break_distance       # the shelf break, and the jet's offshore edge
 const strip_width = 20e3                                   # the south and north relaxation strips
+const east_bc = RUN.east_bc
+east_bc in ("open", "oblique", "wall") || error("east_bc must be open, oblique or wall, got $(east_bc)")
+const east_wall = east_bc == "wall"
 
 # The bounds-preserving WENO limiter needs one more halo cell horizontally.
 grid = RectilinearGrid(arch; size=(Nx, Ny, Nz), halo=(RUN.bounded_tracers ? (5, 5, 4) : (4, 4, 4)),
-                       x=(0, Lx), y=(0, Ly), z=(-Lz, 0), topology=((Closed, Open), Open, Bounded))
+                       x=(0, Lx), y=(0, Ly), z=(-Lz, 0), topology=(east_wall ? Bounded : (Closed, Open), Open, Bounded))
 
 const bottom = shoal_bottom(; RUN.Zs, RUN.L_s, RUN.Zsh, RUN.h_deep, ramp_width=RUN.shoreface_L, RUN.break_distance,
                             RUN.rise_width, RUN.taper_length, RUN.shoulder_length, RUN.sigma, y0=RUN.shoal_y0,
@@ -215,24 +218,42 @@ struct ExteriorV end
 @inline strip_target(a::Number, ve, x, y, z, t) = a
 @inline strip_target(::ExteriorV, ve, x, y, z, t) = ve
 @inline strip_target(a, ve, x, y, z, t) = a(x, y, z, t)
+# east_relax_width > 0: an east band in the same functor, relaxing to the same targets
+# (u 0, v v_ext, T and S the profiles) at a rate rising as cos^2 from 0 at the band's
+# inner edge to 1 / east_relax_hours at x = Lx.
+struct EastBand
+    x0::Float64
+    W::Float64
+end
+@inline function (b::EastBand)(x)
+    d = clamp((x - b.x0) / b.W, zero(x), one(x))     # 0 at the inner edge, 1 at the east edge
+    return sin(oftype(x, π / 2) * d)^2
+end
 struct FlowStrips{MS, MN, A}
     rate_in::Float64    # south strip (where the exterior flows north) and north inflow strip
     rate_out::Float64   # the north strip's own term (0: none)
+    rate_east::Float64  # the east band at x = Lx (0: none)
     south_mask::MS
     north_mask::MN
+    east_band::EastBand
     target::A
 end
 @inline function (s::FlowStrips)(x, y, z, t, φ)
     ms = s.south_mask(x, y, z)
     mn = s.north_mask(x, y, z)
-    (ms == 0) & (mn == 0) && return zero(φ)
+    me = s.rate_east * s.east_band(x)
+    (ms == 0) & (mn == 0) & (me == 0) && return zero(φ)
     ve = v_ext(x, t)
     n = clamp(-ve / v_gate, zero(ve), one(ve))      # north inflow weight
     so = clamp(1 + ve / v_gate, zero(ve), one(ve))  # south strip weight
-    return (s.rate_in * (ms * so + mn * n) + s.rate_out * mn * (1 - n)) * (strip_target(s.target, ve, x, y, z, t) - φ)
+    return (s.rate_in * (ms * so + mn * n) + s.rate_out * mn * (1 - n) + me) * (strip_target(s.target, ve, x, y, z, t) - φ)
 end
+const east_band = EastBand(Lx - max(RUN.east_relax_width, 1.0), max(RUN.east_relax_width, 1.0))
+const rate_east = RUN.east_relax_width > 0 ? 1 / (RUN.east_relax_hours * hours) : 0.0
+RUN.east_relax_width > 0 && !flow_strips && error("east_relax_width needs flow_strips (and so wind_exterior and wind)")
 flow_strip(name, rate_out, target) =
-    Forcing(FlowStrips(1 / (RUN.inflow_tau_hours * hours), rate_out, south_mask, north_mask, target); field_dependencies=name)
+    Forcing(FlowStrips(1 / (RUN.inflow_tau_hours * hours), rate_out, rate_east, south_mask, north_mask, east_band, target);
+            field_dependencies=name)
 
 const rate_sponge = RUN.outflow_sponge ? 1 / (RUN.outflow_sponge_hours * hours) : 0.0
 forcing = if flow_strips
@@ -283,19 +304,30 @@ V_flather_north = free_east_north ? GravityWaveRadiationBoundaryCondition((V_ext
 # inside it (east_sponge_width > 0, below; off by default) damps small scales there.
 @inline u_east(j, k, grid, clock, fields) = @inbounds fields.u[grid.Nx, j, k]
 
-u_bcs = FieldBoundaryConditions(; immersed=u_bed, bottom=floor_drag, top=no_flux,
-                                east=NormalFlowBoundaryCondition(u_east; discrete_form=true),
+# east_bc = "oblique": u and v radiated (ObliqueRadiation, as at the north) toward the
+# exterior, u = 0 and v = v_ext; T and S reservoirs of the profiles; U as for "open".
+# east_bc = "wall": closed (no normal flow, free slip, no tracer flux), usually with an
+# east band (east_relax_width) to damp what reaches it.
+east_scheme = ObliqueRadiation(inflow_timescale=1day, outflow_timescale=30days)
+@inline v_east_exterior(y, z, t) = v_ext(Lx, t)
+u_east_bc = east_bc == "oblique" ? NormalFlowBoundaryCondition(0.0; scheme=east_scheme) :
+                                   NormalFlowBoundaryCondition(u_east; discrete_form=true)
+east_kw(bc) = east_wall ? (;) : (; east=bc)
+v_east_kw = east_bc == "oblique" ? (; east=ValueBoundaryCondition(v_east_exterior; scheme=east_scheme)) : (;)
+tracer_east(exterior) = east_bc == "oblique" ? ValueBoundaryCondition(exterior; scheme=reservoir) : GradientBoundaryCondition(0)
+
+u_bcs = FieldBoundaryConditions(; immersed=u_bed, bottom=floor_drag, top=no_flux, east_kw(u_east_bc)...,
                                 south=ValueBoundaryCondition(0.0; scheme=south_scheme),
                                 north=ValueBoundaryCondition(0.0; scheme=north_scheme))
-v_bcs = FieldBoundaryConditions(; immersed=v_bed, bottom=floor_drag, top=FluxBoundaryCondition(wind_v_flux),
+v_bcs = FieldBoundaryConditions(; immersed=v_bed, bottom=floor_drag, top=FluxBoundaryCondition(wind_v_flux), v_east_kw...,
                                 south=NormalFlowBoundaryCondition(v_exterior; scheme=south_scheme),
                                 north=NormalFlowBoundaryCondition(v_exterior; scheme=north_scheme))
-tracer_bcs(exterior) = FieldBoundaryConditions(; east=GradientBoundaryCondition(0),
+tracer_bcs(exterior) = FieldBoundaryConditions(; east_kw(tracer_east(exterior))...,
                                                south=ValueBoundaryCondition(exterior; scheme=reservoir),
                                                north=ValueBoundaryCondition(exterior; scheme=reservoir))
-U_bcs = FieldBoundaryConditions(ib_grid, (Face(), Center(), nothing);
-                                east=free_east_north ? GravityWaveRadiationBoundaryCondition((U_east_in, η_east_in)) :
-                                     GravityWaveRadiationBoundaryCondition((0.0, wind_ext ? η_east : η_geo(Lx))))
+U_east_bc = free_east_north ? GravityWaveRadiationBoundaryCondition((U_east_in, η_east_in)) :
+                              GravityWaveRadiationBoundaryCondition((0.0, wind_ext ? η_east : η_geo(Lx)))
+U_bcs = FieldBoundaryConditions(ib_grid, (Face(), Center(), nothing); east_kw(U_east_bc)...)
 V_bcs = FieldBoundaryConditions(south=V_flather, north=V_flather_north)
 boundary_conditions = (; u=u_bcs, v=v_bcs, T=tracer_bcs(T_exterior), S=tracer_bcs(S_exterior), U=U_bcs, V=V_bcs)
 
@@ -430,7 +462,9 @@ strips = "strips $(RUN.inflow_tau_hours) h south, $(RUN.north_ts_hours) h north,
          (wind_ext ? @sprintf("; wind exterior (v_w %.3f m/s, spin-up %.1f h, Q_in %.3f + Q_wind %.3f Sv, ends not pinned)",
                               sign(a_wind) * sqrt(abs(a_wind)), T_spin / 3600, Q_in / 1e6, Q_wind / 1e6) : "") *
          (free_east_north ? "; east and north transport free" : "") *
-         (flow_strips ? "; strips follow the exterior flow (v_gate $(v_gate) m/s)" : "")
+         (flow_strips ? "; strips follow the exterior flow (v_gate $(v_gate) m/s)" : "") *
+         (east_bc == "open" ? "" : "; east $(east_bc)") *
+         (rate_east > 0 ? "; east band $(RUN.east_relax_width / 1e3) km, $(RUN.east_relax_hours) h at the edge" : "")
 drag = RUN.free_slip ? "none" : (RUN.offshore_free_slip ? "shelf only" : "everywhere") * ", z0 = $(RUN.z0) m"
 @info """
 $(RUN.run_label)  ($(PARAMS_NAME) run $(RUN.run_index), on $(arch isa GPU ? "GPU" : "CPU"))
