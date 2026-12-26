@@ -22,7 +22,7 @@ function pf_streamfunction(varargin)
 % its overturning the meridional one of the whole shelf between the strips,
 % Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y) less each column's
 % net transport (the domain is open in y; the net is in the recirculation), so
-% 0 at the top and the bottom and its cells closed; about 7 contour steps (few,
+% 0 at the top and the bottom and its cells closed; about 7 contour levels inside the data's range (few,
 % so the weak offshore cells stay clean), not smoothed, solid > 0 (clockwise:
 % offshore above, onshore below), dashed < 0 (anticlockwise), no arrows (the
 % caption gives the sense; 'arrows', true puts an arrowhead along the flow on
@@ -145,7 +145,7 @@ D = flip(cumsum(flip(Wd .* A.dz(:)', 2), 2), 2); hc = sum(Wd .* A.dz(:)', 2);
 Pb = Pz; Pb(~Wd) = NaN; Q = arrayfun(@(i) lastwet_(Pb(i, :), Wd(i, :)), (1:size(Pz, 1))');
 Pz = Pz - Q .* D ./ max(hc, eps); Pz(~Wd) = NaN;
 Pm = max(abs(Pz(:)), [], 'omitnan');
-lv = nice_levels_(Pm, ternary_(arr, 10, 7));
+if arr, lv = nice_levels_(Pm, 10); else, lv = count_levels_(Pz, 7); end
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
@@ -210,6 +210,17 @@ function b = bot_(w, z, dz)
 % the bottom face of the lowest wet cell (z ascending); 0 on land
 k = find(w, 1);
 if isempty(k), b = 0; else, b = z(k) - dz(k) / 2; end
+end
+
+function lv = count_levels_(P, n)
+% about n contour levels inside the data's range (0 left out): the step from
+% 1, 2, 2.5, 5 x 10^k whose count of levels in [min max] is nearest n
+v = P(isfinite(P)); if isempty(v) || ~any(v), lv = [-1 1]; return; end
+lo = min(v); hi = max(v); e = 10 .^ (floor(log10((hi - lo) / n)) + (-1:1));
+st = reshape([1; 2; 2.5; 5] * e, 1, []);
+cnt = arrayfun(@(d) numel(setdiff(ceil(lo / d):floor(hi / d), 0)), st);
+[~, i] = min(abs(cnt - n)); d = st(i);
+lv = setdiff(ceil(lo / d):floor(hi / d), 0) * d;
 end
 
 function lv = nice_levels_(m, n)
