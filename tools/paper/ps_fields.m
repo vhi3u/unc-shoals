@@ -16,6 +16,7 @@ function F = ps_fields(c, label)
 %   psi    recirculation streamfunction int_0^x V dx' (m^3/s), 0 at the coast
 %   eke_s  surface EKE (m^2/s^2);  eke_bar  depth-mean EKE
 %   T_s    surface T;  dT_s  surface T minus the inflow row's at the same x
+%   u_s    surface (top-cell) u (m/s)
 % Shoal-axis section y = y0 (nx x nz): u_ax, w_ax, T_ax, sig_ax (sigma_0,
 %   kg/m^3, as vishoals_still: S as SP, T in situ, TEOS-10), wet_ax, Psi_ax the
 %   overturning -int_{-H}^{z} (u - U/h) dz' (m^2/s) on that one row;
@@ -57,6 +58,9 @@ if ~c.refresh && isfile(cf)
         F = S.F;
         if ~isfield(F, 'sig_ax')                    % older cache: add the density section
             F = sig_ax_(F, r); save(cf, 'F', '-v7.3');
+        end
+        if ~isfield(F, 'u_s')                       % older cache: add the surface u
+            F = us_read_(F, r); save(cf, 'F', '-v7.3');
         end
         if ~isfield(F, 'eke_b')                     % older cache: add the bottom-cell fields
             F = bottom_read_(F, r); save(cf, 'F', '-v7.3');
@@ -102,6 +106,7 @@ sh = shelf_(r, wet);
 F.eke_shelf = sum(E .* dz3 .* sh, 'all') / sum(dz3 .* sh, 'all');
 F.eke_win = eke_win;
 F.T_s = T(:, :, nz); F.T_s(~wet(:, :, nz)) = NaN;
+F.u_s = u(:, :, nz); F.u_s(~wet(:, :, nz)) = NaN;
 F.dT_s = F.T_s - F.T_s(:, r.jin);
 
 % shoal-axis section
@@ -176,6 +181,17 @@ ind = sub2ind([nx ny nz], repmat((1:nx)', 1, ny), repmat(1:ny, nx, 1), kb);
 eb = 0.5 * max(uu(ind) - u(ind) .^ 2 + vv(ind) - v(ind) .^ 2, 0);
 sb = sqrt(max(uu(ind) + vv(ind), 0));
 eb(dry) = NaN; sb(dry) = NaN;
+end
+
+function F = us_read_(F, r)
+% the time-mean u in the top cell, for a cache made before it was added
+nx = numel(F.x); ny = numel(F.y); nz = numel(F.z); f = r.favg; nu = pick_(f, {'u_c', 'u'});
+us = zeros(nx, ny); Ts = zeros(nx, ny); nw = numel(r.use);
+for m = r.use(:)'
+    us = us + double(ncread(f, nu, [1 1 nz m], [nx ny 1 1])) / nw;
+    Ts = Ts + double(ncread(f, 'T', [1 1 nz m], [nx ny 1 1])) / nw;
+end
+us(Ts == 0) = NaN; F.u_s = us;
 end
 
 function F = bottom_read_(F, r)

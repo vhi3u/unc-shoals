@@ -14,11 +14,15 @@ function pf_cross_shelf_u(varargin)
 % below it, the same at x = 'x2' (default 50 km). Integrated over y between
 % the strips, U gives the net transport across that x. Legend in the upper
 % plot's top-right corner.
-% Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (km, 50).
+% Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (km, 50),
+% 'level': 'depth' (default, the depth-mean ubar) or 'surface' (the top-cell u,
+% written as pf_cross_shelf_u_surface, extra/; the line plots unchanged).
 % Writes pf_cross_shelf_u.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); parse(ip, varargin{:});
+addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); addParameter(ip, 'level', 'depth');
+parse(ip, varargin{:}); sfc = strcmp(ip.Results.level, 'surface');
+fld = ternary_(sfc, 'u_s', 'ubar');
 c = ps_config(varargin{:}); S = ps_style();
 sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls', 'Zsh'}));
 F = cell(numel(sw), 3); TW = cell(numel(sw), 3);
@@ -29,9 +33,9 @@ for k = 1:numel(sw)
 end
 have = F(~cellfun(@isempty, F));
 if isempty(have), error('pf_cross_shelf_u: no run of the bathymetry sweeps could be read'); end
-cl = prctile(abs(cell2mat(cellfun(@(q) q.ubar(isfinite(q.ubar)), have(:), 'UniformOutput', false))), 99.5);   % m/s
+cl = prctile(abs(cell2mat(cellfun(@(q) q.(fld)(isfinite(q.(fld))), have(:), 'UniformOutput', false))), 99.5);   % m/s
 
-o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', 'cb_out', true, ...
+o = struct('map', @(q) q.(fld), 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 'u (m s^{-1})', 'cb_out', true, ...
            'prof', @(q) prof_(q, ip.Results.x_line, 'U'), 'ylabel', '\int u dz (m^2 s^{-1})', ...
            'prof2', @(q) prof_(q, ip.Results.x2, 'U'), 'ylabel2', '\int u dz (m^2 s^{-1})', ...
            'title2', sprintf('x = %g km', ip.Results.x2), ...
@@ -40,7 +44,7 @@ o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', '
            'xmcol', [0.95 0.55 0.00; 0.55 0.15 0.75], 'tcol', [0.95 0.55 0.00; 0.55 0.15 0.75], ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);
-ps_save(f, c, 'pf_cross_shelf_u', S);
+ps_save(f, c, ['pf_cross_shelf_u' ternary_(sfc, '_surface', '')], S);
 end
 
 function q = try_(c, label)
@@ -57,3 +61,4 @@ function xl = xline_(q, user)
 if isempty(user), xl = q.r.x_line / 1e3; else, xl = user; end
 end
 
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end
