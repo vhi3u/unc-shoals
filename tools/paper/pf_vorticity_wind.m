@@ -8,8 +8,8 @@ function pf_vorticity_wind(varargin)
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Titles as pf_sections_energy (No wind stress; Upwelling / Downwelling over
-% tau); the snapshot's day goes to the log. Isobaths: the shoal every 5 m and one thick black
-% through the shelf-break gate, labelled with their depths.
+% tau); the snapshot's day goes to the log. Isobaths every 5 m to 20 m, dark green; thick
+% dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
 % downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
 % nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
@@ -63,7 +63,7 @@ for k = 1:n
     d = D{k};
     if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
     if isT, A = d.T; else, A = d.Ro; end
-    ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', [], ...   % the shelf-break isobath marks the gate
+    ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', d.F.r.x_line / 1e3, ...
            'ylabels', k == 1, 'xlabels', true, 'title', name_(d.F.r), ...
            'strip', c.strip, 'equal', false, ...
            'shoal_iso', true);

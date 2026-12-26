@@ -7,12 +7,9 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 % Options:
 %   'cmap', 'clim'      colours
 %   'isobaths'          depths, m (default [5 10 20 30 40]); [] for none
-%   'shoal_iso'         true: in place of 'isobaths', the shoal's isobaths every
-%                       5 m (S.iso_shoal; only where the shoal raises the bottom
-%                       above the run's row farthest from y0, so not along the
-%                       coast) and one thick black isobath through the gate
-%                       x = r.x_line (its depth there rounded to 5 m), each
-%                       labelled with its depth
+%   'shoal_iso'         true: in place of 'isobaths', isobaths every 5 m to 20 m
+%                       (S.iso_shoal) over the whole map, dark green, unlabelled;
+%                       the gate (x_line) thick dashed (S.lw_transect)
 %   'x_line'            dashed gate at this x (km); [] for none
 %   'ylabels'           true: y tick labels and label (first column)
 %   'xlabels'           true: x tick labels and label (bottom row)
@@ -37,17 +34,13 @@ colormap(ax, o.cmap);
 if ~isempty(o.clim), clim(ax, o.clim); end
 if o.shoal_iso
     H = F.h(:, iy)'; H(H <= 0) = NaN;
-    [~, jf] = max(abs(y(iy) - F.r.y0 / 1e3)); ref = H(jf, :);         % the bare shelf: the row farthest from the shoal
-    Hs = H; Hs(~(H < ref - 0.5)) = NaN;                                % the shoal alone
-    [~, hc] = contour(ax, x, y(iy), Hs, lv_(S.iso_shoal), 'Color', S.iso_shoal_col, 'LineWidth', S.lw_iso_shoal); lab_(hc, S);
-    [~, ig] = min(abs(x - F.r.x_line / 1e3)); hb = round(ref(ig) / 5) * 5;
-    if isfinite(hb), [~, hc] = contour(ax, x, y(iy), H, [hb hb], 'Color', 'k', 'LineWidth', S.lw_iso_break); lab_(hc, S); end
+    [~, hc] = contour(ax, x, y(iy), H, lv_(S.iso_shoal), 'Color', S.iso_col, 'LineWidth', S.lw_iso_shoal); hc.HandleVisibility = 'off';
 elseif ~isempty(o.isobaths)
     H = F.h(:, iy)'; H(H <= 0) = NaN;
     [~, hc] = contour(ax, x, y(iy), H, o.isobaths, 'Color', S.iso, 'LineWidth', 0.6);
     hc.HandleVisibility = 'off';
 end
-if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', 1.2); end
+if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', ternary_(o.shoal_iso, S.lw_transect, 1.2)); end
 if o.equal, axis(ax, 'equal'); end
 xlim(ax, [0 max(x)]); ylim(ax, [min(y(iy)) max(y(iy))]);
 xl = ''; yl = '';
@@ -56,14 +49,9 @@ if o.ylabels, yl = 'y (km)'; else, set(ax, 'YTickLabel', []); end
 ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', o.title, 'letter', o.letter);
 end
 
-function lab_(hc, S)
-% a contour's depth labels, one per line, '<d> m'
-if isempty(hc) || ~isgraphics(hc), return; end
-set(hc, 'HandleVisibility', 'off', 'ShowText', 'on', 'LabelFormat', '%g m', 'LabelSpacing', 2000);
-try, hc.LabelFontSize = S.fs_clabel; catch, end
-end
-
 function v = lv_(v)
 % contour levels: one level written twice (a scalar would be a count)
 if isscalar(v), v = [v v]; end
 end
+
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end

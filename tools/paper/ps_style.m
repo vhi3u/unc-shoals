@@ -26,10 +26,10 @@ S.sand_dark = [0.66 0.55 0.38];    % its cut faces
 S.shoal = [0.90 0.40 0.05];        % the shoal, hatched
 S.iso = [0.35 0.35 0.35];           % isobaths
 % few, thick isobaths (the sweep maps and wind maps, ps_map 'shoal_iso', 2026-12-25):
-% the shoal every 5 m (only where it raises the bottom) and one thick black
-% isobath through the shelf-break gate, each labelled with its depth
-S.iso_shoal = 5:5:20; S.lw_iso_shoal = 2.0; S.iso_shoal_col = [0.15 0.15 0.15];
-S.lw_iso_break = 3.2; S.lw_transect = 3.2;
+% every 5 m to 20 m over the whole map, dark green, unlabelled (the shelf
+% break is marked by the gate or transect line)
+S.iso_shoal = 5:5:20; S.lw_iso_shoal = 2.0; S.iso_col = [0.00 0.50 0.15];
+S.lw_transect = 3.2;
 S.gate = [0.15 0.15 0.15];          % gates, dashed
 S.ref = [0 0 0];
 S.cape = [0.45 0.45 0.45];
