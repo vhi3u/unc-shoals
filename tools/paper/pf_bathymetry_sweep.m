@@ -95,7 +95,7 @@ for r = 1:2
         zk = ps_zbot(sets{r, 4}(vals(k)), xs, yy);
         if ~isref(k), zk(~above_(zk, zbare)) = NaN; end
         h(k) = plot(ax, xs, zk, '-', 'Color', cols(k, :), 'LineWidth', 2.4, ...
-             'DisplayName', sprintf('%s = %g %s%s', sets{r, 2}, vals(k), sets{r, 3}, repmat(' (ref)', 1, isref(k))));
+             'DisplayName', sprintf('%g %s%s', vals(k), sets{r, 3}, repmat(' (ref)', 1, isref(k))));   % the title names the sweep
     end
     yline(ax, 0, '-', 'Color', [0.3 0.55 0.85], 'LineWidth', 1, 'HandleVisibility', 'off');
     if pR.x_ramp > 0       % the centre of the coastal ramp, where L_S starts
@@ -118,7 +118,7 @@ for r = 1:2
     xlim(ax, [xs(1) xs(end)]); ylim(ax, [hd 11]); pbaspect(ax, [1.1 1 1]);   % both panels the same box and limits
     ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)');
     title(ax, sprintf('%s sweep (%s)', sets{r, 2}, sets{r, 5}), 'FontSize', S.fs_title);
-    legend(ax, [h0 h], 'Location', 'south', 'FontSize', S.fs_small, 'Box', 'off');
+    legend(ax, h, 'Location', 'southwest', 'FontSize', S.fs_small, 'Box', 'off');   % over the empty sand under the shelf; gray (no shoal) in the caption
 end
 ps_save(f, c, 'pf_bathymetry_sweep', S);
 end

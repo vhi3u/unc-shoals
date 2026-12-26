@@ -107,7 +107,7 @@ function single_(c, A, S, shoal, arr, xsm)
 [~, ~, L0] = ps_layout(1, 1); close(gcf);
 h = L0.map_h;
 wr = L0.map_w; wo = round(h * L0.map_w / L0.xz_h);
-[f, pos, L] = ps_layout([wr wo], h, 'gx', L0.cb_gap + L0.cb_w + 100 + 100, ...   % room for the bar's label and z (m)
+[f, pos, L] = ps_layout([wr wo], h, 'gx', L0.cb_gap + L0.cb_w + 100 + 55, ...    % room for the bar's ticks and label, then z (m) and its ticks
                         'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 100 L0.top]);
 iy = A.y >= c.strip * 1e3 & A.y <= A.r.Ly - c.strip * 1e3;
 P = A.psi / 1e3;                                                    % mSv

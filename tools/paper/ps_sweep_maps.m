@@ -23,8 +23,8 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           its bottom level with the maps (x labels only on the last row's
 %           lower plot, as the maps).
 %           o.lcol (rows: the colours of the runs other than PS_R, in order),
-%           o.lcol_ref (PS_R's); o.leg_in: the legend in the (upper) plot's
-%           top-right corner instead of below.
+%           o.lcol_ref (PS_R's); o.leg_in: the legend inside the (upper) plot,
+%           where it covers the least data ('best'), instead of below.
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw);
@@ -113,7 +113,7 @@ for k = 1:nr
         if isfield(o, 'tcol'), ax2.Title.Color = o.tcol(min(2, end), :); end
     end
     if isfield(o, 'leg_in') && o.leg_in
-        legend(ax, hl, nm, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
+        legend(ax, hl, nm, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');   % where it covers the least data
     else
         lg = legend(ax, hl, nm, 'Location', 'none', 'FontSize', S.fs_small, 'Box', 'off');
         lg.Units = 'normalized'; A = ax.Position; if two, A = ax2.Position; end
