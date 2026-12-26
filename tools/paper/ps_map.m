@@ -7,7 +7,7 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 % Options:
 %   'cmap', 'clim'      colours
 %   'isobaths'          depths, m (default [5 10 20 30 40]); [] for none
-%   'shoal_iso'         true: in place of 'isobaths', isobaths every 5 m to 20 m
+%   'shoal_iso'         true: in place of 'isobaths', isobaths every 5 m to 25 m
 %                       (S.iso_shoal) over the whole map, dark green, unlabelled;
 %                       the gate (x_line) thick dashed (S.lw_transect)
 %   'x_line'            dashed gate at this x (km); [] for none

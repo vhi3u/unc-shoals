@@ -5,7 +5,7 @@ function pf_cross_shelf_u(varargin)
 % bathymetry sweep (shoal depth Z_S, shoal length L_S; c.sweeps), one map per
 % run: the depth-averaged cross-shelf
 % velocity ubar = (1/H) int u dz over c.span (cm/s, > 0 offshore), with
-% isobaths (every 5 m to 20 m, dark green) and the two transects of the line plots, thick dashed: x_line
+% isobaths (every 5 m to 25 m, dark green) and the two transects of the line plots, thick dashed: x_line
 % orange (the upper plot, its title orange), x2 purple (the lower plot).
 % All maps share one colour scale. Right column: the depth-integrated
 % cross-shelf transport per unit length, U = int u dz (m^2/s), against y

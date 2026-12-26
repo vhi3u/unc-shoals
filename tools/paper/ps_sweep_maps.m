@@ -9,7 +9,7 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           each row's last map, units o.cbtitle above it (o.cb_out: just right
 %           of the map, its full height, units o.cbtitle along the bar), three ticks (or o.cbticks / o.cbticklabels), a
 %           x10^n exponent for small values; the gate x = x_line dashed.
-%           o.shoal_iso: ps_map's few thick isobaths (every 5 m to 20 m, dark
+%           o.shoal_iso: ps_map's few thick isobaths (every 5 m to 25 m, dark
 %           green) and the gate thick dashed.
 %           o.xmarks(q) (km) with o.xmcol (rows): thick dashed coloured lines at
 %           those x in place of the gate; o.tcol (rows): the line plots' title colours
