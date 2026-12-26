@@ -113,7 +113,7 @@ for k = 1:nr
         if isfield(o, 'tcol'), ax2.Title.Color = o.tcol(min(2, end), :); end
     end
     if isfield(o, 'leg_in') && o.leg_in && two     % top right of the lower plot, clear of the curves (they lie near 0 offshore)
-        lg = legend(ax2, hl2, nm2, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
+        lg = legend(ax2, hl2, nm2, 'Location', 'northeast', 'FontSize', S.fs - 4, 'Box', 'off');
         lg.ItemTokenSize = [18 18];
     elseif isfield(o, 'leg_in') && o.leg_in
         legend(ax, hl, nm, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');   % where it covers the least data
