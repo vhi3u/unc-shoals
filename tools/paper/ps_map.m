@@ -8,7 +8,7 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 %   'cmap', 'clim'      colours
 %   'isobaths'          depths, m (default [5 10 20 30 40]); [] for none
 %   'shoal_iso'         true: in place of 'isobaths', isobaths every 5 m to 25 m
-%                       (S.iso_shoal) over the whole map, dark green, unlabelled;
+%                       (S.iso_shoal) over the whole map, black at 0.8 opacity, unlabelled;
 %                       the gate (x_line) thick dashed (S.lw_transect)
 %   'x_line'            dashed gate at this x (km); [] for none
 %   'ylabels'           true: y tick labels and label (first column)
@@ -34,7 +34,7 @@ colormap(ax, o.cmap);
 if ~isempty(o.clim), clim(ax, o.clim); end
 if o.shoal_iso
     H = F.h(:, iy)'; H(H <= 0) = NaN;
-    [~, hc] = contour(ax, x, y(iy), H, lv_(S.iso_shoal), 'Color', S.iso_col, 'LineWidth', S.lw_iso_shoal); hc.HandleVisibility = 'off';
+    [~, hc] = contour(ax, x, y(iy), H, lv_(S.iso_shoal), 'Color', S.iso_col, 'LineWidth', S.lw_iso_shoal); hc.EdgeAlpha = S.iso_alpha; hc.HandleVisibility = 'off';
 elseif ~isempty(o.isobaths)
     H = F.h(:, iy)'; H(H <= 0) = NaN;
     [~, hc] = contour(ax, x, y(iy), H, o.isobaths, 'Color', S.iso, 'LineWidth', 0.6);

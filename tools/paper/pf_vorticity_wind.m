@@ -8,7 +8,7 @@ function pf_vorticity_wind(varargin)
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Titles as pf_sections_energy (No wind stress; Upwelling / Downwelling over
-% tau); the snapshot's day goes to the log. Isobaths every 5 m to 25 m, dark green; thick
+% tau); the snapshot's day goes to the log. Isobaths every 5 m to 25 m, black at 0.8 opacity; thick
 % dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
 % downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the

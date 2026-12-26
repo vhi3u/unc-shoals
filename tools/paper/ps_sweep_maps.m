@@ -23,8 +23,8 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           its bottom level with the maps (x labels only on the last row's
 %           lower plot, as the maps).
 %           o.lcol (rows: the colours of the runs other than PS_R, in order),
-%           o.lcol_ref (PS_R's); o.leg_in: the legend inside the (upper) plot,
-%           where it covers the least data ('best'), instead of below.
+%           o.lcol_ref (PS_R's); o.leg_in: the legend inside the plot instead of
+%           below: top right of the lower plot with o.prof2, else 'best' in the one plot.
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw);
@@ -109,10 +109,13 @@ for k = 1:nr
     if two                                             % the second plot under the first, bottom level with the maps
         ax2 = axes(f, 'Position', L.px(P(1), P(2), side, side)); hold(ax2, 'on');
         t2 = ''; if isfield(o, 'title2'), t2 = o.title2; end
-        lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, t2, k == nr);   % x labels on the last row only, as the maps
+        [hl2, nm2] = lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, t2, k == nr);   % x labels on the last row only, as the maps
         if isfield(o, 'tcol'), ax2.Title.Color = o.tcol(min(2, end), :); end
     end
-    if isfield(o, 'leg_in') && o.leg_in
+    if isfield(o, 'leg_in') && o.leg_in && two     % top right of the lower plot, clear of the curves (they lie near 0 offshore)
+        lg = legend(ax2, hl2, nm2, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
+        lg.ItemTokenSize = [18 18];
+    elseif isfield(o, 'leg_in') && o.leg_in
         legend(ax, hl, nm, 'Location', 'best', 'FontSize', S.fs_small, 'Box', 'off');   % where it covers the least data
     else
         lg = legend(ax, hl, nm, 'Location', 'none', 'FontSize', S.fs_small, 'Box', 'off');
