@@ -19,13 +19,20 @@ function pf_sections_energy(varargin)
 %   'yband'   [from to] km (default [60 140] in the old sweeps, the shoal at
 %             y0 = 60 km to the outflow strip; else [40 130], y0 = 50 km)
 %   'rho_step' sigma_0 contour step (kg/m^3), [] = automatic
+%   'sweep'   'v0', 'Zs' or 'Ls': one column per run of that sweep (c.sweeps, by
+%             value), titled with its value, in place of 'runs'; written as
+%             pf_sections_energy_<sweep>.png (extra/)
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'runs', {});
-addParameter(ip, 'yband', []); addParameter(ip, 'rho_step', []);
+addParameter(ip, 'yband', []); addParameter(ip, 'rho_step', []); addParameter(ip, 'sweep', '');
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
-if isempty(o.runs)
+if ~isempty(o.sweep)
+    w = c.sweeps(strcmp({c.sweeps.key}, o.sweep));
+    if isempty(w), error('pf_sections_energy: no %s sweep in %s', o.sweep, c.cluster); end
+    o.runs = w.labels;
+elseif isempty(o.runs)
     if c.legacy, o.runs = {'PS_R', 'PS_Wp02', 'PS_Wm02', 'PS_cape'};
     else
         o.runs = [{c.ref}, wind_pair_(c)];        % the reference, then upwelling and downwelling at |tau| 0.02
@@ -43,7 +50,8 @@ for k = 1:numel(runs)
         fprintf('pf_sections_energy: %s skipped (%s)\n', runs{k}, err.message); continue;
     end
     e.CBT = e.CBT / c.rho0; e.CBC = e.CBC / c.rho0;            % W/m^2 -> m^3 s^-3
-    E{end + 1} = e; ttl{end + 1} = name_(e.r); %#ok<AGROW>
+    if isempty(o.sweep), t = name_(e.r); else, [~, t] = ps_value(e.r, o.sweep); end
+    E{end + 1} = e; ttl{end + 1} = t; %#ok<AGROW>
     fprintf('pf_sections_energy: %-10s C_BT %+.3g, C_BC %+.3g m^3/s^3 (mean over x <= %g km)\n', runs{k}, ...
             mean(e.CBT, 'omitnan'), mean(e.CBC, 'omitnan'), c.Xmax);
 end
@@ -96,7 +104,8 @@ for k = 1:n
 end
 fprintf('pf_sections_energy: y %g-%g km, days %g-%g; v to +-%.2g m/s; isopycnals every %.2g kg/m^3\n', ...
         yb, c.span, vm, median(diff(lv)));
-ps_save(f, c, 'pf_sections_energy', S);
+nm = 'pf_sections_energy'; if ~isempty(o.sweep), nm = [nm '_' o.sweep]; end
+ps_save(f, c, nm, S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════

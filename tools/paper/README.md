@@ -37,6 +37,7 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 | `pf_cross_shelf_ensemble` (and `_perx`) | `pf_cross_shelf_u`'s line plots at x = 45, 55, 65 km for the Z_S and L_S sweeps, colour the run (reference red, green, blue): one panel per sweep with the x overlaid by line style (dotted, dashed, solid inshore to offshore); `_perx` one wide panel per x, stacked on a shared y axis, one vertical range per column |
 | `pf_transport_eke` | one transport (`'Q'`, default Q_sb,off) and shelf EKE against each swept parameter, one panel per sweep (as `plot_full_scatter_sweeps`) |
 | `pf_sections_energy` | as Zhao et al. Fig. 9, for the reference, upwelling, downwelling (while excluded, left out) and cape-only runs: band-mean (y 60–140 km) v with σ₀ contours, and below the depth-integrated C_BT (horizontal Reynolds stress × mean shear) and C_BC (⟨w′b′⟩) against x; from `ps_energy` (cached) |
+| `pf_sections_energy_v0`, `_Zs`, `_Ls` (`run_pf_sections_energy_sweeps.sh`; extra/) | the same for the runs of one sweep (`'sweep'`), titled with their values: v₀ = 0.1, 0.15, 0.2 m/s; Z_S = −15, −10, −5 m; L_S = 20, 30, 40 km |
 | `pf_vorticity_upwelling`, `pf_vorticity_downwelling` | surface ζ/f snapshots across the wind sweep, one row (`pf_vorticity_wind`) |
 | `pf_temperature_upwelling`, `pf_temperature_downwelling` | the same snapshots of surface T (`pf_vorticity_wind`, `'field', 'T'`) |
 | `pf_vorticity_condensed` | the condensed version: ζ/f for no wind, upwelling τ = +0.02 and downwelling τ = −0.02 N m⁻² (`'sign', 'pair'`) |
