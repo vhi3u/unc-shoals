@@ -24,7 +24,7 @@ function pf_streamfunction(varargin)
 % smoothed, solid > 0 (offshore above, onshore below), dashed < 0, an
 % arrowhead along the flow on each line; over sigma_0 of the alongshore-mean T
 % and S (sig_y; the bottom the deepest along y). The shoal crest (the y0 row's
-% bottom) a dark dashed outline where it stands above the deepest bottom. The
+% bottom) a solid red outline where it stands above the deepest bottom. The
 % recirculation's colours span the data, white at 0.
 % 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
 % instead (Psi_b, sig_b; the shoal in the bottom); writes
@@ -132,7 +132,7 @@ else
 end
 hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none');
 Tc = Sg(isfinite(Sg)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
-shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's bottom), a dashed outline
+shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's bottom), a red outline
 % less the net transport: Psi(z) - Q D(z) / h, D the wet depth from the surface
 % to the cell's bottom face (Psi's own point), Q = Psi at the bottom
 D = flip(cumsum(flip(Wd .* A.dz(:)', 2), 2), 2); hc = sum(Wd .* A.dz(:)', 2);
@@ -157,15 +157,15 @@ ps_save(f, c, nm, S);
 end
 
 function shoal_(ax, x, z, dz, wcrest, wdeep)
-% the shoal on the axis row y0: its crest (the bottom of that row) as a dark
-% dashed outline where it stands above the deepest bottom along y
+% the shoal on the axis row y0: its crest (the bottom of that row) as a solid red
+% outline where it stands above the deepest bottom along y
 zb = @(W) arrayfun(@(i) bot_(W(i, :), z, dz), 1:size(W, 1));
 zc = zb(wcrest); zd = zb(wdeep);
 if ~any(zc ~= zd), return; end
 xe = [x(:)' - diff(x(1:2)) / 2, x(end) + diff(x(1:2)) / 2];       % cell edges
 [xs, yc] = stairs(xe, [zc zc(end)]); [~, yd] = stairs(xe, [zd zd(end)]);
 ye = yc; ye(abs(yc - yd) < 1e-9) = NaN;
-plot(ax, xs, ye, '--', 'Color', [0.15 0.15 0.15], 'LineWidth', 1.6, 'HandleVisibility', 'off');
+plot(ax, xs, ye, '-', 'Color', [0.85 0.05 0.05], 'LineWidth', 2.6, 'HandleVisibility', 'off');
 end
 
 function q = lastwet_(p, w)
