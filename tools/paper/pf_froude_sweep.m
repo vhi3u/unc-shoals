@@ -2,7 +2,7 @@ function pf_froude_sweep(varargin)
 % pf_froude_sweep(...)   densimetric Froude number of the time-mean flow, bathymetry sweeps
 %
 % One row of six maps, as pf_reference_still's top panels: the Z_S sweep, then
-% the L_S sweep (a wider gap between them; the reference is in both), each of
+% the L_S sweep (spaced as pf_reference_still; the reference is in both), each of
 %     Fr = |(ubar, vbar)| / c1,
 % the depth-mean speed of the time-mean flow over c.span over the mode-1 long
 % internal wave speed c1 = (1/pi) int N dz (WKB, from the time-mean
@@ -31,9 +31,11 @@ lf = log10(o.frlim); tk = ceil(lf(1)):floor(lf(2));
 F = F.'; F = F(:)'; key = repelem({sw.key}, 3);              % Z_S runs, then L_S runs
 nm = numel(F);
 [~, ~, L0] = ps_layout(1, 1); close(gcf);
-gx = repmat(L0.gx, 1, nm - 1); gx(3) = 3 * L0.gx;              % the two sweeps apart
-[f, pos, L] = ps_layout(repmat(L0.map_w, 1, nm), L0.map_h, 'gx', gx, ...
-                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 92 L0.top]);
+% pf_reference_still's spacing: 14 px between the maps, 70 px left margin (as
+% measured in its tiledlayout at S.fig_w); the maps a little narrower than its
+% 134 px, to leave room for the colorbar outside
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, nm), L0.map_h, 'gx', 14, ...
+                        'margin', [70 L0.bottom L0.cb_gap + L0.cb_w + 92 L0.top]);
 for m = 1:nm
     ax = axes(f, 'Position', pos(1, m)); q = F{m};
     if isempty(q), axis(ax, 'off'); continue; end
