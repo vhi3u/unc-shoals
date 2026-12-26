@@ -1,7 +1,9 @@
 function pf_streamfunction(varargin)
 % pf_streamfunction(...)   paper figure: the reference run's time-mean circulation
 %
-% Over c.span (default days 50-80):
+% Over c.span (default here days 50-100: the reference run goes to day 100, so
+% 50 days after the ~50-day spin-up in place of the suite's 30, for a steadier
+% overturning; a 'span' given, as by PF_SPAN, overrides it):
 %   (a-c) recirculation, the depth-integrated streamfunction
 %         psi(x, y) = int_0^x V dx'  (mSv; psi = 0 at the coast), for PS_R,
 %         its cape-only twin PS_cape, and their difference (the shoal's
@@ -31,6 +33,7 @@ function pf_streamfunction(varargin)
 % pf_streamfunction_shoal.
 % Options: as ps_config, and 'band' ('shelf' | 'shoal'). Writes pf_streamfunction.png.
 
+varargin = [{'span', [50 100]}, varargin];   % a later 'span' wins (inputParser keeps the last)
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 twin = ~isempty(c.ref_cape);
