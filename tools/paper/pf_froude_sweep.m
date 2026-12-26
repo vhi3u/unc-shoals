@@ -1,8 +1,8 @@
 function pf_froude_sweep(varargin)
 % pf_froude_sweep(...)   densimetric Froude number of the time-mean flow, bathymetry sweeps
 %
-% Layout as pf_cross_shelf_u (ps_sweep_maps), maps only: one row per bathymetry
-% sweep (Z_S, L_S), one map per run of
+% One row of six maps, as pf_reference_still's top panels: the Z_S sweep, then
+% the L_S sweep (a wider gap between them; the reference is in both), each of
 %     Fr = |(ubar, vbar)| / c1,
 % the depth-mean speed of the time-mean flow over c.span over the mode-1 long
 % internal wave speed c1 = (1/pi) int N dz (WKB, from the time-mean
@@ -19,7 +19,7 @@ addParameter(ip, 'c1min', 5e-3); addParameter(ip, 'frlim', [0.1 10]);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
 sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls', 'Zsh'}));
-F = cell(numel(sw), 3); TW = cell(numel(sw), 3);
+F = cell(numel(sw), 3);
 fprintf('pf_froude_sweep: days %g-%g, Fr = |mean depth-mean u| / c1, c1 < %.3g m/s blanked\n', c.span, o.c1min);
 for k = 1:numel(sw)
     for m = 1:numel(sw(k).labels)
@@ -28,10 +28,25 @@ for k = 1:numel(sw)
 end
 if all(cellfun(@isempty, F(:))), error('pf_froude_sweep: no run of the bathymetry sweeps could be read'); end
 lf = log10(o.frlim); tk = ceil(lf(1)):floor(lf(2));
-op = struct('map', @(q) q.lfr, 'cmap', S.balance, 'clim', lf, 'cbtitle', 'Fr = |u| / c_1', 'cb_out', true, ...
-            'cbticks', tk, 'cbticklabels', {compose('%g', 10 .^ tk)}, 'maps_only', true, ...
-            'after', @(ax, q) contour(ax, q.x / 1e3, q.y / 1e3, q.lfr', [0 0], 'k-', 'LineWidth', 1.6, 'HandleVisibility', 'off'));
-f = ps_sweep_maps(c, S, sw, F, TW, op);
+F = F.'; F = F(:)'; key = repelem({sw.key}, 3);              % Z_S runs, then L_S runs
+nm = numel(F);
+[~, ~, L0] = ps_layout(1, 1); close(gcf);
+gx = repmat(L0.gx, 1, nm - 1); gx(3) = 3 * L0.gx;              % the two sweeps apart
+[f, pos, L] = ps_layout(repmat(L0.map_w, 1, nm), L0.map_h, 'gx', gx, ...
+                        'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 92 L0.top]);
+for m = 1:nm
+    ax = axes(f, 'Position', pos(1, m)); q = F{m};
+    if isempty(q), axis(ax, 'off'); continue; end
+    [~, s] = ps_value(q.r, key{m});
+    ps_map(ax, q, q.lfr, S, 'cmap', S.balance, 'clim', lf, 'x_line', q.r.x_line / 1e3, 'ylabels', m == 1, ...
+           'title', s, 'strip', c.strip, 'equal', false);
+    hold(ax, 'on');
+    contour(ax, q.x / 1e3, q.y / 1e3, q.lfr', [0 0], 'k-', 'LineWidth', 1.6, 'HandleVisibility', 'off');
+    set(ax, 'XTick', [0 40 80]);
+    ax.Position = pos(1, m); last = ax;
+end
+cb = ps_cbar(last, L, S, 'Fr = |u| / c_1', 'exp', false);
+cb.Ticks = tk; cb.TickLabels = compose('%g', 10 .^ tk);
 ps_save(f, c, 'pf_froude_sweep', S);
 end
 
