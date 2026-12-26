@@ -12,10 +12,19 @@ function [f, ax] = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
 % Optional in o: 'alpha' (one per surface, default 0.5), 'gridbox' (true: the
 % full box with light grid lines on its walls), 'persp' (true: a perspective
 % camera), 'unlit' (true: the surfaces in their pure colours). nms empty: no
-% legend.
+% legend. 'ax': draw into this axes (its figure returned) instead of a new
+% square figure. 'points' (true): in place of the surfaces, A{1} itself as
+% points on a subsampled grid ('stride' [sx sy sz] cells, default [6 6 2]),
+% coloured by value on 'cmap' over 'clim' and see-through by |A| ('alpha'
+% min(|A| / max|clim|, 1), so the weak water fades out; nothing cut off);
+% the dry cells (A == 0) left out.
 
-f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 S.fig_w S.fig_w], 'Visible', 'off');   % S.fig_w square (was 1150)
-ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
+if isfield(o, 'ax')
+    ax = o.ax; f = ancestor(ax, 'figure'); hold(ax, 'on');
+else
+    f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 S.fig_w S.fig_w], 'Visible', 'off');   % S.fig_w square (was 1150)
+    ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
+end
 
 % the bottom: sand, a little darker deep; land x < 0; the cut faces dark sand
 p0 = ps_bottom(c, lab);
@@ -32,10 +41,23 @@ ze = ps_zbot(p0, c.Xmax * ones(size(y3)), y3);
 hb(3) = patch(ax, c.Xmax * ones(1, 2 * numel(y3)), [y3 fliplr(y3)], [ze hd * ones(size(y3))], S.sand_dark * 0.9, ...
               'EdgeColor', 'none');
 
-% the surfaces
+% the surfaces, or the field as points
 [X, Y, Zm] = meshgrid(x, y, z(:)');
 hp = gobjects(1, numel(A));
-for i = 1:numel(A)
+pts = isfield(o, 'points') && o.points;
+if pts
+    st = [6 6 2]; if isfield(o, 'stride'), st = o.stride; end
+    ix = 1:st(1):numel(x); iy = 1:st(2):numel(y); iz = 1:st(3):numel(z);
+    P = A{1}(ix, iy, iz); [Xs, Ys, Zs] = ndgrid(x(ix), y(iy), z(iz));
+    k = P ~= 0 & isfinite(P);                                     % the water
+    t = max(abs(o.clim)); al = min(abs(P(k)) / t, 1);
+    [~, srt] = sort(al);                                          % the strong points drawn last, on top
+    Pk = P(k); Xk = Xs(k); Yk = Ys(k); Zk = Zs(k);
+    scatter3(ax, Xk(srt), Yk(srt), Zk(srt), 12, Pk(srt), 'filled', 'MarkerEdgeColor', 'none', ...
+             'AlphaData', al(srt), 'MarkerFaceAlpha', 'flat');
+    colormap(ax, o.cmap); clim(ax, o.clim);
+end
+for i = 1:numel(A) * ~pts
     V = permute(A{i}, [2 1 3]);
     fv = isosurface(X, Y, Zm, V, lev(i));
     if isempty(fv.vertices), continue; end
