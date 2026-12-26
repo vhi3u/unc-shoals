@@ -6,7 +6,7 @@ function pf_surface_eke(varargin)
 %     EKE = 1/2 [ (mean<uu> - mean<u>^2) + (mean<vv> - mean<v>^2) ]
 % at the top level (m^2/s^2), pmkmp 'swtth' as vishoals' KE, one shared
 % scale; its colorbar outside, right of each row's last map, as pf_cross_shelf_u
-% (the same layout, so the same figure size). Right column: its alongshore profile, the mean over x < 47.5 km
+% (the same layout, so the same figure size). Right column: its alongshore profile, the mean over x < x_line (63.5 km)
 % (the shelf), against y; cape-only twins gray dashed.
 % 'scale': 'linear' (default) or 'log' (log10 colour scale, 'decades' below
 % the shared 99.5th percentile, default 3).
