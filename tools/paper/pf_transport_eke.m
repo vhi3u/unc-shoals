@@ -7,11 +7,11 @@ function pf_transport_eke(varargin)
 % the right (red, squares), time means over c.span. Each panel has its own
 % padded limits, so the change with the parameter is what shows.
 %   'Q'  which transport (default 'Qsb_off'):
-%        'Qsb_off'  offshore export through the shelf-break gate x = 47.5 km
+%        'Qsb_off'  offshore export through the shelf-break gate x = x_line (jet_xs, 63.5 km)
 %                   between the strips (offshore cells, all depths), mSv
 %        'Qs'       steered transport, the peak offshore transport through
 %                   the flank gates (the theory's Q_s), mSv
-%   EKE: shelf mean (x < 47.5 km, between the strips, volume mean), m^2/s^2.
+%   EKE: shelf mean (x < x_line, between the strips, volume mean), m^2/s^2.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
 % Options: as ps_config, 'Q'.
