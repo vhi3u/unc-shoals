@@ -3,8 +3,8 @@ function pf_cross_shelf_u(varargin)
 %
 % Layout of the earlier vis_u_mean_sweeps.m (ps_sweep_maps): one row per
 % bathymetry sweep (shoal depth Z_S, shoal length L_S; c.sweeps), one map per
-% run: the depth-averaged cross-shelf
-% velocity ubar = (1/H) int u dz over c.span (m/s, > 0 offshore), with
+% run: the time-mean cross-shelf velocity in the top cell over c.span (m/s,
+% > 0 offshore; 'level', 'depth': the depth mean ubar = (1/H) int u dz), with
 % isobaths (every 5 m to 25 m, black, 0.8 opacity) and the two transects of the line plots, thick dashed: x_line
 % orange (the upper plot, its title orange), x2 purple (the lower plot).
 % All maps share one colour scale. Right column: the depth-integrated
@@ -15,12 +15,13 @@ function pf_cross_shelf_u(varargin)
 % the strips, U gives the net transport across that x. Legend in the upper
 % plot's top-right corner.
 % Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (km, 50),
-% 'level': 'depth' (default, the depth-mean ubar) or 'surface' (the top-cell u,
-% written as pf_cross_shelf_u_surface, extra/; the line plots unchanged).
+% 'level': 'surface' (default, the time-mean top-cell u) or 'depth' (the
+% depth-mean ubar, written as pf_cross_shelf_u_depth, extra/); the line plots
+% are the same either way.
 % Writes pf_cross_shelf_u.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); addParameter(ip, 'level', 'depth');
+addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); addParameter(ip, 'level', 'surface');
 parse(ip, varargin{:}); sfc = strcmp(ip.Results.level, 'surface');
 fld = ternary_(sfc, 'u_s', 'ubar');
 c = ps_config(varargin{:}); S = ps_style();
@@ -44,7 +45,7 @@ o = struct('map', @(q) q.(fld), 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 
            'xmcol', [0.95 0.55 0.00; 0.55 0.15 0.75], 'tcol', [0.95 0.55 0.00; 0.55 0.15 0.75], ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);
-ps_save(f, c, ['pf_cross_shelf_u' ternary_(sfc, '_surface', '')], S);
+ps_save(f, c, ['pf_cross_shelf_u' ternary_(sfc, '', '_depth')], S);
 end
 
 function q = try_(c, label)
