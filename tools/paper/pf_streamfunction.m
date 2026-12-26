@@ -22,23 +22,26 @@ function pf_streamfunction(varargin)
 % its overturning the meridional one of the whole shelf between the strips,
 % Psi(x, z) = int_z^0 int u dy dz' (mSv; ps_fields' Psi_y) less each column's
 % net transport (the domain is open in y; the net is in the recirculation), so
-% 0 at the top and the bottom and its cells closed; 10 contour steps, not
-% smoothed, solid > 0 (offshore above, onshore below), dashed < 0, an
-% arrowhead along the flow on each line; over sigma_0 of the alongshore-mean T
+% 0 at the top and the bottom and its cells closed; about 7 contour steps (few,
+% so the weak offshore cells stay clean), not smoothed, solid > 0 (clockwise:
+% offshore above, onshore below), dashed < 0 (anticlockwise), no arrows (the
+% caption gives the sense; 'arrows', true puts an arrowhead along the flow on
+% each line, with 10 steps); over sigma_0 of the alongshore-mean T
 % and S (sig_y; the bottom the deepest along y). The shoal crest (the y0 row's
 % bottom) a solid red outline where it stands above the deepest bottom. The
 % recirculation's colours span the data, white at 0.
 % 'band', 'shoal': the overturning over the shoal band y0 +- 5 km alone
 % instead (Psi_b, sig_b; the shoal in the bottom); writes
 % pf_streamfunction_shoal.
-% Options: as ps_config, and 'band' ('shelf' | 'shoal'). Writes pf_streamfunction.png.
+% Options: as ps_config, 'band' ('shelf' | 'shoal') and 'arrows' (false). Writes
+% pf_streamfunction.png.
 
 varargin = [{'span', [50 100]}, varargin];   % a later 'span' wins (inputParser keeps the last)
-ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); parse(ip, varargin{:});
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'band', 'shelf'); addParameter(ip, 'arrows', false); parse(ip, varargin{:});
 c = ps_config(varargin{:}); S = ps_style();
 twin = ~isempty(c.ref_cape);
 A = ps_fields(c, c.ref);
-if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal')); return; end
+if ~twin, single_(c, A, S, strcmp(ip.Results.band, 'shoal'), ip.Results.arrows); return; end
 if twin
     B = ps_fields(c, c.ref_cape);
     f = figure('Color', 'w', 'Position', [40 40 1500 1250], 'Visible', 'off');
@@ -93,7 +96,7 @@ end
 ps_save(f, c, 'pf_streamfunction', S);
 end
 
-function single_(c, A, S, shoal)
+function single_(c, A, S, shoal, arr)
 % the reference alone: recirculation (a map) | overturning (near square),
 % one height, colorbars to the right of each
 % fixed panels (ps_layout): the recirculation exactly pf_reference_still's map
@@ -142,7 +145,7 @@ D = flip(cumsum(flip(Wd .* A.dz(:)', 2), 2), 2); hc = sum(Wd .* A.dz(:)', 2);
 Pb = Pz; Pb(~Wd) = NaN; Q = arrayfun(@(i) lastwet_(Pb(i, :), Wd(i, :)), (1:size(Pz, 1))');
 Pz = Pz - Q .* D ./ max(hc, eps); Pz(~Wd) = NaN;
 Pm = max(abs(Pz(:)), [], 'omitnan');
-lv = nice_levels_(Pm, 10);
+lv = nice_levels_(Pm, ternary_(arr, 10, 7));
 xline(ax, A.r.x_line / 1e3, '--', 'Color', S.gate, 'LineWidth', 1);
 xlim(ax, [0 c.Xmax]); ylim(ax, [A.r.h_deep 0]);
 ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'z (m)', 'title', 'Overturning');
@@ -150,10 +153,10 @@ set(ax, 'Layer', 'top', 'Box', 'on'); ax.Position = pos(1, 2);
 if Pm > 0
     contour(ax, x, z, Pz', lv(lv > 0), 'k-', 'LineWidth', S.lw_cont);
     contour(ax, x, z, Pz', lv(lv < 0), 'k--', 'LineWidth', S.lw_cont);
-    arrows_(ax, x, z, Pz, lv);
+    if arr, arrows_(ax, x, z, Pz, lv); end
     fprintf(['pf_streamfunction: meridional overturning over %s, net transport removed per column; max |Psi| %.3g mSv, ' ...
-             'contours every %.3g mSv (solid > 0: offshore above, onshore below; dashed < 0), arrows along the flow\n'], ...
-            ys, Pm, lv(2) - lv(1));
+             'contours every %.3g mSv (solid > 0: offshore above, onshore below; dashed < 0)%s\n'], ...
+            ys, Pm, lv(2) - lv(1), ternary_(arr, ', arrows along the flow', ''));
 end
 ps_cbar(ax, L, S, '\sigma_0 (kg m^{-3})');
 ps_save(f, c, nm, S);
