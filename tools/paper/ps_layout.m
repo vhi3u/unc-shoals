@@ -6,12 +6,17 @@ function [f, pos, L] = ps_layout(cols, rows, varargin)
 % match from figure to figure:
 %   L.map_w x L.map_h   plan-view map (x 0-90 km, y between the strips)
 %   L.map_w x L.xz_h    x-z section
-% The figure is sized to hold the panels, the gaps and the margins exactly.
+% The figure is sized to hold the panels, the gaps and the margins exactly,
+% and is ps_style's S.fig_w (1000) px wide: the panels (cols and rows alike, so
+% their shapes stay) are scaled by L.s to fill what the gaps and margins leave
+% ('fit', false: as given). Every paper figure is placed at the full text
+% width, so one width gives one text size in all of them.
 %   cols     panel column widths, px, left to right
 %   rows     panel row heights, px, top to bottom
 %   'gx'     gap after each column but the last, px (scalar or vector; default L.gx)
 %   'gy'     gap after each row but the last, px (scalar or vector; default L.gy)
 %   'margin' [left bottom right top], px (default [L.left L.bottom 20 L.top])
+%   'fit'    true (default): scale the panels to the width S.fig_w
 % pos(r, c) is the normalized Position of panel (r, c); pos(r, c, nr, nc)
 % spans nr rows and nc columns. px(x, y, w, h) converts a box in pixels from
 % the figure's bottom-left corner (L.px). L.x(c), L.y(r): a panel's left and
@@ -24,12 +29,17 @@ L.cb_w = 20; L.cb_gap = 8;                       % an outside colorbar: width, g
 L.cb_room = 110;                                 % the bar, its tick labels and its label, px
 ip = inputParser;
 addParameter(ip, 'gx', L.gx); addParameter(ip, 'gy', L.gy);
-addParameter(ip, 'margin', [L.left L.bottom 20 L.top]);
+addParameter(ip, 'margin', [L.left L.bottom 20 L.top]); addParameter(ip, 'fit', true);
 parse(ip, varargin{:}); o = ip.Results;
 nc = numel(cols); nr = numel(rows);
 gx = o.gx(:)'; if isscalar(gx), gx = repmat(gx, 1, max(nc - 1, 0)); end
 gy = o.gy(:)'; if isscalar(gy), gy = repmat(gy, 1, max(nr - 1, 0)); end
 m = o.margin;
+L.s = 1;
+if o.fit && nargin > 0 && ~(isequal(cols, 1) && isequal(rows, 1))   % ps_layout(1, 1): the constants alone
+    W = ps_style().fig_w; L.s = (W - m(1) - sum(gx) - m(3)) / sum(cols);
+    cols = cols * L.s; rows = rows * L.s;
+end
 L.fw = round(m(1) + sum(cols) + sum(gx) + m(3));
 L.fh = round(m(2) + sum(rows) + sum(gy) + m(4));
 L.x = m(1) + [0, cumsum(cols(1:end - 1) + gx)];                   % left edges, px

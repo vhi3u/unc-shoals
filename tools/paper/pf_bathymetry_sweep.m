@@ -38,7 +38,7 @@ variant = @(Zs, Ls) setfield(setfield(setfield(setfield(p0, 'Zs', Zs), 'tip_dept
 pR = variant(o.Zs_ref, o.Ls_ref);
 Ly = pR.Ly; y0 = pR.y0; s = c.strip; hd = pR.h_deep; base = hd;
 
-f = figure('Color', 'w', 'Position', [40 40 1800 1150], 'Visible', 'off');
+f = figure('Color', 'w', 'Position', [40 40 S.fig_w round(S.fig_w * 1150 / 1800)], 'Visible', 'off');   % S.fig_w wide (was 1800 x 1150)
 tl = tiledlayout(f, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 cref = [0.84 0.10 0.11]; coth = [0.00 0.35 0.80; 0.10 0.60 0.25];   % reference; the others

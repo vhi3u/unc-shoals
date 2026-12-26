@@ -5,19 +5,23 @@ function ps_save(f, c, name, S)
 % (a vector pcolor of 360 x 480 cells is tens of MB and slow to open).
 png = fullfile(c.outdir, [name '.png']);
 pdf = fullfile(c.outdir, 'pdfs', [name '.pdf']);
-exportgraphics(f, png, 'Resolution', S.dpi);
+% print, not exportgraphics: the whole canvas, not cropped to the content, so
+% every figure's PNG is S.fig_w px (x S.dpi / 72) wide and its text one size
+u = f.Units; f.Units = 'inches'; sz = f.Position(3:4); f.Units = u;
+set(f, 'PaperUnits', 'inches', 'PaperSize', sz, 'PaperPositionMode', 'auto', 'InvertHardcopy', 'off');
+print(f, png, '-dpng', sprintf('-r%d', S.dpi));
 % the same pixels, tagged at S.dpi_paste: an app that pastes at the PNG's
 % physical size (PowerPoint, Keynote, Word) then shows every figure at one
-% scale, and the widest (pf_reference_still, 11.6 in) still fits a slide
+% scale: 6.5 in, the full text width
 I = imread(png); r = S.dpi_paste / 0.0254;                          % px per metre
 imwrite(I, png, 'ResolutionUnit', 'meter', 'XResolution', r, 'YResolution', r);
 if isfield(c, 'pdf') && ~c.pdf, close(f); fprintf('Wrote %s (no PDF)\n', png); return; end
 if ~isfolder(fileparts(pdf)), mkdir(fileparts(pdf)); end
 hasmap = ~isempty(findobj(f, 'Type', 'surface')) || ~isempty(findobj(f, 'Type', 'image'));
 if hasmap
-    exportgraphics(f, pdf, 'ContentType', 'image', 'Resolution', S.dpi);
+    print(f, pdf, '-dpdf', '-image', sprintf('-r%d', S.dpi));
 else
-    exportgraphics(f, pdf, 'ContentType', 'vector');
+    print(f, pdf, '-dpdf', '-vector');
 end
 close(f);
 fprintf('Wrote %s and %s\n', png, pdf);

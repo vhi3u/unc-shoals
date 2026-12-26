@@ -41,9 +41,14 @@ S.cape = [0.45 0.45 0.45];
 S.col_Q = [0 0 0.7]; S.col_eke = [0.7 0 0];
 S.sweep_col = struct('Zs', [0.00 0.45 0.74], 'Ls', [0.85 0.33 0.10], 'Zsh', [0.47 0.67 0.19], ...
                      'v0', [0.49 0.18 0.56], 'z0', [0.30 0.65 0.30], 'tau', [0.64 0.08 0.18]);
-S.dpi = 300;                        % render resolution of the PNGs
-S.dpi_paste = 600;                  % the resolution written in them: pasted, a figure is (px / 600) in,
-                                    % one scale for all (pf_reference_still 11.6 x 6.7 in)
+% Every paper figure is S.fig_w px wide (MATLAB's 72 px per inch here), placed at
+% the full text width (AGU/AMS, ~6.5 in: \includegraphics[width=\textwidth]), so
+% its S.fs = 18 pt text prints at 18 * 6.5 / (S.fig_w / 72) = 8.4 pt in every
+% figure alike (2026-12-25). ps_layout scales its panels to this width.
+S.fig_w = 1000;
+S.dpi = 300;                        % render resolution of the PNGs (a 1000 px figure: ~4170 px)
+S.dpi_paste = 641;                  % the resolution written in them: pasted or placed at that
+                                    % resolution, a figure is (px / 641) in, 6.5 in wide
 S.thermal = cmap_('thermal'); S.haline = cmap_('haline'); S.balance = cmap_('balance');
 S.ke = cmap_('ke'); S.deep = cmap_('deep'); S.dense = cmap_('dense');
 S.seq = @(n) seq_(n);

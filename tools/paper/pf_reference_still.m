@@ -55,7 +55,7 @@ sig = {sigma0_(A{1, 2}, A{1, 1}, 0 * A{1, 1}), sigma0_(A{2, 2}, A{2, 1}, repmat(
 lv = o.rho_levels; if isempty(lv), lv = rho_levels_(sig{2}); end
 
 % ---- layout: vishoals' full panel scaled to the paper fonts ----
-sc = S.fs / 14; fw = round(1350 * sc); fh = round(760 * sc);
+fw = S.fig_w; fh = round(fw * 760 / 1350);                 % S.fig_w wide, vishoals' shape (was 1350 x 760 x 18/14)
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
 ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Local Rossby', 'Kinetic Energy'};

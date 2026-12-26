@@ -69,7 +69,7 @@ end
 Z = -H; Z(H <= 0) = 0.5;                                             % land just above the sea
 
 is3 = strcmp(o.view, 'drape');
-f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 S.fig_w S.fig_w], 'Visible', 'off');   % S.fig_w square (was 1150)
 if is3, P = [0.10 0.08 0.84 0.84]; else, P = [0.08 0.08 0.62 0.86]; end   % plan view: the key goes right of it
 ax = axes(f, 'Position', P); hold(ax, 'on');
 hs = surf(ax, x, y, Z', permute(C, [2 1 3]), 'EdgeColor', 'none', 'FaceColor', 'interp');

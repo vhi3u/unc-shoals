@@ -14,7 +14,7 @@ function pf_energy_summary(varargin)
 c = ps_config(varargin{:}); S = ps_style();
 ns = numel(c.sweeps);
 nc = 2; nr = ceil(ns / nc);
-f = figure('Color', 'w', 'Position', [40 40 1150 560 * nr], 'Visible', 'off');
+f = figure('Color', 'w', 'Position', [40 40 S.fig_w round(S.fig_w * 560 / 1150) * nr], 'Visible', 'off');   % S.fig_w wide (was 1150)
 tl = tiledlayout(f, nr, nc, 'TileSpacing', 'normal', 'Padding', 'compact');
 qs = {'CBC', 'CBT'}; lab = {'C_{BC}', 'C_{BT}'}; col = {S.col_eke, S.col_Q}; mk = {'-s', '-o'};
 for k = 1:ns

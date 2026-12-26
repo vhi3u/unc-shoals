@@ -14,7 +14,7 @@ function [f, ax] = ps_volume3d(c, S, lab, r, x, y, z, A, lev, col, nms, ttl, o)
 % camera), 'unlit' (true: the surfaces in their pure colours). nms empty: no
 % legend.
 
-f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1150 1150], 'Visible', 'off');
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 S.fig_w S.fig_w], 'Visible', 'off');   % S.fig_w square (was 1150)
 ax = axes(f, 'Position', [0.10 0.08 0.84 0.84]); hold(ax, 'on');
 
 % the bottom: sand, a little darker deep; land x < 0; the cut faces dark sand

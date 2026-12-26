@@ -37,6 +37,7 @@ g3 = 40; if cbout, g3 = L0.cb_gap + L0.cb_w + 92; end          % room for the ba
 [f, pos, L] = ps_layout([L0.map_w L0.map_w L0.map_w side], repmat(L0.map_h, 1, nr), ...
                         'gx', [L0.gx L0.gx g3], 'gy', 48, 'margin', [L0.left L0.bottom 112 L0.top]);
 maps = gobjects(nr, 3);
+side = L.cols(4);                                              % the line plot, scaled with the panels
 for k = 1:nr
     for m = 1:3
         ax = axes(f, 'Position', pos(k, m)); maps(k, m) = ax;
