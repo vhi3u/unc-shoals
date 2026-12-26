@@ -6,8 +6,9 @@ function pf_reference_still(varargin)
 %   top (2 rows): the surface, x <= Xmax, between the strips
 %   bottom:       the x-z transect of the midy slice (its y dashed on the maps)
 %   columns:      T, S, u, v, Ro = zeta / f, KE
-% SI units throughout (m s^-1, m^2 s^-2). Colorbars inside each panel, on a white
-% backing, the units along the bar: the surface ones in the top-right corner, the
+% SI units throughout (m s^-1, m^2 s^-2), in the column titles: T (°C), S (psu),
+% u, v (m s^-1), Local Rossby, KE (m^2 s^-2). Colorbars inside each panel, on a
+% white backing, no units on them: the surface ones in the top-right corner, the
 % transect ones in the bottom-left (over the land under the shoal). Colour limits from this snapshot
 % (T, S padded min-max; u, v symmetric at the 99.5th percentile of |.|;
 % Ro [-1 1]; KE 0 to the 99.5th percentile), surface and transect separately.
@@ -58,8 +59,9 @@ lv = o.rho_levels; if isempty(lv), lv = rho_levels_(sig{2}); end
 fw = S.fig_w; fh = round(fw * 760 / 1350);                 % S.fig_w wide, vishoals' shape (was 1350 x 760 x 18/14)
 f = figure('Color', 'w', 'Position', [40 40 fw fh], 'Visible', 'off');
 tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
-ttl = {'Temperature', 'Salinity', 'Cross-shore vel.', 'Along-shore vel.', 'Local Rossby', 'Kinetic Energy'};
-unit = {'°C', 'psu', 'm s^{-1}', 'm s^{-1}', '', 'm^2 s^{-2}'};     % the titles name the field
+% the units in the titles (none above the bars, where they ran into the ticks);
+% short names, so six fit across S.fig_w
+ttl = {'T (°C)', 'S (psu)', 'u (m s^{-1})', 'v (m s^{-1})', 'Local Rossby', 'KE (m^2 s^{-2})'};
 cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke};
 ax = gobjects(2, 6); cl = cell(2, 6);
 for k = 1:6
@@ -95,7 +97,7 @@ cb = gobjects(2, 6);
 for k = 1:6
     for q = 1:2
         cb(q, k) = colorbar(ax(q, k));
-        cbstyle_(cb(q, k), S, unit{k}, cl{q, k}, k);
+        cbstyle_(cb(q, k), S, '', cl{q, k}, k);
     end
 end
 drawnow;
@@ -158,7 +160,7 @@ if diff(l) <= 0, l = l + [-1 1] * max(abs(l(1)), 1) * 1e-3; end
 end
 
 function cbstyle_(cb, S, ttl, l, k)
-cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;   % units above the bar
+cb.FontSize = S.fs_small; cb.Title.String = ttl; cb.Title.FontSize = S.fs_small;   % ttl '': the units are in the panel titles
 d = diff(l); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
 if any(k == [3 4 5]), m = floor(l(2) / e + 1e-9) * e; t = [-m 0 m];     % Ro [-1 1]: m = 1, not 0
 else, t = unique([r(l(1) + 0.05 * d), r(mean(l)), r(l(2) - 0.05 * d)]); end
