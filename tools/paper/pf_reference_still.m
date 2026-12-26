@@ -99,7 +99,7 @@ for k = 1:6
     end
 end
 drawnow;
-cw = 0.011 * 1350 * sc / fw * 1.3;                   % bar width, figure units
+cw = 0.011 * 1350 * (S.fs / 14) * 1.3 / fw;          % bar width, figure units (~25 px, as before the figure was S.fig_w wide)
 for pass = 1:2      % twice: MATLAB moves the last column's bars after the first placing
 for k = 1:6
     % surface: inside the top-right corner; ticks and units to the left
