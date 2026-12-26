@@ -32,7 +32,7 @@ if islog, cl = [log10(top) - o.decades, log10(top)]; else, cl = [0 top]; end
 tr = @(E) ternary_(islog, log10(max(E, 10 ^ cl(1))), E);
 
 o = struct('map', @(q) tr(q.eke_s), 'cmap', S.ke, 'clim', cl, 'cbtitle', 'EKE (m^2 s^{-2})', 'cb_out', true, ...
-           'prof', @prof_, 'ylabel', 'Shelf EKE (m^2 s^{-2})', 'title', 'Shelf mean', 'logy', islog);
+           'prof', @prof_, 'ylabel', 'Shelf EKE (m^2 s^{-2})', 'title', 'Shelf mean', 'logy', islog, 'dense_iso', true);
 if islog
     tk = ceil(cl(1)):floor(cl(2)); o.cbticks = tk;
     o.cbticklabels = arrayfun(@(e) sprintf('10^{%d}', e), tk, 'UniformOutput', false);

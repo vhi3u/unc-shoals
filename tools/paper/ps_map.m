@@ -7,6 +7,8 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 % Options:
 %   'cmap', 'clim'      colours
 %   'isobaths'          depths, m (default [5 10 20 30 40]); [] for none
+%   'iso_major'         of those, the ones drawn thicker (S.lw_iso_major, darker);
+%                       default none; 'iso_lw' the others' width (default 0.6)
 %   'x_line'            dashed gate at this x (km); [] for none
 %   'ylabels'           true: y tick labels and label (first column)
 %   'xlabels'           true: x tick labels and label (bottom row)
@@ -16,6 +18,7 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 ip = inputParser;
 addParameter(ip, 'cmap', S.balance); addParameter(ip, 'clim', []);
 addParameter(ip, 'isobaths', [5 10 20 30 40]); addParameter(ip, 'x_line', []);
+addParameter(ip, 'iso_major', []); addParameter(ip, 'iso_lw', 0.6);
 addParameter(ip, 'ylabels', true); addParameter(ip, 'xlabels', true);
 addParameter(ip, 'title', ''); addParameter(ip, 'letter', '');
 addParameter(ip, 'strip', 20); addParameter(ip, 'equal', true);
@@ -30,8 +33,13 @@ colormap(ax, o.cmap);
 if ~isempty(o.clim), clim(ax, o.clim); end
 if ~isempty(o.isobaths)
     H = F.h(:, iy)'; H(H <= 0) = NaN;
-    [~, hc] = contour(ax, x, y(iy), H, o.isobaths, 'Color', S.iso, 'LineWidth', 0.6);
-    hc.HandleVisibility = 'off';
+    mn = setdiff(o.isobaths, o.iso_major); mj = intersect(o.isobaths, o.iso_major);
+    if ~isempty(mn)
+        [~, hc] = contour(ax, x, y(iy), H, lv_(mn), 'Color', S.iso, 'LineWidth', o.iso_lw); hc.HandleVisibility = 'off';
+    end
+    if ~isempty(mj)
+        [~, hc] = contour(ax, x, y(iy), H, lv_(mj), 'Color', S.iso_dark, 'LineWidth', S.lw_iso_major); hc.HandleVisibility = 'off';
+    end
 end
 if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', 1.2); end
 if o.equal, axis(ax, 'equal'); end
@@ -40,4 +48,9 @@ xl = ''; yl = '';
 if o.xlabels, xl = 'x (km)'; else, set(ax, 'XTickLabel', []); end
 if o.ylabels, yl = 'y (km)'; else, set(ax, 'YTickLabel', []); end
 ps_axes(ax, S, 'xlabel', xl, 'ylabel', yl, 'title', o.title, 'letter', o.letter);
+end
+
+function v = lv_(v)
+% contour levels: one level written twice (a scalar would be a count)
+if isscalar(v), v = [v v]; end
 end

@@ -9,6 +9,10 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           each row's last map, units o.cbtitle above it (o.cb_out: just right
 %           of the map, its full height, units o.cbtitle along the bar), three ticks (or o.cbticks / o.cbticklabels), a
 %           x10^n exponent for small values; the gate x = x_line dashed.
+%           o.dense_iso: the dense isobaths (S.iso_dense, S.iso_major thicker).
+%           o.xmarks(q) (km) with o.xmcol (rows): solid coloured lines at those x
+%           in place of the gate; o.tcol (rows): the line plots' title colours
+%           (upper, lower), to tie each plot to its line on the maps.
 %   line    o.prof(q) against y (km) for the row's runs (S.seq colours, PS_R
 %           black) and the cape-only twin (S.cape, dashed); y-axis on the
 %           right, labelled o.ylabel; o.logy for a log axis; legend below.
@@ -42,8 +46,14 @@ for k = 1:nr
             continue;
         end
         [~, s] = ps_value(q.r, sw(k).key);
-        ps_map(ax, q, o.map(q), S, 'cmap', o.cmap, 'clim', o.clim, 'x_line', q.r.x_line / 1e3, ...
-               'ylabels', m == 1, 'xlabels', k == nr, 'title', s, 'strip', c.strip, 'equal', false);
+        xm = isfield(o, 'xmarks'); iso = {};
+        if isfield(o, 'dense_iso') && o.dense_iso, iso = {'isobaths', S.iso_dense, 'iso_major', S.iso_major, 'iso_lw', S.lw_iso_map}; end
+        ps_map(ax, q, o.map(q), S, 'cmap', o.cmap, 'clim', o.clim, 'x_line', ternary_(xm, [], q.r.x_line / 1e3), ...
+               'ylabels', m == 1, 'xlabels', k == nr, 'title', s, 'strip', c.strip, 'equal', false, iso{:});
+        if xm
+            xs = o.xmarks(q);
+            for i = 1:numel(xs), xline(ax, xs(i), '-', 'Color', o.xmcol(i, :), 'LineWidth', 2.4, 'HandleVisibility', 'off'); end
+        end
         ax.Position = pos(k, m);
     end
 end
@@ -93,10 +103,12 @@ for k = 1:nr
     end
     two = isfield(o, 'prof2');
     [hl, nm] = lines_(ax, c, S, sw(k), F(k, :), TW(k, :), o, o.prof, o.ylabel, o.title, ~two);
+    if isfield(o, 'tcol'), ax.Title.Color = o.tcol(1, :); end
     if two                                             % the second plot under the first, bottom level with the maps
         ax2 = axes(f, 'Position', L.px(P(1), P(2), side, side)); hold(ax2, 'on');
         t2 = ''; if isfield(o, 'title2'), t2 = o.title2; end
         lines_(ax2, c, S, sw(k), F(k, :), TW(k, :), o, o.prof2, o.ylabel2, t2, k == nr);   % x labels on the last row only, as the maps
+        if isfield(o, 'tcol'), ax2.Title.Color = o.tcol(min(2, end), :); end
     end
     if isfield(o, 'leg_in') && o.leg_in
         legend(ax, hl, nm, 'Location', 'northeast', 'FontSize', S.fs_small, 'Box', 'off');
@@ -144,3 +156,5 @@ d = diff(cl); e = 10 ^ floor(log10(d / 2)); r = @(v) round(v / e) * e;
 t = unique([r(cl(1) + 0.02 * d), r(mean(cl)), r(cl(2) - 0.02 * d)]);
 t = t(t >= cl(1) & t <= cl(2));
 end
+
+function out = ternary_(cnd, a, b), if cnd, out = a; else, out = b; end, end

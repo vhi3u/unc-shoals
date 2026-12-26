@@ -8,7 +8,8 @@ function pf_vorticity_wind(varargin)
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Titles as pf_sections_energy (No wind stress; Upwelling / Downwelling over
-% tau); the snapshot's day goes to the log. Isobaths 5-40 m; dashed: the shelf-break gate.
+% tau); the snapshot's day goes to the log. Isobaths every 2.5 m over the shoal (5-22.5 m), 5 m
+% down the shelf break, 10, 20, 30, 40 m thicker; dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
 % downwelling and the upwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
 % nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
@@ -64,7 +65,8 @@ for k = 1:n
     if isT, A = d.T; else, A = d.Ro; end
     ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', d.F.r.x_line / 1e3, ...
            'ylabels', k == 1, 'xlabels', true, 'title', name_(d.F.r), ...
-           'strip', c.strip, 'equal', false);
+           'strip', c.strip, 'equal', false, ...
+           'isobaths', S.iso_dense, 'iso_major', S.iso_major, 'iso_lw', S.lw_iso_map);
     ax.Position = pos(1, k);
     axl = ax;                                       % the last drawn map: its colours go on the bar
 end

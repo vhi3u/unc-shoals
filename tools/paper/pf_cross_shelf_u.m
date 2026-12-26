@@ -5,7 +5,9 @@ function pf_cross_shelf_u(varargin)
 % bathymetry sweep (shoal depth Z_S, shoal length L_S; c.sweeps), one map per
 % run: the depth-averaged cross-shelf
 % velocity ubar = (1/H) int u dz over c.span (cm/s, > 0 offshore), with
-% isobaths (5, 10, 20, 30, 40 m) and the shelf-break export gate (dashed).
+% isobaths (every 2.5 m over the shoal, 5 m down the shelf break; 10, 20, 30,
+% 40 m thicker) and the two transects of the line plots in colour: x_line
+% orange (the upper plot, its title orange), x2 purple (the lower plot).
 % All maps share one colour scale. Right column: the depth-integrated
 % cross-shelf transport per unit length, U = int u dz (m^2/s), against y
 % along x = 'x_line' (default the shelf-break gate, 47.5 km), for each run
@@ -35,6 +37,8 @@ o = struct('map', @(q) q.ubar, 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', '
            'prof2', @(q) prof_(q, ip.Results.x2, 'U'), 'ylabel2', '\int u dz (m^2 s^{-1})', ...
            'title2', sprintf('x = %g km', ip.Results.x2), ...
            'lcol', [0.06 0.25 0.85; 0.10 0.55 0.20], 'lcol_ref', [0.80 0.06 0.06], 'leg_in', true, ...
+           'dense_iso', true, 'xmarks', @(q) [xline_(q, ip.Results.x_line) ip.Results.x2], ...
+           'xmcol', [0.95 0.55 0.00; 0.55 0.15 0.75], 'tcol', [0.95 0.55 0.00; 0.55 0.15 0.75], ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);
 ps_save(f, c, 'pf_cross_shelf_u', S);
