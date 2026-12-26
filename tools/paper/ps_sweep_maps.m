@@ -9,9 +9,11 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           each row's last map, units o.cbtitle above it (o.cb_out: just right
 %           of the map, its full height, units o.cbtitle along the bar), three ticks (or o.cbticks / o.cbticklabels), a
 %           x10^n exponent for small values; the gate x = x_line dashed.
-%           o.dense_iso: the dense isobaths (S.iso_dense, S.iso_major thicker).
-%           o.xmarks(q) (km) with o.xmcol (rows): solid coloured lines at those x
-%           in place of the gate; o.tcol (rows): the line plots' title colours
+%           o.shoal_iso: ps_map's few thick isobaths (the shoal every 5 m, one
+%           black through the gate, labelled) and no dashed gate (the isobath
+%           marks it).
+%           o.xmarks(q) (km) with o.xmcol (rows): thick dashed coloured lines at
+%           those x in place of the gate; o.tcol (rows): the line plots' title colours
 %           (upper, lower), to tie each plot to its line on the maps.
 %   line    o.prof(q) against y (km) for the row's runs (S.seq colours, PS_R
 %           black) and the cape-only twin (S.cape, dashed); y-axis on the
@@ -47,12 +49,12 @@ for k = 1:nr
         end
         [~, s] = ps_value(q.r, sw(k).key);
         xm = isfield(o, 'xmarks'); iso = {};
-        if isfield(o, 'dense_iso') && o.dense_iso, iso = {'isobaths', S.iso_dense, 'iso_major', S.iso_major, 'iso_lw', S.lw_iso_map}; end
-        ps_map(ax, q, o.map(q), S, 'cmap', o.cmap, 'clim', o.clim, 'x_line', ternary_(xm, [], q.r.x_line / 1e3), ...
+        si = isfield(o, 'shoal_iso') && o.shoal_iso; if si, iso = {'shoal_iso', true}; end
+        ps_map(ax, q, o.map(q), S, 'cmap', o.cmap, 'clim', o.clim, 'x_line', ternary_(xm || si, [], q.r.x_line / 1e3), ...
                'ylabels', m == 1, 'xlabels', k == nr, 'title', s, 'strip', c.strip, 'equal', false, iso{:});
         if xm
             xs = o.xmarks(q);
-            for i = 1:numel(xs), xline(ax, xs(i), '-', 'Color', o.xmcol(i, :), 'LineWidth', 2.4, 'HandleVisibility', 'off'); end
+            for i = 1:numel(xs), xline(ax, xs(i), '--', 'Color', o.xmcol(i, :), 'LineWidth', S.lw_transect, 'HandleVisibility', 'off'); end
         end
         ax.Position = pos(k, m);
     end
