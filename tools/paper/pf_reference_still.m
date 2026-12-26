@@ -13,7 +13,7 @@ function pf_reference_still(varargin)
 % (T, S padded min-max; u, v symmetric at the 99.5th percentile of |.|;
 % Ro [-1 1]; KE 0 to the 99.5th percentile), surface and transect separately.
 % Isopycnals sigma_0 (S practical, T in situ, TEOS-10 as vishoals_still; a
-% linear EOS without GSW), 1.5 pt on every panel, labelled on the transects only (two colorbar ticks, the ends): 'rho_levels', or by default
+% linear EOS without GSW), 1.5 pt on every panel, labelled on the transects only, at 'rho_levels', or by default
 % at most ~7 across the transect's range, at a step of 0.25, 0.5 or 1 kg/m^3.
 % Options: as ps_config, and
 %   'run'        default PS_R
