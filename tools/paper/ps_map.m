@@ -11,6 +11,7 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 %                       (S.iso_shoal) over the whole map, black at 0.8 opacity, unlabelled;
 %                       the gate (x_line) thick dashed (S.lw_transect)
 %   'x_line'            dashed gate at this x (km); [] for none
+%   'lw_gate'           its line width (default S.lw_transect with shoal_iso, else 1.2)
 %   'ylabels'           true: y tick labels and label (first column)
 %   'xlabels'           true: x tick labels and label (bottom row)
 %   'title', 'letter'   as ps_axes
@@ -19,7 +20,7 @@ function [ax, hp] = ps_map(ax, F, A, S, varargin)
 ip = inputParser;
 addParameter(ip, 'cmap', S.balance); addParameter(ip, 'clim', []);
 addParameter(ip, 'isobaths', [5 10 20 30 40]); addParameter(ip, 'x_line', []);
-addParameter(ip, 'shoal_iso', false);
+addParameter(ip, 'shoal_iso', false); addParameter(ip, 'lw_gate', []);
 addParameter(ip, 'ylabels', true); addParameter(ip, 'xlabels', true);
 addParameter(ip, 'title', ''); addParameter(ip, 'letter', '');
 addParameter(ip, 'strip', 20); addParameter(ip, 'equal', true);
@@ -40,7 +41,7 @@ elseif ~isempty(o.isobaths)
     [~, hc] = contour(ax, x, y(iy), H, o.isobaths, 'Color', S.iso, 'LineWidth', 0.6);
     hc.HandleVisibility = 'off';
 end
-if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', ternary_(o.shoal_iso, S.lw_transect, 1.2)); end
+if ~isempty(o.x_line), xline(ax, o.x_line, '--', 'Color', S.gate, 'LineWidth', ternary_(isempty(o.lw_gate), ternary_(o.shoal_iso, S.lw_transect, 1.2), o.lw_gate)); end
 if o.equal, axis(ax, 'equal'); end
 xlim(ax, [0 max(x)]); ylim(ax, [min(y(iy)) max(y(iy))]);
 xl = ''; yl = '';
