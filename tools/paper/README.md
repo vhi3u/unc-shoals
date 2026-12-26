@@ -17,7 +17,7 @@ PF_PDF=0 bash tools/paper/run_pf_<name>.sh         # PNG only, for quick drafts
 ```
 
 Everything goes to `plots/<cluster>/`:
-- `pf_<name>.png` (300 dpi), and `pdfs/pf_<name>.pdf`; the paper's figures (`S.paper_figs` in ps_style: pf_bathymetry_sweep, pf_reference_still, pf_streamfunction, pf_cross_shelf_u, pf_surface_eke, pf_transport_eke, pf_vorticity_upwelling, pf_sections_energy, explore_eke_theory) in `plots/<cluster>/`, every other figure in `plots/<cluster>/extra/`; every figure 1000 px wide (`S.fig_w`; the whole canvas, ~4170 px at 300 dpi), so inserted at the full text width (`\includegraphics[width=\textwidth]`, ~6.5 in in the AGU template) the 18 pt figure text prints at ~8.4 pt in all of them alike;
+- `pf_<name>.png` (300 dpi), and `pdfs/pf_<name>.pdf`; the paper's figures (`S.paper_figs` in ps_style: pf_bathymetry_sweep, pf_reference_still, pf_streamfunction, pf_cross_shelf_u, pf_surface_eke, pf_transport_eke, pf_vorticity_condensed, pf_sections_energy, explore_eke_theory) in `plots/<cluster>/`, every other figure in `plots/<cluster>/extra/`; every figure 1000 px wide (`S.fig_w`; the whole canvas, ~4170 px at 300 dpi), so inserted at the full text width (`\includegraphics[width=\textwidth]`, ~6.5 in in the AGU template) the 18 pt figure text prints at ~8.4 pt in all of them alike;
 - `logs/pf_<name>.log`, one per figure, and `logs/run_paper_figs.log`, the suite summary;
 - nothing else: the per-run cache (and steering_test's helper output) is kept in
   `sweep_output/../paper_cache/<cluster>/span<from>-<to>/` on scratch.

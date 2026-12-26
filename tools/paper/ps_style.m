@@ -50,7 +50,7 @@ S.fig_w = 1000;
 % <outdir>/extra/. Add a name here to move a figure into the paper.
 S.paper_figs = {'pf_bathymetry_sweep', 'pf_reference_still', 'pf_streamfunction', ...
                 'pf_cross_shelf_u', 'pf_surface_eke', 'pf_transport_eke', ...
-                'pf_vorticity_upwelling', 'pf_sections_energy', 'explore_eke_theory'};   % the theory plot: as it is for now
+                'pf_vorticity_condensed', 'pf_sections_energy', 'explore_eke_theory'};   % the theory plot: as it is for now
 S.dpi = 300;                        % render resolution of the PNGs (a 1000 px figure: ~4170 px)
 S.dpi_paste = 641;                  % the resolution written in them: pasted or placed at that
                                     % resolution, a figure is (px / 641) in, 6.5 in wide
