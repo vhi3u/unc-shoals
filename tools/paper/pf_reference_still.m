@@ -62,7 +62,7 @@ tl = tiledlayout(f, 3, 6, 'TileSpacing', 'compact', 'Padding', 'compact');
 % the units in the titles (none above the bars, where they ran into the ticks);
 % short names, so six fit across S.fig_w
 ttl = {'T (°C)', 'S (psu)', 'u (m s^{-1})', 'v (m s^{-1})', 'Local Rossby', 'KE (m^2 s^{-2})'};
-cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke};
+cmap = {S.thermal, S.haline, S.balance, S.balance, S.balance, S.ke_w};   % KE: swtth, white at 0
 ax = gobjects(2, 6); cl = cell(2, 6);
 for k = 1:6
     for q = 1:2

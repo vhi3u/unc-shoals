@@ -55,7 +55,7 @@ S.dpi = 300;                        % render resolution of the PNGs (a 1000 px f
 S.dpi_paste = 641;                  % the resolution written in them: pasted or placed at that
                                     % resolution, a figure is (px / 641) in, 6.5 in wide
 S.thermal = cmap_('thermal'); S.haline = cmap_('haline'); S.balance = cmap_('balance');
-S.ke = cmap_('ke'); S.ke_w = white0_(S.ke, 0.12);   % S.ke from white at 0 (pf_surface_eke)
+S.ke = cmap_('ke'); S.ke_w = white0_(S.ke, 0.12);   % S.ke from white at 0 (pf_surface_eke, pf_reference_still KE)
 S.deep = cmap_('deep'); S.dense = cmap_('dense');
 S.seq = @(n) seq_(n);
 end
