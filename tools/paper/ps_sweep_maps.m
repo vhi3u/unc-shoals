@@ -25,6 +25,8 @@ function f = ps_sweep_maps(c, S, sw, F, TW, o)
 %           o.lcol (rows: the colours of the runs other than PS_R, in order),
 %           o.lcol_ref (PS_R's); o.leg_in: the legend inside the plot instead of
 %           below: top right of the lower plot with o.prof2, else 'best' in the one plot.
+%           o.maps_only: no line plots (o.prof not needed); o.after(ax, q):
+%           more drawing on each map (e.g. a contour).
 % F, TW: cells (numel(sw) x 3) of ps_fields structs, [] where missing.
 
 nr = numel(sw);
@@ -34,10 +36,16 @@ cbout = isfield(o, 'cb_out') && o.cb_out;
 [~, ~, L0] = ps_layout(1, 1); close(gcf);
 side = 250;                                                    % the line plot, px
 g3 = 40; if cbout, g3 = L0.cb_gap + L0.cb_w + 92; end          % room for the bar's ticks and label
-[f, pos, L] = ps_layout([L0.map_w L0.map_w L0.map_w side], repmat(L0.map_h, 1, nr), ...
-                        'gx', [L0.gx L0.gx g3], 'gy', 48, 'margin', [L0.left L0.bottom 112 L0.top]);
+mo = isfield(o, 'maps_only') && o.maps_only;                  % no line plots: the maps and their colorbars
+if mo
+    [f, pos, L] = ps_layout([L0.map_w L0.map_w L0.map_w], repmat(L0.map_h, 1, nr), ...
+                            'gx', [L0.gx L0.gx], 'gy', 48, 'margin', [L0.left L0.bottom g3 L0.top]);
+else
+    [f, pos, L] = ps_layout([L0.map_w L0.map_w L0.map_w side], repmat(L0.map_h, 1, nr), ...
+                            'gx', [L0.gx L0.gx g3], 'gy', 48, 'margin', [L0.left L0.bottom 112 L0.top]);
+    side = L.cols(4);                                          % the line plot, scaled with the panels
+end
 maps = gobjects(nr, 3);
-side = L.cols(4);                                              % the line plot, scaled with the panels
 for k = 1:nr
     for m = 1:3
         ax = axes(f, 'Position', pos(k, m)); maps(k, m) = ax;
@@ -52,6 +60,7 @@ for k = 1:nr
         si = isfield(o, 'shoal_iso') && o.shoal_iso; if si, iso = {'shoal_iso', true}; end
         ps_map(ax, q, o.map(q), S, 'cmap', o.cmap, 'clim', o.clim, 'x_line', ternary_(xm, [], q.r.x_line / 1e3), ...
                'ylabels', m == 1, 'xlabels', k == nr, 'title', s, 'strip', c.strip, 'equal', false, iso{:});
+        if isfield(o, 'after'), hold(ax, 'on'); o.after(ax, q); end   % extra drawing on the map
         if xm
             xs = o.xmarks(q);
             for i = 1:numel(xs), xline(ax, xs(i), '--', 'Color', o.xmcol(i, :), 'LineWidth', S.lw_transect, 'HandleVisibility', 'off'); end
@@ -89,6 +98,7 @@ for k = 1:nr
 end
 
 % line plots: square, top level with the maps, y-axis on the right, legend below
+if mo, return; end
 for k = 1:nr
     P = pos(k, 4) .* [L.fw L.fh L.fw L.fh];
     ax = axes(f, 'Position', L.px(P(1), P(2) + P(4) - side, side, side));
