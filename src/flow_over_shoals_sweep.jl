@@ -208,31 +208,38 @@ north(target, τ_hours) = Relaxation(; rate=1 / (τ_hours * hours), mask=north_m
 # or with northward wind (v_ext >= 0 everywhere) s = 1, n = 0: the strips as before.
 const flow_strips = RUN.flow_strips && wind_ext
 const v_gate = 0.02
-@inline south_on(x, t) = clamp(1 + v_ext(x, t) / v_gate, zero(t), one(t))
-@inline north_in(x, t) = clamp(-v_ext(x, t) / v_gate, zero(t), one(t))
-@inline north_out(x, t) = 1 - north_in(x, t)
-@inline strip_target(a::Number, x, y, z, t) = a
-@inline strip_target(a, x, y, z, t) = a(x, y, z, t)
-struct GatedStrip{M, G, A}
-    rate::Float64
-    mask::M
-    gate::G
+# One forcing per field, all three strip terms together: outside both strips it returns
+# 0 at once, and inside them v_ext is computed once. (Twelve separate terms, each
+# computing v_ext over the whole grid, ran 3.8x slower than run 21 on an A100.)
+struct ExteriorV end
+@inline strip_target(a::Number, ve, x, y, z, t) = a
+@inline strip_target(::ExteriorV, ve, x, y, z, t) = ve
+@inline strip_target(a, ve, x, y, z, t) = a(x, y, z, t)
+struct FlowStrips{MS, MN, A}
+    rate_in::Float64    # south strip (where the exterior flows north) and north inflow strip
+    rate_out::Float64   # the north strip's own term (0: none)
+    south_mask::MS
+    north_mask::MN
     target::A
 end
-@inline (s::GatedStrip)(x, y, z, t, φ) = s.rate * s.mask(x, y, z) * s.gate(x, t) * (strip_target(s.target, x, y, z, t) - φ)
-gated(name, rate, mask, gate, target) = Forcing(GatedStrip(rate, mask, gate, target); field_dependencies=name)
+@inline function (s::FlowStrips)(x, y, z, t, φ)
+    ms = s.south_mask(x, y, z)
+    mn = s.north_mask(x, y, z)
+    (ms == 0) & (mn == 0) && return zero(φ)
+    ve = v_ext(x, t)
+    n = clamp(-ve / v_gate, zero(ve), one(ve))      # north inflow weight
+    so = clamp(1 + ve / v_gate, zero(ve), one(ve))  # south strip weight
+    return (s.rate_in * (ms * so + mn * n) + s.rate_out * mn * (1 - n)) * (strip_target(s.target, ve, x, y, z, t) - φ)
+end
+flow_strip(name, rate_out, target) =
+    Forcing(FlowStrips(1 / (RUN.inflow_tau_hours * hours), rate_out, south_mask, north_mask, target); field_dependencies=name)
 
-const rate_in = 1 / (RUN.inflow_tau_hours * hours)
+const rate_sponge = RUN.outflow_sponge ? 1 / (RUN.outflow_sponge_hours * hours) : 0.0
 forcing = if flow_strips
-    (u = (gated(:u, rate_in, south_mask, south_on, 0.0), gated(:u, rate_in, north_mask, north_in, 0.0),
-          (RUN.outflow_sponge ? (gated(:u, 1 / (RUN.outflow_sponge_hours * hours), north_mask, north_out, 0.0),) : ())...),
-     v = (gated(:v, rate_in, south_mask, south_on, v_target), gated(:v, rate_in, north_mask, north_in, v_target),
-          (RUN.outflow_sponge && RUN.outflow_sponge_v ?
-               (gated(:v, 1 / (RUN.outflow_sponge_hours * hours), north_mask, north_out, v_target),) : ())...),
-     T = (gated(:T, rate_in, south_mask, south_on, T_target), gated(:T, rate_in, north_mask, north_in, T_target),
-          gated(:T, 1 / (RUN.north_ts_hours * hours), north_mask, north_out, T_target)),
-     S = (gated(:S, rate_in, south_mask, south_on, S_target), gated(:S, rate_in, north_mask, north_in, S_target),
-          gated(:S, 1 / (RUN.north_ts_hours * hours), north_mask, north_out, S_target)))
+    (u = flow_strip(:u, rate_sponge, 0.0),
+     v = flow_strip(:v, RUN.outflow_sponge_v ? rate_sponge : 0.0, ExteriorV()),
+     T = flow_strip(:T, 1 / (RUN.north_ts_hours * hours), T_target),
+     S = flow_strip(:S, 1 / (RUN.north_ts_hours * hours), S_target))
 else
     (u = RUN.outflow_sponge ? (south(0.0), north(0.0, RUN.outflow_sponge_hours)) : south(0.0),
      v = RUN.outflow_sponge && RUN.outflow_sponge_v ? (south(v_target), north(v_target, RUN.outflow_sponge_hours)) :
