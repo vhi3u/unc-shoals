@@ -55,8 +55,16 @@ S.dpi = 300;                        % render resolution of the PNGs (a 1000 px f
 S.dpi_paste = 641;                  % the resolution written in them: pasted or placed at that
                                     % resolution, a figure is (px / 641) in, 6.5 in wide
 S.thermal = cmap_('thermal'); S.haline = cmap_('haline'); S.balance = cmap_('balance');
-S.ke = cmap_('ke'); S.deep = cmap_('deep'); S.dense = cmap_('dense');
+S.ke = cmap_('ke'); S.ke_w = white0_(S.ke, 0.12);   % S.ke from white at 0 (pf_surface_eke)
+S.deep = cmap_('deep'); S.dense = cmap_('dense');
 S.seq = @(n) seq_(n);
+end
+
+function m = white0_(m, frac)
+% m with its first frac blended from white, so 0 is white and the low end pale
+n0 = max(2, round(frac * size(m, 1)));
+w = linspace(1, 0, n0)';
+m(1:n0, :) = w .* [1 1 1] + (1 - w) .* m(n0, :);
 end
 
 function c = seq_(n)
