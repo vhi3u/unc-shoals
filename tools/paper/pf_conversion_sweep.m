@@ -91,11 +91,11 @@ for i = 1:2
     end
 end
 P = pos(1, 6) .* [L.fw L.fh L.fw L.fh];                          % the key: right of the top row's last map
-if rat                                                           % a colorbar beside both rows
-    P2 = pos(2, 6) .* [L.fw L.fh L.fw L.fh]; h = 0.7 * (P(2) + P(4) - P2(2));
+if rat                                                           % a colorbar beside both rows, their full height
+    P2 = pos(2, 6) .* [L.fw L.fh L.fw L.fh]; h = P(2) + P(4) - P2(2);   % the full height of both rows
     k = axes(f, 'Position', L.px(P(1) + P(3), P2(2), 1, 1), 'Visible', 'off');
     colormap(k, S.balance); clim(k, log10(o.rlim));
-    cb = colorbar(k, 'Position', L.px(P(1) + P(3) + 30, P2(2) + (P(2) + P(4) - P2(2) - h) / 2, L.cb_w, h));
+    cb = colorbar(k, 'Position', L.px(P(1) + P(3) + L.cb_gap, P2(2), L.cb_w, h));
     tk = ceil(log10(o.rlim(1))):floor(log10(o.rlim(2)));
     cb.Ticks = tk; cb.TickLabels = compose('%g', 10 .^ tk); cb.FontSize = S.fs;
     cb.Label.String = 'C_{BC} / C_{BT}'; cb.Label.FontSize = S.fs;
