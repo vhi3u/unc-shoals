@@ -8,7 +8,8 @@ function pf_vorticity_wind(varargin)
 %   'Ro'    surface Ro = zeta / f, cmocean 'balance' on [-1 1] as vishoals (default)
 %   'T'     surface temperature on one shared scale, cmocean 'thermal'
 % Titles as pf_sections_energy (No wind stress; Upwelling / Downwelling over
-% tau); the snapshot's day goes to the log. No isobaths; thick
+% tau); the snapshot's day goes to the log. No isobaths; surface isopycnals
+% (sigma_0 of the snapshot's T and S, one set of levels) black, labelled in magenta; thick
 % dashed: the shelf-break gate.
 % 'sign', 'pair': the condensed version, three columns: no wind, then the
 % upwelling and the downwelling run at |tau| = 'tau' (default 0.02 N/m^2, the
@@ -54,6 +55,9 @@ else
     cl = o.climRo; cmap = S.balance; lb = '\zeta / f'; fn = 'pf_vorticity_';
 end
 
+% surface isopycnals (sigma_0 of the snapshot's surface T and S), one set of levels for all maps
+sg = cellfun(@(d) d.sig(isfinite(d.sig)), D(~cellfun(@isempty, D))', 'UniformOutput', false);
+lv = rho_levels_(cell2mat(sg));
 [~, ~, L0] = ps_layout(1, 1); close(gcf);              % panels the size of pf_reference_still's maps
 [f, pos, L] = ps_layout(repmat(L0.map_w, 1, n), L0.map_h, ...
                         'margin', [L0.left L0.bottom L0.cb_gap + L0.cb_w + 90 L0.top + 46]);   % two-line titles
@@ -67,6 +71,11 @@ for k = 1:n
            'ylabels', k == 1, 'xlabels', true, 'title', name_(d.F.r), ...
            'strip', c.strip, 'equal', false, ...
            'isobaths', [], 'lw_gate', S.lw_transect);     % no isobaths
+    if ~isempty(lv)                                 % isopycnals black, labelled in magenta
+        hold(ax, 'on'); x = d.F.x / 1e3; y = d.F.y / 1e3; iy = y >= c.strip & y <= max(y) - c.strip;
+        [C, h] = contour(ax, x, y(iy), d.sig(:, iy)', lv, 'k-', 'LineWidth', S.lw_iso);
+        if ~isempty(C), clabel(C, h, 'FontSize', S.fs_clabel, 'Color', 'm', 'LabelSpacing', 600); end
+    end
     ax.Position = pos(1, k);
     axl = ax;                                       % the last drawn map: its colours go on the bar
 end
@@ -112,4 +121,26 @@ rd = @(v) squeeze(double(ncread(f, v, [1 1 1 m], [nx ny 1 1])));
 d.T = rd('T'); land = d.T == 0; d.T(land) = NaN;
 try, d.Ro = rd('Ro'); catch, d.Ro = nan(nx, ny); end
 d.Ro(land) = NaN; d.day = t(m); d.F = F;
+try, Sp = rd('S'); d.sig = sigma0_(Sp, d.T, 0 * d.T); catch, d.sig = nan(nx, ny); end   % surface sigma_0
+d.sig(land) = NaN;
+end
+
+function s = sigma0_(SP, t, z)
+% sigma_0 as pf_reference_still (TEOS-10, S as SP, T in situ; linear without GSW)
+if exist('gsw_sigma0', 'file')
+    lat = 35.248; p = gsw_p_from_z(z, lat);
+    SA = gsw_SA_from_SP(SP, p, 0, lat); s = gsw_sigma0(SA, gsw_CT_from_t(SA, t, p));
+else
+    s = 1027 * (1 - 1.7e-4 * (t - 10) + 7.6e-4 * (SP - 35)) - 1000;
+end
+end
+
+function lv = rho_levels_(s)
+% at most ~7 levels over the 1st-99th percentiles, a round step
+s = s(isfinite(s)); if isempty(s), lv = []; return; end
+lo = prctile(s, 1); hi = prctile(s, 99);
+for st = [0.1 0.2 0.25 0.5 1 2]
+    if (hi - lo) / st <= 7, break; end
+end
+lv = (ceil(lo / st):floor(hi / st)) * st;
 end
