@@ -1,0 +1,572 @@
+function T = explore_form_drag(varargin)
+% T = explore_form_drag(...)   the shoal's form drag, its momentum and energy budgets, and the
+% flank vorticity terms: a test of diagnostics D1-D4 and D6 of the technical note
+% "Form drag and vorticity on a coastal shoal" (vault Reports/form-drag-literature)
+%
+% Not a paper figure: a log and one 2 x 2 figure (plots/<cluster>/explore_form_drag.png).
+% Time means over c.span, as every ps_* cache. Per run, cached in c.cache/formdrag_<label>.mat.
+%
+% THE PRESSURE. The model does not save the free surface eta, so the time-mean
+% surface pressure is rebuilt from the time-mean momentum balance of the top level,
+%     dphi/dx =  f vbar - A_x,   dphi/dy = -f ubar - A_y,
+%     A = d<uu>/dx + d<uv>/dy + d<uw>/dz  (and the same for v): the flux form of the
+%     advection with the full second moments (mean flow and eddies), <uw> = 0 at the lid.
+% Neglected: the parameterized vertical mixing of momentum (CATKE) and the horizontal
+% (biharmonic) viscosity, the time trend, and the wind (no-wind runs only by default).
+% phi is the least-squares fit of that gradient field (a Poisson problem) on the wet
+% top cells between the strips, x <= Xmax; the misfit (the curl of the field, which no
+% pressure can have) is logged as 'curl frac'. CHECK: the same rebuild from the level
+% nearest z = -4 m, carried up hydrostatically, against the top level's: 'lvl diff'
+% (rms difference over the rms of phi_s, common cells). Both small: the rebuild holds.
+% Then, hydrostatic, per unit density, with b' = b - b0(z) (b0 the initial profile):
+%     phi_s = phi_top + b'_top dz_top / 2      external part (= g eta + const)
+%     phi(z) = phi_s - int_z^0 b' dz'          the internal part is the second term
+% A function of z or of the local depth alone drops out of the drag below, so b0 and
+% the constant in phi do not matter (the 'closure' check: zero for equal-depth ends).
+%
+% D1 FORM DRAG on the topography of the box y0 - Wy .. y0 + Wy (Wy 25 km), x <= x_line,
+% summed over the staircase: every wet cell with solid to its north pushes the solid
+% +y by phi dz dx, with solid to its south -y. F (m^4/s^2, per rho0) > 0: a drag on the
+% northward current. F_ext and F_int: the same with phi_s alone and with -int b' alone
+% (Warner and MacCready 2014's external and internal drag). Also as transports:
+%     Q_F = F / (f L_S)  and  F / (f x_line)   (mSv)  against Q_s and Q_sb,off.
+% D2 HYBRID LAW (Klymak et al. 2021) on the shoal's footprint:
+%     F_K = (pi/2) L_S (N h^2 u0 + pi h u0^2),  h = H0 - |Z_S|, u0 = v0
+% N: bulk N of the layer below the crest upstream of the shoal (x <= L_S,
+% y0 - Wy .. y0 - 3 sigma); also the whole column's. Nh/v0 and hhat = N h/(f sigma).
+% Constant k = <F / F_K> (log mean) and the exponents in v0 and h, model and law.
+% D3 ENERGY: P = F v0 per unit box area (box x <= x_line between the strips, as
+% explore_eke_pathways) against C_BC + C_BT (ps_energy_maps): eta = (C_BC + C_BT) / P.
+% P_int, P_ext against MAPE - M0 (M0 the bare shelf's) and C_BT. Wake (x <= L_S + 5 km,
+% y0 + 3 sigma .. y0 + 30 km) EKE / MKE.
+% D4 MOMENTUM BUDGET of the same box, full depth, steady, alongshore (y), per rho0:
+%     MF_y + MF_x + Cor + PE + F - Bs = residual
+%     MF_y  <vv> through the north end minus the south end; MF_x <uv> through x_line
+%     Cor   f int ubar dV;   PE  int phi dz dx at the north end minus the south end
+%     Bs    the bottom drag on the fluid, -C_d s_b vbar_b, over the box's bottom cells
+% (MF, PE at the end rows' cell centres). If Cor carries F, the drag sets a net
+% cross-shelf transport, Q_Cor = Cor / (f x_line), the mean over x of int u dy dz.
+% D6 VORTICITY on the flanks (Jagannathan et al. 2021), depth-integrated, from
+% fields smoothed over 1 km (the staircase): BPT = J(phi_b, h), BSC = curl(D),
+% BSDT = (D_x h_y - D_y h_x) / dz_b, D = -C_d s_b u_b the bottom drag (m^2/s^2) acting in
+% the bottom cell of thickness dz_b (h the depth > 0; each term > 0 a cyclonic source),
+% integrated over the upstream flank (x <= L_S, y0 - 3 sigma .. y0), the downstream
+% flank (y0 .. y0 + 3 sigma) and the wake; flow turning = BPT - BSDT. Also the wake's
+% mean circulation, int zeta dA of the depth-mean flow.
+%
+% Options: as ps_config, and 'wind' (false: no-wind runs only), 'halfwidth' (25 km),
+% 'smooth' (1 km), 'selftest' (true: tests on synthetic fields only, no data read).
+% The bare shelf (SH_ramp10_noshoal_dx250) is added as a control when it is there.
+
+[o, rest] = opts_(varargin);
+if o.selftest, selftest_(); T = []; return; end
+c = ps_config(rest{:}); S = ps_style();
+
+% ── the runs, each once, with the first sweep it is in ─────────────────
+labs = {}; grp = {};
+for s = c.sweeps
+    for L = s.labels
+        if ~ismember(L{1}, labs), labs{end + 1} = L{1}; grp{end + 1} = s.key; end %#ok<AGROW>
+    end
+end
+bare = 'SH_ramp10_noshoal_dx250';
+cb = c; cb.exclude = {};
+labs{end + 1} = bare; grp{end + 1} = 'bare';
+n = numel(labs);
+R = cell(n, 1); ok = false(n, 1);
+for k = 1:n
+    cc = c; if strcmp(labs{k}, bare), cc = cb; end
+    try
+        r = ps_run(cc, labs{k});
+        if ~o.wind && r.tau ~= 0, continue; end
+        R{k} = fd_run_(cc, labs{k}, o); ok(k) = true;
+    catch err
+        fprintf('explore_form_drag: %s skipped (%s)\n', labs{k}, err.message);
+    end
+end
+R = R(ok); labs = labs(ok); grp = grp(ok); n = numel(R);
+if n == 0, error('explore_form_drag: no runs'); end
+isb = strcmp(labs, bare)';
+
+% ── the table ───────────────────────────────────────────────────────────
+g = @(name) cellfun(@(d) d.(name), R);
+T = table(labs(:), grp(:), false(n, 1), 'VariableNames', {'run', 'sweep', 'cape_only'});
+for nm = {'Zs', 'Ls', 'v0', 'h', 'sigma', 'F', 'F_ext', 'F_int', 'closure', 'curl', 'lvl', 'Ncol', 'Nblk', ...
+          'vb_up', 'Qs', 'Qsb', 'MFy', 'MFx', 'Cor', 'PE', 'Bs', 'res', 'EKE', 'MKE', 'MAPE', 'CBC', 'CBT', ...
+          'Abox', 'xl', 'eke_wk', 'mke_wk', 'circ_wk', 'BPT_up', 'BSDT_up', 'BSC_up', 'BPT_dn', 'BSDT_dn', ...
+          'BSC_dn', 'BPT_wk', 'BSDT_wk', 'BSC_wk', 'F1'}
+    T.(nm{1}) = g(nm{1});
+end
+f0 = c.f;
+T.F_K = (pi / 2) * T.Ls .* (T.Nblk .* T.h .^ 2 .* T.v0 + pi * T.h .* T.v0 .^ 2);
+T.F_Kcol = (pi / 2) * T.Ls .* (T.Ncol .* T.h .^ 2 .* T.v0 + pi * T.h .* T.v0 .^ 2);
+T.Nh_v0 = T.Nblk .* T.h ./ T.v0;
+T.hhat = T.Nblk .* T.h ./ (f0 * T.sigma);
+T.QF = T.F ./ (f0 * T.Ls) / 1e3; T.QFW = T.F ./ (f0 * T.xl) / 1e3; T.QCor = T.Cor ./ (f0 * T.xl) / 1e3;
+T.P = T.F .* T.v0 ./ T.Abox; T.P_ext = T.F_ext .* T.v0 ./ T.Abox; T.P_int = T.F_int .* T.v0 ./ T.Abox;
+T.eta = (T.CBC + T.CBT) ./ T.P;
+M0 = NaN; if any(isb), M0 = T.MAPE(isb); end
+T.dMAPE = T.MAPE - M0;
+sh = ~isb & T.h > 0;
+
+% ── log ────────────────────────────────────────────────────────────────
+fprintf('\n════ FORM DRAG ON THE SHOAL (%d runs%s; box y0 +- %g km, x <= x_line) ════\n', n, ...
+        repmat(', bare shelf as control', 1, any(isb)), o.halfwidth);
+fprintf('\n  PRESSURE REBUILD (top level; check from the level nearest z = -4 m)\n');
+fprintf('  %-34s %9s %9s %10s\n', 'run', 'curl frac', 'lvl diff', 'closure m2');
+for k = 1:n, fprintf('  %-34s %9.3f %9.3f %10.3g\n', T.run{k}, T.curl(k), T.lvl(k), T.F1(k)); end
+fprintf(['  (curl frac: misfit of the least-squares pressure over the rms of the gradient field, 0 for an exact\n' ...
+         '   gradient; lvl diff: rms(phi_s from -4 m minus from the top) / rms(phi_s), common cells, means\n' ...
+         '   removed; closure: the staircase sum with phi = 1, zero when the box ends have equal depths, then the\n' ...
+         '   constant in phi does not enter F; it is removed anyway, phi relative to its box mean)\n']);
+
+fprintf('\n  D1-D2: DRAG, AND THE HYBRID LAW F_K = (pi/2) L_S (N h^2 v0 + pi h v0^2)\n');
+fprintf('  %-34s %6s %6s %6s %9s %9s %9s %7s %7s %6s %6s %9s %7s\n', 'run', 'h m', 'v0', 'Nblk', 'F', 'F_ext', ...
+        'F_int', 'Ncol', 'vb_up', 'Nh/v0', 'hhat', 'F_K', 'F/F_K');
+for k = 1:n
+    fprintf('  %-34s %6.2f %6.3f %6.4f %9.3g %9.3g %9.3g %7.4f %7.4f %6.2f %6.2f %9.3g %7.3f\n', T.run{k}, T.h(k), ...
+            T.v0(k), T.Nblk(k), T.F(k), T.F_ext(k), T.F_int(k), T.Ncol(k), T.vb_up(k), T.Nh_v0(k), T.hhat(k), ...
+            T.F_K(k), T.F(k) / T.F_K(k));
+end
+fprintf('  (F per rho0, m^4/s^2, > 0 a drag on the northward current; N s^-1 bulk, below the crest (blk) and\n');
+fprintf('   whole column, upstream; vb_up the mean near-bottom speed upstream, m/s)\n');
+use = sh & T.F > 0 & T.F_K > 0;
+if any(use)
+    kF = exp(mean(log(T.F(use) ./ T.F_K(use))));
+    sp = sqrt(mean((log10(T.F(use) ./ (kF * T.F_K(use)))) .^ 2));
+    kc = exp(mean(log(T.F(use) ./ T.F_Kcol(use))));
+    fprintf('  one constant: F = %.3g F_K, rms log10 spread %.3f (with the column N: %.3g F_K)\n', kF, sp, kc);
+    T.F_Kfit = kF * T.F_K;
+else
+    kF = NaN; T.F_Kfit = nan(n, 1); fprintf('  no run with F > 0 and F_K > 0: no constant fitted\n');
+end
+expo_(T, sh, 'v0', 'v0', 'inflow speed', c.ref);
+expo_(T, sh, 'Zs', 'h', 'obstacle height h', c.ref);
+expo_(T, sh, 'Ls', 'Ls', 'shoal length', c.ref);
+
+fprintf('\n  D1 AS A TRANSPORT, against the measured ones (mSv)\n');
+fprintf('  %-34s %8s %8s %8s %8s %8s\n', 'run', 'F/fL_S', 'F/fx_l', 'Q_Cor', 'Q_s', 'Q_sb,off');
+for k = 1:n, fprintf('  %-34s %8.2f %8.2f %8.2f %8.2f %8.2f\n', T.run{k}, T.QF(k), T.QFW(k), T.QCor(k), T.Qs(k), T.Qsb(k)); end
+fprintf('  log R^2 across the shoal runs: Q_s vs F/fL_S %.2f, Q_sb,off vs F/fx_line %.2f; ratios Q_s/(F/fL_S) %s\n', ...
+        r2log_(T.Qs(sh), T.QF(sh)), r2log_(T.Qsb(sh), T.QFW(sh)), sprintf('%.2f ', T.Qs(sh) ./ T.QF(sh)));
+
+fprintf('\n  D4: ALONGSHORE MOMENTUM BUDGET OF THE BOX, per rho0 (m^4/s^2; each term over |F|)\n');
+fprintf('  %-34s %9s | %7s %7s %7s %7s %7s %7s\n', 'run', 'F', 'Cor', 'PE', 'MF_y', 'MF_x', '-Bs', 'resid');
+for k = 1:n
+    a = abs(T.F(k));
+    fprintf('  %-34s %9.3g | %7.2f %7.2f %7.2f %7.2f %7.2f %7.2f\n', T.run{k}, T.F(k), T.Cor(k) / a, T.PE(k) / a, ...
+            T.MFy(k) / a, T.MFx(k) / a, -T.Bs(k) / a, T.res(k) / a);
+end
+fprintf(['  (MF_y + MF_x + Cor + PE + F - Bs = resid; F carried by the Coriolis force on the net cross-shelf flow\n' ...
+         '   if Cor/|F| is near -1; the PE term is the alongshore pressure difference between the box ends)\n']);
+
+fprintf('\n  D3: ENERGY, per unit box area (m^3/s^3)\n');
+fprintf('  %-34s %9s %9s %9s %9s %8s %9s %9s %8s\n', 'run', 'P=Fv0', 'C_BC', 'C_BT', 'eta', 'P_int/P', ...
+        'MAPE-M0', 'EKE', 'wk E/M');
+for k = 1:n
+    fprintf('  %-34s %9.3g %9.3g %9.3g %9.3g %8.2f %9.3g %9.3g %8.3f\n', T.run{k}, T.P(k), T.CBC(k), T.CBT(k), ...
+            T.eta(k), T.P_int(k) / T.P(k), T.dMAPE(k), T.EKE(k), T.eke_wk(k) / T.mke_wk(k));
+end
+fprintf(['  (eta = (C_BC + C_BT) / P: the share of the shoal''s work that reaches the eddies; MAPE, EKE box means,\n' ...
+         '   m^3/s^2; M0 the bare shelf''s MAPE; wk E/M: EKE / MKE in the wake)\n']);
+fprintf('  log R^2: P_int vs MAPE - M0 %.2f; P_ext vs C_BT %.2f; eta vs Nh/v0: corr %.2f (log)\n', ...
+        r2log_(T.dMAPE(sh), T.P_int(sh)), r2log_(T.CBT(sh), T.P_ext(sh)), corr_(log(T.Nh_v0(sh)), log(T.eta(sh))));
+
+fprintf('\n  D6: DEPTH-INTEGRATED VORTICITY SOURCES, area integrals (m^3/s^2); flow turning = BPT - BSDT\n');
+fprintf('  %-34s %-6s %10s %10s %10s %10s\n', 'run', 'region', 'BPT', 'BSDT', 'BSC', 'turning');
+for k = 1:n
+    for rg = {'up', 'dn', 'wk'}
+        b1 = T.(['BPT_' rg{1}])(k); b2 = T.(['BSDT_' rg{1}])(k); b3 = T.(['BSC_' rg{1}])(k);
+        fprintf('  %-34s %-6s %10.3g %10.3g %10.3g %10.3g\n', T.run{k}, rg{1}, b1, b2, b3, b1 - b2);
+    end
+    fprintf('  %-34s %-6s wake circulation int zeta dA = %.3g m^2/s\n', '', '', T.circ_wk(k));
+end
+fprintf(['  (up: upstream flank x <= L_S, y0 - 3 sigma .. y0; dn: y0 .. y0 + 3 sigma; wk: the wake; BSDT with the\n' ...
+         '   bottom cell as the boundary layer, an upper bound if the stress spreads higher; > 0 cyclonic)\n']);
+
+% ── figure ──────────────────────────────────────────────────────────────
+Tn = T(~isb, :);
+[fg, pos] = ps_layout([420 420], [420 420], 'gx', 150, 'gy', 120, 'margin', [120 100 40 60]);
+iref = find(strcmp(T.run, c.ref), 1); if isempty(iref), iref = find(~isb, 1); end
+d = R{iref};
+ax = axes(fg, 'Position', pos(1, 1)); hold(ax, 'on');
+P = d.pmap * c.rho0;
+pcolor(ax, d.xm / 1e3, d.ym / 1e3, P'); shading(ax, 'interp');
+colormap(ax, ps_cmap_('balance')); cl = max(abs(P(:)), [], 'omitnan'); if ~(cl > 0), cl = 1; end
+clim(ax, [-1 1] * cl);
+contour(ax, d.xm / 1e3, d.ym / 1e3, d.hm', S.iso_shoal, 'Color', S.iso_col, 'LineWidth', S.lw_iso_shoal);
+cbh = colorbar(ax); cbh.FontSize = S.fs; cbh.Label.String = 'p_b'' (Pa)'; cbh.Label.FontSize = S.fs;
+axis(ax, 'tight');
+ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y (km)', 'title', '(a) Bottom Pressure Anomaly');
+ax = axes(fg, 'Position', pos(1, 2));
+ps_scatter(ax, Tn, Tn.F_Kfit, Tn.F, S, c, sprintf('%.2g F_K (m^4 s^{-2})', kF), 'Model F (m^4 s^{-2})', ...
+           '(b) Form Drag', 'log', true);
+ax = axes(fg, 'Position', pos(2, 1)); hold(ax, 'on');
+B = [Tn.Cor, Tn.PE, Tn.MFy + Tn.MFx, -Tn.Bs, Tn.res] ./ abs(Tn.F);
+bh = bar(ax, B, 'grouped'); cols = [0 0 0.7; 0.7 0 0; 0.3 0.6 0.3; 0.5 0.5 0.5; 0.9 0.6 0.1];
+for q = 1:numel(bh), bh(q).FaceColor = cols(q, :); end
+yline(ax, -1, 'k--', 'LineWidth', 1.4);
+set(ax, 'XTick', 1:height(Tn), 'XTickLabel', short_(Tn.run), 'XTickLabelRotation', 45);
+legend(ax, {'Coriolis', 'End Pressure', 'Momentum Flux', 'Bottom Drag', 'Residual'}, 'Location', 'southoutside', ...
+       'NumColumns', 3, 'FontSize', S.fs_small);
+ps_axes(ax, S, 'ylabel', 'Term / |F|', 'title', '(c) Momentum Budget');
+ax = axes(fg, 'Position', pos(2, 2));
+ps_scatter(ax, Tn, Tn.Nh_v0, Tn.eta, S, c, 'Nh/v_0', '(C_{BC} + C_{BT}) / P', '(d) Share Reaching Eddies', ...
+           'oneone', false);
+if all(Tn.eta > 0), set(ax, 'YScale', 'log'); end
+yl_ = ylim(ax); plot(ax, [pi pi], yl_, 'k:', 'LineWidth', 1.4);
+ps_save(fg, c, 'explore_form_drag', S);
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function [o, rest] = opts_(a)
+o = struct('wind', false, 'halfwidth', 25, 'smooth', 1, 'selftest', false);
+keep = true(size(a));
+for k = 1:2:numel(a) - 1
+    key = lower(a{k});
+    if isfield(o, key), o.(key) = a{k + 1}; keep(k:k + 1) = false; end
+end
+rest = a(keep);
+end
+
+function d = fd_run_(c, label, o)
+% one run's diagnostics, cached
+r = ps_run(c, label);
+cf = fullfile(c.cache, ['formdrag_' label '.mat']);
+if ~c.refresh && isfile(cf)
+    L = load(cf, 'd');
+    if isfield(L.d, 'ver') && L.d.ver == 2 && L.d.stamp == r.stamp && isequal(L.d.span, c.span) ...
+            && L.d.Xmax == c.Xmax && L.d.halfwidth == o.halfwidth && L.d.smooth == o.smooth
+        d = L.d; return;
+    end
+end
+fprintf('explore_form_drag: %s (days %g-%g, %d windows) ... ', label, r.days, numel(r.use)); t0 = tic;
+F = ps_fields(c, label); M = ps_energy_maps(c, label);
+f0 = c.f; rho0 = c.rho0;
+fa = r.favg; nx = r.nx; ny = numel(r.y); nz = numel(r.z);
+x = r.x(1:nx); y = r.y; z = r.z; dz = r.dz(:); dx = r.dx; dy = r.dy;
+info = ncinfo(fa); have = {info.Variables.Name};
+pick = @(a) a{find(ismember(a, have), 1)};
+nu = pick({'u_c', 'u'}); nv = pick({'v_c', 'v'});
+hasb = ismember('b', have);
+g = 9.80665; buoy = @(T_, S_) g * (M.alpha * T_ - M.beta * S_);
+
+% the box and its rows
+Wy = o.halfwidth * 1e3; s0 = c.strip * 1e3;
+[~, ja] = min(abs(y - max(r.y0 - Wy, s0))); [~, jb] = min(abs(y - min(r.y0 + Wy, r.Ly - s0)));
+ixl = min(r.ixl, nx);
+[~, kc] = min(abs(z + 4)); kc = max(kc, 2);
+Kt = (kc - 1):nz; nk = numel(Kt);
+
+% ── time means ──────────────────────────────────────────────────────────
+z3 = zeros(nx, ny, nz); u3 = z3; v3 = z3; T3 = z3; b3 = z3;
+zt = zeros(nx, ny, nk); uu = zt; vv = zt; uv = zt; uw = zt; vw = zt;
+vva = zeros(nx, nz); vvb = zeros(nx, nz); uvx = zeros(ny, nz);
+rd = @(name, m) double(ncread(fa, name, [1 1 1 m], [nx ny nz 1]));
+rt = @(name, m) double(ncread(fa, name, [1 1 Kt(1) m], [nx ny nk 1]));
+nw = numel(r.use);
+for m = r.use(:)'
+    u3 = u3 + rd(nu, m) / nw; v3 = v3 + rd(nv, m) / nw;
+    Tm = rd('T', m); T3 = T3 + Tm / nw;
+    if hasb, b3 = b3 + rd('b', m) / nw; else, b3 = b3 + buoy(Tm, rd('S', m)) / nw; end
+    uu = uu + rt('uu', m) / nw; vv = vv + rt('vv', m) / nw; uv = uv + rt('uv', m) / nw;
+    uw = uw + rt('uw', m) / nw; vw = vw + rt('vw', m) / nw;
+    vva = vva + squeeze(double(ncread(fa, 'vv', [1 ja 1 m], [nx 1 nz 1]))) / nw;
+    vvb = vvb + squeeze(double(ncread(fa, 'vv', [1 jb 1 m], [nx 1 nz 1]))) / nw;
+    uvx = uvx + squeeze(double(ncread(fa, 'uv', [ixl 1 1 m], [1 ny nz 1]))) / nw;
+end
+clear Tm
+wet = T3 ~= 0; clear T3
+b0 = reshape(M.b0(:), 1, 1, []);
+bp = b3 - b0; bp(~wet) = 0; clear b3
+u3(~wet) = 0; v3(~wet) = 0;
+dz3 = reshape(dz, 1, 1, []);
+Bc = zeros(nx, ny, nz);                                  % int_{z_k}^0 b' dz (centre of cell k)
+Bc(:, :, nz) = bp(:, :, nz) * dz(nz) / 2;
+for k = nz - 1:-1:1, Bc(:, :, k) = Bc(:, :, k + 1) + (bp(:, :, k + 1) * dz(k + 1) + bp(:, :, k) * dz(k)) / 2; end
+
+% ── the surface pressure, top level and the check level ────────────────
+dom = false(nx, ny); dom(:, y >= s0 & y <= r.Ly - s0) = true;
+[phit, curl] = level_phi_(nz, Kt, u3, v3, uu, vv, uv, uw, vw, wet, dz, dx, dy, f0, dom);
+phis = phit + bp(:, :, nz) * dz(nz) / 2;
+phis = fill_(phis, wet(:, :, nz) & dom);
+[phic, ~] = level_phi_(kc, Kt, u3, v3, uu, vv, uv, uw, vw, wet, dz, dx, dy, f0, dom);
+phis_c = phic + Bc(:, :, kc);
+cm = isfinite(phis_c) & isfinite(phis) & dom;
+a1 = phis(cm) - mean(phis(cm)); a2 = phis_c(cm) - mean(phis_c(cm));
+lvl = sqrt(mean((a2 - a1) .^ 2)) / sqrt(mean(a1 .^ 2));
+clear uu vv uv uw vw
+
+% 3-D pressure, relative to the box mean of phi_s
+bx = false(nx, ny); bx(1:ixl, ja:jb) = true;
+phis = phis - mean(phis(bx & isfinite(phis)), 'omitnan');
+phi3 = phis - Bc; phi3(~wet) = NaN;
+
+% ── D1 form drag ────────────────────────────────────────────────────────
+irng = 1:ixl; jrng = ja:jb;
+Fd = faces_(phi3, wet, dz, dx, irng, jrng);
+Fe = faces_(repmat(phis, 1, 1, nz), wet, dz, dx, irng, jrng);
+Fi = faces_(-Bc, wet, dz, dx, irng, jrng);
+F1 = faces_(ones(nx, ny, nz), wet, dz, dx, irng, jrng);
+[~, Fx] = faces_(phi3, wet, dz, dx, irng, jrng);
+
+% ── bottom cell fields ──────────────────────────────────────────────────
+[~, kb] = max(wet, [], 3); land = ~any(wet, 3); kb(land) = 1;
+ind = sub2ind([nx ny nz], repmat((1:nx)', 1, ny), repmat(1:ny, nx, 1), kb);
+ub = u3(ind); vb = v3(ind); dzb = dz(kb); ub(land) = NaN; vb(land) = NaN;
+phib = phis - Bc(ind) - bp(ind) .* dzb / 2; phib(land) = NaN;
+hw = sum(wet .* dz3, 3); hw(land) = NaN;
+sb = F.sb(1:nx, :); Cd = F.Cd;
+Dx = -Cd * sb .* ub; Dy = -Cd * sb .* vb;
+
+% ── D4 momentum budget ─────────────────────────────────────────────────
+wa = squeeze(wet(1:ixl, ja, :)); wb = squeeze(wet(1:ixl, jb, :)); wx = squeeze(wet(ixl, ja:jb, :));
+MFy = (sum(vvb(1:ixl, :) .* wb .* dz', 'all') - sum(vva(1:ixl, :) .* wa .* dz', 'all')) * dx;
+MFx = sum(uvx(ja:jb, :) .* wx .* dz', 'all') * dy;
+Cor = f0 * sum(u3(1:ixl, ja:jb, :) .* dz3, 'all') * dx * dy;
+pa = squeeze(phi3(1:ixl, ja, :)); pb = squeeze(phi3(1:ixl, jb, :)); pa(~wa) = 0; pb(~wb) = 0;
+PE = (sum(pb .* dz', 'all') - sum(pa .* dz', 'all')) * dx;
+Dyb = Dy(1:ixl, ja:jb); Bs = sum(Dyb(isfinite(Dyb))) * dx * dy;
+res = MFy + MFx + Cor + PE + Fd - Bs;
+
+% ── upstream stratification and near-bottom speed ──────────────────────
+Ls = r.Ls_km * 1e3; sig = r.sigma;
+iu = x <= max(min(Ls, r.x_line), 5e3); ju = y >= r.y0 - Wy & y <= r.y0 - 3 * sig;
+if ~any(ju), ju = y >= r.y0 - Wy & y <= r.y0 - sig; end
+[Ncol, Nblk] = deal(NaN); vbu = NaN;
+n2c = []; n2b = [];
+[~, kz] = min(abs(z - r.Zs));
+for i = find(iu)'
+    for j = find(ju)'
+        if land(i, j), continue; end
+        k1 = kb(i, j); zb = z(k1); bb_ = bp(i, j, k1) + M.b0(k1);          % total buoyancy
+        if nz > k1, n2c(end + 1) = (bp(i, j, nz) + M.b0(nz) - bb_) / (z(nz) - zb); end %#ok<AGROW>
+        if kz > k1 && z(kz) - zb > 1, n2b(end + 1) = (bp(i, j, kz) + M.b0(kz) - bb_) / (z(kz) - zb); end %#ok<AGROW>
+    end
+end
+if ~isempty(n2c), Ncol = sqrt(max(mean(n2c), 0)); end
+if ~isempty(n2b), Nblk = sqrt(max(mean(n2b), 0)); end
+sp = hypot(ub(iu, ju), vb(iu, ju)); vbu = mean(sp(isfinite(sp)));
+
+% ── D3 energy, box and wake ─────────────────────────────────────────────
+box = (M.x(:) <= r.x_line) & (M.y(:)' >= s0 & M.y(:)' <= r.Ly - s0);
+am = @(A, msk) mean(A(msk & isfinite(A)), 'omitnan') / rho0;
+wk = (M.x(:) <= Ls + 5e3) & (M.y(:)' >= r.y0 + 3 * sig & M.y(:)' <= r.y0 + 30e3);
+
+% ── D6 vorticity ────────────────────────────────────────────────────────
+ns = max(o.smooth * 1e3 / dx, 0.5);
+hm = ~land;
+hs = smooth_(hw, hm, ns); ps = smooth_(phib, hm, ns);
+Dxs = smooth_(Dx, hm, ns); Dys = smooth_(Dy, hm, ns); dzs = smooth_(dzb, hm, ns);
+[hy, hx] = gradient(hs, dy, dx); [py, px] = gradient(ps, dy, dx);
+[~, Dyx] = gradient(Dys, dy, dx); [Dxy, ~] = gradient(Dxs, dy, dx);
+BPT = px .* hy - py .* hx; BSC = Dyx - Dxy; BSDT = (Dxs .* hy - Dys .* hx) ./ dzs;
+reg.up = (x <= Ls) & (y' >= r.y0 - 3 * sig & y' <= r.y0);
+reg.dn = (x <= Ls) & (y' >= r.y0 & y' <= r.y0 + 3 * sig);
+reg.wk = (x <= Ls + 5e3) & (y' >= r.y0 + 3 * sig & y' <= r.y0 + 30e3);
+ai = @(A, msk) sum(A(msk & isfinite(A))) * dx * dy;
+Ub = sum(u3 .* dz3, 3) ./ hw; Vb_ = sum(v3 .* dz3, 3) ./ hw;
+[~, dVdx] = gradient(Vb_, dy, dx); [dUdy, ~] = gradient(Ub, dy, dx);
+
+% ── store ───────────────────────────────────────────────────────────────
+d = struct('ver', 2, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'halfwidth', o.halfwidth, 'smooth', o.smooth);
+d.Zs = r.Zs; d.Ls = Ls; d.v0 = r.v0; d.h = -r.Zsh + r.Zs; d.sigma = sig; d.xl = r.x_line;
+d.F = Fd; d.F_ext = Fe; d.F_int = Fi; d.F1 = F1; d.Fx = Fx; d.closure = F1;
+d.curl = curl; d.lvl = lvl; d.Ncol = Ncol; d.Nblk = Nblk; d.vb_up = vbu;
+bw = r.b; if bw <= 0, bw = 2 * sig; end                % as explore_eke_pathways (no cape: 2 sigma)
+jf = F.y >= r.y0 - bw & F.y <= r.y0; iX = F.x <= 65e3;
+Qo = sum(F.U(iX, jf), 2) * dy / 1e3; Qo(~isfinite(Qo)) = 0;
+d.Qs = max(Qo); d.Qsb = F.Qsb_off;
+d.MFy = MFy; d.MFx = MFx; d.Cor = Cor; d.PE = PE; d.Bs = Bs; d.res = res;
+d.EKE = am(M.EKE, box); d.MKE = am(M.MKE, box); d.MAPE = am(M.MAPE, box); d.CBC = am(M.CBC, box); d.CBT = am(M.CBT, box);
+d.Abox = r.x_line * (r.Ly - 2 * s0);
+d.eke_wk = am(M.EKE, wk); d.mke_wk = am(M.MKE, wk);
+d.circ_wk = ai(dVdx - dUdy, reg.wk);
+for rg = {'up', 'dn', 'wk'}
+    d.(['BPT_' rg{1}]) = ai(BPT, reg.(rg{1})); d.(['BSDT_' rg{1}]) = ai(BSDT, reg.(rg{1}));
+    d.(['BSC_' rg{1}]) = ai(BSC, reg.(rg{1}));
+end
+% the map for the figure: the box, bottom pressure minus its mean along y at each x
+% (the cross-shelf geostrophic tilt), per rho0
+pm = phib(1:ixl, ja:jb); pm = pm - mean(pm, 2, 'omitnan');
+d.pmap = pm; d.xm = x(1:ixl); d.ym = y(ja:jb); d.hm = hw(1:ixl, ja:jb);
+save(cf, 'd', '-v7.3');
+fprintf('%.0f s\n', toc(t0));
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function [phi, curl] = level_phi_(k, Kt, u3, v3, uu, vv, uv, uw, vw, wet, dz, dx, dy, f0, dom)
+% the pressure (per rho0) at level k from its time-mean momentum balance, least squares
+q = find(Kt == k); wk = wet(:, :, k);
+nz = size(wet, 3);
+Ax = ddim_(uu(:, :, q), wk, dx, 1) + ddim_(uv(:, :, q), wk, dy, 2) + vflux_(uw, q, k, nz, wet, dz);
+Ay = ddim_(uv(:, :, q), wk, dx, 1) + ddim_(vv(:, :, q), wk, dy, 2) + vflux_(vw, q, k, nz, wet, dz);
+Gx = f0 * v3(:, :, k) - Ax; Gy = -f0 * u3(:, :, k) - Ay;
+mask = wk & dom & isfinite(Gx) & isfinite(Gy);
+[phi, curl] = solve_phi_(Gx, Gy, mask, dx, dy);
+end
+
+function D = vflux_(fw, q, k, nz, wet, dz)
+% d<fw>/dz at level k (the q-th of the read levels): 0 at the lid, the bed's cells left out (NaN)
+top = zeros(size(wet, 1), size(wet, 2));
+if k < nz, top = 0.5 * (fw(:, :, q) + fw(:, :, q + 1)); end
+if q > 1
+    bot = 0.5 * (fw(:, :, q) + fw(:, :, q - 1));
+else
+    bot = nan(size(top));
+end
+bot(~wet(:, :, max(k - 1, 1))) = NaN;          % the bottom cell: its bed stress is not known here
+D = (top - bot) / dz(k);
+end
+
+function D = ddim_(A, wet, h, dim)
+% d A / d(dim) on a masked grid: centred, one-sided at the mask's edge, NaN where isolated
+if dim == 2, A = A.'; wet = wet.'; end
+[n1, n2] = size(A); D = nan(n1, n2);
+Ap = [A(2:end, :); nan(1, n2)]; Am = [nan(1, n2); A(1:end - 1, :)];
+wp = [wet(2:end, :); false(1, n2)]; wm = [false(1, n2); wet(1:end - 1, :)];
+cen = wet & wp & wm; D(cen) = (Ap(cen) - Am(cen)) / (2 * h);
+fw = wet & wp & ~wm; D(fw) = (Ap(fw) - A(fw)) / h;
+bw = wet & ~wp & wm; D(bw) = (A(bw) - Am(bw)) / h;
+if dim == 2, D = D.'; end
+end
+
+function [phi, curl] = solve_phi_(Gx, Gy, mask, dx, dy)
+% least-squares phi with grad phi = (Gx, Gy) on the cells of mask (its largest connected part)
+sz = size(mask);
+[a, b] = pairs_(mask, 1); [a2, b2] = pairs_(mask, 2);
+gr = graph([a; a2], [b; b2], [], prod(sz));
+cc = conncomp(gr); cc(~mask(:)) = 0;
+cnt = accumarray(cc(cc > 0)', 1); [~, big] = max(cnt);
+mask = reshape(cc == big, sz);
+idx = zeros(sz); idx(mask) = 1:nnz(mask); N = nnz(mask);
+[a, b] = pairs_(mask, 1); [a2, b2] = pairs_(mask, 2);
+rx = dx * (Gx(a) + Gx(b)) / 2; ry = dy * (Gy(a2) + Gy(b2)) / 2;
+ne = numel(a) + numel(a2);
+A = sparse([(1:ne)'; (1:ne)'], [idx([b; b2]); idx([a; a2])], [ones(ne, 1); -ones(ne, 1)], ne, N);
+A = [A; sparse(1, 1, 1, 1, N)]; rhs = [rx; ry; 0];
+p = (A' * A) \ (A' * rhs);
+curl = norm(A * p - rhs) / norm(rhs);
+phi = nan(sz); phi(mask) = p;
+end
+
+function [a, b] = pairs_(mask, dim)
+% linear indices of neighbouring cells (a, then b one step along dim), both in mask
+sz = size(mask);
+if dim == 1
+    m = mask(1:end - 1, :) & mask(2:end, :); [I, J] = find(m); a = sub2ind(sz, I, J); b = sub2ind(sz, I + 1, J);
+else
+    m = mask(:, 1:end - 1) & mask(:, 2:end); [I, J] = find(m); a = sub2ind(sz, I, J); b = sub2ind(sz, I, J + 1);
+end
+end
+
+function A = fill_(A, wet)
+% wet cells where A is NaN take the mean of their filled neighbours, repeatedly
+for it = 1:500
+    miss = wet & ~isfinite(A);
+    if ~any(miss(:)), break; end
+    s = zeros(size(A)); n = zeros(size(A)); Af = A; Af(~isfinite(Af)) = 0; fin = isfinite(A);
+    s(2:end, :) = s(2:end, :) + Af(1:end - 1, :); n(2:end, :) = n(2:end, :) + fin(1:end - 1, :);
+    s(1:end - 1, :) = s(1:end - 1, :) + Af(2:end, :); n(1:end - 1, :) = n(1:end - 1, :) + fin(2:end, :);
+    s(:, 2:end) = s(:, 2:end) + Af(:, 1:end - 1); n(:, 2:end) = n(:, 2:end) + fin(:, 1:end - 1);
+    s(:, 1:end - 1) = s(:, 1:end - 1) + Af(:, 2:end); n(:, 1:end - 1) = n(:, 1:end - 1) + fin(:, 2:end);
+    put = miss & n > 0;
+    if ~any(put(:)), break; end
+    A(put) = s(put) ./ n(put);
+end
+end
+
+function [Fs, Fx] = faces_(phi3, wet, dz, dx, irng, jrng)
+% y-force on the solid of the box (per rho0): wet cell, solid north, +phi dz dx; solid south, -phi dz dx
+Fx = zeros(numel(irng), 1); dz3 = reshape(dz, 1, 1, []);
+P = phi3(irng, jrng, :); W = wet(irng, jrng, :); P(~W) = 0;
+n_ = W(:, 1:end - 1, :) & ~W(:, 2:end, :);            % wet j, solid j + 1
+s_ = ~W(:, 1:end - 1, :) & W(:, 2:end, :);            % solid j, wet j + 1
+c = (P(:, 1:end - 1, :) .* n_ - P(:, 2:end, :) .* s_) .* dz3 * dx;
+Fx(:) = sum(c, [2 3]); Fs = sum(Fx);
+end
+
+function S = smooth_(A, msk, ns)
+% Gaussian smoothing over ns cells (e-folding), masked; NaN outside msk
+h = ceil(3 * ns); [X, Y] = ndgrid(-h:h); K = exp(-(X .^ 2 + Y .^ 2) / (2 * ns ^ 2));
+A0 = A; A0(~msk | ~isfinite(A)) = 0; m = double(msk & isfinite(A));
+S = conv2(A0, K, 'same') ./ conv2(m, K, 'same'); S(~msk) = NaN;
+end
+
+function m = ps_cmap_(name)
+try, m = cmocean(name, 256); catch, t = linspace(0, 1, 128)'; m = [[0.09 0.25 0.55] + (1 - [0.09 0.25 0.55]) .* t; 1 - (1 - [0.55 0.10 0.10]) .* t]; end
+end
+
+function s = short_(runs)
+s = regexprep(runs, '^SH_ramp10_', ''); s = regexprep(s, '_sig5_dx250(_100d)?', ''); s = regexprep(s, '_dx250', '');
+s = strrep(s, '_', ' ');
+end
+
+function expo_(T, sh, key, var, name, refname)
+% the sweep's runs and the reference (listed under the first sweep only)
+ref = find(sh & strcmp(T.run, refname), 1);
+sel = sh & strcmp(T.sweep, key); if ~isempty(ref), sel(ref) = true; end
+xv = T.(var)(sel); if strcmp(var, 'Zs'), xv = T.h(sel); end
+if nnz(sel) < 2 || numel(unique(xv)) < 2 || any(~isfinite(T.F_K(sel))) || any(T.F(sel) <= 0), fprintf('  %s: too few runs for an exponent\n', name); return; end
+pm = polyfit(log(xv), log(T.F(sel)), 1); pk = polyfit(log(xv), log(T.F_K(sel)), 1);
+fprintf('  exponent of F in %s (%d runs): model %.2f, hybrid law %.2f (linear 1, quadratic in v0 2; h: 1 to 2)\n', ...
+        name, nnz(sel), pm(1), pk(1));
+end
+
+function r = r2log_(y, x)
+ok = isfinite(x) & isfinite(y) & x > 0 & y > 0;
+if nnz(ok) < 3, r = NaN; return; end
+r = corr_(log(x(ok)), log(y(ok))) ^ 2;
+end
+
+function r = corr_(a, b)
+ok = isfinite(a) & isfinite(b);
+if nnz(ok) < 3, r = NaN; return; end
+C = corrcoef(a(ok), b(ok)); r = C(1, 2);
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function selftest_()
+% the numerical pieces on synthetic fields with known answers
+fprintf('explore_form_drag selftest\n');
+% 1. least-squares pressure from an exact gradient, on a domain with a hole and a coast
+nx = 80; ny = 60; dx = 250; dy = 250;
+[X, Y] = ndgrid((0:nx - 1) * dx, (0:ny - 1) * dy);
+phi = 0.3 * sin(X / 4e3) .* cos(Y / 3e3) + 2e-5 * X;
+mask = true(nx, ny); mask(30:40, 20:35) = false; mask(1, :) = false;
+Gx = ddim_(phi, mask, dx, 1); Gy = ddim_(phi, mask, dy, 2);
+[p, cu] = solve_phi_(Gx, Gy, mask, dx, dy);
+e = p(mask) - phi(mask); e = e - mean(e);
+fprintf('  1. pressure rebuild: rms error / rms phi = %.2e, curl frac %.2e (expect ~1e-3, discretization)\n', ...
+        sqrt(mean(e .^ 2)) / std(phi(mask)), cu);
+% 2. the staircase force: phi = c y, uniform; the force on a bump is -c V (Archimedes along y)
+nz = 30; dz = 1 * ones(nz, 1); zc = -nz + 0.5 + (0:nz - 1)';
+H = 25 - 15 * exp(-((X - 10e3) .^ 2 / (2 * 4e3 ^ 2) + (Y - 7.5e3) .^ 2 / (2 * 2e3 ^ 2)));
+H(:, 1) = 25; H(:, end) = 25;                           % equal depths at the ends
+wet = reshape(zc, 1, 1, []) > -H;
+cg = 3e-6; phi3 = repmat(cg * Y, 1, 1, nz);
+Fs = faces_(phi3, wet, dz, dx, 1:nx, 1:ny);
+V = sum(~wet & reshape(zc, 1, 1, []) > -25, 'all') * dx * dy * 1;
+% the model's discrete drag: the pressure of the wet cells beside the solid (its v-face momentum
+% budget telescopes to that), so each solid run along y counts one cell more than its length
+nr = sum(wet(:, 1:end - 1, :) & ~wet(:, 2:end, :), 'all');
+fprintf('  2. staircase drag: F / (-c (V + runs dy dx dz)) = %.6f (expect 1); F / (-c V) = %.3f\n', ...
+        Fs / (-cg * (V + nr * dy * dx)), Fs / (-cg * V));
+F1 = faces_(ones(nx, ny, nz), wet, dz, dx, 1:nx, 1:ny);
+fprintf('     closure with phi = 1: %.3g m^2 (expect 0)\n', F1);
+% 3. a pressure field high upstream, low downstream of the bump gives a drag > 0
+phi3 = repmat(-1e-3 * tanh((Y - 7.5e3) / 2e3), 1, 1, nz);
+fprintf('  3. high upstream, low downstream: F = %.3g (expect > 0)\n', faces_(phi3, wet, dz, dx, 1:nx, 1:ny));
+% 4. derivatives exact on a linear field, one-sided at edges
+A = 2 * X + 3 * Y; Dx = ddim_(A, mask, dx, 1); Dy = ddim_(A, mask, dy, 2);
+fprintf('  4. derivatives of a linear field: max errors %.1e %.1e (expect 0)\n', ...
+        max(abs(Dx(mask) - 2), [], 'omitnan'), max(abs(Dy(mask) - 3), [], 'omitnan'));
+% 5. geostrophic flow: u, v from phi; the momentum rebuild returns phi
+f0 = 8.4168e-5; nz2 = 3; Kt = 1:nz2;
+u3 = repmat(-Gy / f0, 1, 1, nz2); v3 = repmat(Gx / f0, 1, 1, nz2);
+u3(~isfinite(u3)) = 0; v3(~isfinite(v3)) = 0;
+zz = zeros(nx, ny, nz2); w3 = repmat(mask, 1, 1, nz2);
+[p5, c5] = level_phi_(nz2, Kt, u3, v3, zz, zz, zz, zz, zz, w3, ones(nz2, 1), dx, dy, f0, true(nx, ny));
+ok = isfinite(p5) & mask; e = p5(ok) - phi(ok); e = e - mean(e);
+fprintf('  5. geostrophic rebuild: rms error / rms phi = %.2e, curl frac %.2e\n', sqrt(mean(e .^ 2)) / std(phi(ok)), c5);
+end
