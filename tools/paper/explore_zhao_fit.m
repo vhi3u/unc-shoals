@@ -53,11 +53,20 @@ function R = explore_zhao_fit(varargin)
 % APE, regime fit; (b) the same with the measured APE; (c) offshore transport,
 % Eq. 5 with (a)'s EKE and the fitted c_e. The wind runs (10-13 and 6-7) are
 % the old ones, with the transport pinned at the y boundaries: provisional.
-% Returns the per-run table. Options: as ps_config.
+% Returns the per-run table. Options: as ps_config, and 'wind' (false: the
+% no-wind runs only, the shoal and inflow sweeps; then the fits are a alone and
+% a, b with Zhao's no-wind c = 8, n = 1, and all four, and the figure shows the
+% four-constant fit).
 
+% 'wind' (false): include the wind runs. Off while the wind runs are being
+% redone (their boundaries pinned the transport): then only the no-wind runs,
+% the shoal (bathymetry) and inflow sweeps, are fitted.
+iw = find(strcmpi(varargin(1:2:end), 'wind'), 1);
+wind = false; if ~isempty(iw), wind = varargin{2 * iw}; varargin(2 * iw - 1:2 * iw) = []; end
 c = ps_config(varargin{:}); S = ps_style();
 T = ps_theory(c);
 T = T(~T.cape_only, :);
+if ~wind, T = T(T.tau == 0, :); end
 n = height(T);
 f = c.f; Lbox = T.Properties.UserData.Lbox;
 gp = T.gp0; Ld = T.Ld0; H0 = (Ld .* f) .^ 2 ./ gp;          % ps_theory's H0 (Ld0 = sqrt(g'_0 H0) / f)
@@ -66,8 +75,8 @@ rg = sign(tau);                                              % 0 no wind, 1 upwe
 base = struct('eq8', gp .* H0 / 6, 'meas', T.APE ./ T.A_box);
 names = {'eq8', 'Eq. 8 APE'; 'meas', 'measured APE'};
 
-fprintf('\n════ ZHAO ET AL. EKE THEORY, REFITTED (%d runs: %d no wind, %d upwelling, %d downwelling) ════\n', ...
-        n, sum(rg == 0), sum(rg > 0), sum(rg < 0));
+fprintf('\n════ ZHAO ET AL. EKE THEORY, REFITTED (%d runs: %d no wind, %d upwelling, %d downwelling%s) ════\n', ...
+        n, sum(rg == 0), sum(rg > 0), sum(rg < 0), repmat('; wind runs left out', 1, ~wind));
 fprintf('  g''_0 %.3g .. %.3g m/s^2, H0 %.1f m, Ld_0 %.2f km (Eq. 8 APE per volume g''H0/6 = %.3g .. %.3g m^2/s^2)\n', ...
         min(gp), max(gp), mean(H0), mean(Ld) / 1e3, min(base.eq8), max(base.eq8));
 fprintf('  %-28s %6s %8s %7s %7s %10s %10s %10s\n', 'run', 'tau', 'v0', 's', 'R', 'EKE', 'eq8/vol', 'meas/vol');
@@ -110,11 +119,19 @@ fprintf('  (sqrt(EKE) cm/s, Q mSv)\n');
 M = struct('key', {}, 'name', {}, 'np', {}, 'pred', {}, 'p0', {}, 'str', {});
 M(end + 1) = struct('key', 'fixed', 'name', 'fixed (earlier scripts)', 'np', 0, ...
                     'pred', @(p, b) fixed_(b, s, Rr, rg), 'p0', [], 'str', @(p) 'no constant fitted');
+M(end + 1) = struct('key', 'a', 'name', 'a (Zhao no-wind c n b)', 'np', 1, ...
+                    'pred', @(p, b) exp(p(1)) * b .* (1 + 8 * s) ./ (1 + 0 * Rr), 'p0', log(0.1), ...
+                    'str', @(p) sprintf('a %.3g (c 8, n 1, b 0)', exp(p(1))));
+M(end + 1) = struct('key', 'ab', 'name', 'a b (Zhao no-wind c n)', 'np', 2, ...
+                    'pred', @(p, b) exp(p(1)) * b .* (1 + 8 * s) ./ (1 + 100 ./ (1 + exp(-p(2))) .* Rr), ...
+                    'p0', [log(0.1), 0], 'str', @(p) sprintf('a %.3g, b %.3g (c 8, n 1)', exp(p(1)), 100 / (1 + exp(-p(2)))));
 M(end + 1) = struct('key', 'one', 'name', 'one set a b c n', 'np', 4, ...
                     'pred', @(p, b) form_(p(1:4), b, s, Rr), 'p0', [log(0.1), 0, 0, 0.3], 'str', @(p) coef_str_(p(1:4)));
 M(end + 1) = struct('key', 'regime', 'name', 'per regime (Zhao)', 'np', 8, ...
                     'pred', @(p, b) regime_(p, b, s, Rr, rg), 'p0', [log(0.1), 0, 0, 0.3, log(0.1), 0, log(0.1), 0], ...
                     'str', @(p) regime_str_(p));
+if ~any(rg ~= 0), M = M(~strcmp({M.key}, 'regime')); end      % one regime: the same as 'one set'
+fk = 'one'; if any(rg ~= 0), fk = 'regime'; end                % the fit shown: Zhao's (all four constants per regime)
 R = T(:, {'run', 'sweep', 'tau', 'v0', 'eke', 's', 'R', 'Q', 'QEk'});
 res = struct();
 fprintf('\n  %-14s %-24s %3s | %7s %7s | %7s %7s | %6s\n', 'APE', 'coefficients', 'k', 'R2 sqrt', 'LOO', 'R2 log', 'LOO', 'rms10');
@@ -128,7 +145,7 @@ for a = 1:size(names, 1)
         if M(m).np > 0
             for i = find(use)'
                 mk = use; mk(i) = false;
-                if ~identifiable_(M(m).key, rg, mk), continue; end
+                if ~identifiable_(M(m).key, M(m).np, rg, mk), continue; end
                 pi_ = fit_(M(m), y, b, mk); yi = M(m).pred(pi_, b); yl(i) = yi(i);
             end
         end
@@ -145,21 +162,21 @@ fprintf(['  (R2 sqrt: of sqrt(EKE), Zhao''s measure (0.79 in their runs); LOO: e
          '   constants fitted without it, "-" where it cannot be (a regime left with fewer runs than its\n' ...
          '   constants); rms10: rms error of log10 EKE, 0.1 is about 25%%)\n']);
 
-fprintf('\n  PER RUN, sqrt(EKE) (cm/s): model and the regime fits\n');
+fprintf('\n  PER RUN, sqrt(EKE) (cm/s): model and the "%s" fit\n', M(strcmp({M.key}, fk)).name);
 fprintf('  %-28s %8s %8s %8s %8s %8s\n', 'run', 'model', 'eq8', 'eq8 LOO', 'meas', 'meas LOO');
 for k = 1:n
-    fprintf('  %-28s %8.2f %8.2f %8.2f %8.2f %8.2f\n', T.run{k}, 100 * sqrt(y(k)), 100 * sqrt(res.eq8.regime.yh(k)), ...
-            100 * sqrt(res.eq8.regime.yl(k)), 100 * sqrt(res.meas.regime.yh(k)), 100 * sqrt(res.meas.regime.yl(k)));
+    fprintf('  %-28s %8.2f %8.2f %8.2f %8.2f %8.2f\n', T.run{k}, 100 * sqrt(y(k)), 100 * sqrt(res.eq8.(fk).yh(k)), ...
+            100 * sqrt(res.eq8.(fk).yl(k)), 100 * sqrt(res.meas.(fk).yh(k)), 100 * sqrt(res.meas.(fk).yl(k)));
 end
 
 % ── Eq. 5: offshore transport ──────────────────────────────────────────
-E = res.eq8.regime.yh;
+E = res.eq8.(fk).yh;
 Qe1 = f * Lbox * Ld .* E ./ gp / 1e3;                        % mSv per unit c_e
 Qm = T.Q; QEk = T.QEk; ok = isfinite(Qm) & isfinite(Qe1) & isfinite(QEk);
 ce = sum(Qe1(ok) .* (Qm(ok) - QEk(ok))) / sum(Qe1(ok) .^ 2); % least squares, Q - Q_Ek = c_e Qe1
 Qz = 1.1 * Qe1 + QEk; Qf = ce * Qe1 + QEk;
 R.Q_zhao = Qz; R.Q_fit = Qf;
-fprintf('\n  EQ. 5, OFFSHORE TRANSPORT (mSv), with the Eq. 8 regime fit''s EKE, against the model''s Q_sb,off\n');
+fprintf('\n  EQ. 5, OFFSHORE TRANSPORT (mSv), with the Eq. 8 "%s" fit''s EKE, against the model''s Q_sb,off\n', M(strcmp({M.key}, fk)).name);
 fprintf('  c_e = 1.1 (Zhao): R^2 = %.2f;  c_e fitted = %.2f: R^2 = %.2f\n', r2_(Qm, Qz), ce, r2_(Qm, Qf));
 fprintf('  %-28s %8s %8s %8s %8s %8s\n', 'run', 'model Q', 'Q_Ek', 'Qeddy1.1', 'Q 1.1', 'Q fit');
 for k = 1:n
@@ -171,17 +188,18 @@ fprintf(['  (Zhao''s Q has no transport steered by the shoal or carried by its s
 % ── figure ──────────────────────────────────────────────────────────
 fg = figure('Color', 'w', 'Position', [40 40 1800 640], 'Visible', 'off');
 tl = tiledlayout(fg, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
-ax = nexttile(tl); r = res.eq8.regime;
+ax = nexttile(tl); r = res.eq8.(fk);
 ps_scatter(ax, T, sqrt(r.yh), sqrt(y), S, c, 'Theory \surdEKE (m s^{-1})', 'Model \surdEKE (m s^{-1})', ...
            '(a) Eq. 8 APE', 'legend', true);
 lg = findobj(fg, 'Type', 'Legend'); if ~isempty(lg), set(lg, 'Location', 'southeast'); end
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', r.r2), 'Units', 'normalized', 'FontSize', S.fs);
-ax = nexttile(tl); r = res.meas.regime;
+ax = nexttile(tl); r = res.meas.(fk);
 ps_scatter(ax, T, sqrt(r.yh), sqrt(y), S, c, 'Theory \surdEKE (m s^{-1})', 'Model \surdEKE (m s^{-1})', ...
            '(b) Measured APE');
 text(ax, 0.05, 0.92, sprintf('R^2 = %.2f', r.r2), 'Units', 'normalized', 'FontSize', S.fs);
 ax = nexttile(tl);
-ps_scatter(ax, T, Qf, Qm, S, c, 'Q_{eddy} + Q_{Ek} (mSv)', 'Model Q_{sb,off} (mSv)', ...
+xq = 'Q_{eddy} (mSv)'; if wind, xq = 'Q_{eddy} + Q_{Ek} (mSv)'; end
+ps_scatter(ax, T, Qf, Qm, S, c, xq, 'Model Q_{sb,off} (mSv)', ...
            sprintf('(c) Offshore Transport, c_e = %.2f', ce));
 aq = [Qf; Qm]; aq = aq(isfinite(aq));
 if ~isempty(aq) && min(aq) < 0
@@ -238,10 +256,10 @@ v = yh(mask);
 if any(~isfinite(v) | v <= 0 | imag(v) ~= 0), J = 1e6; else, J = sum((log(v) - log(y(mask))) .^ 2); end
 end
 
-function ok = identifiable_(key, rg, mask)
-% the regime fit needs 4 no-wind runs and 2 of each wind regime that has runs
+function ok = identifiable_(key, np, rg, mask)
+% more runs than constants; the regime fit: 4 no-wind runs and 2 of each wind regime that has runs
 ok = true;
-if ~strcmp(key, 'regime'), ok = sum(mask) > 4; return; end
+if ~strcmp(key, 'regime'), ok = sum(mask) > np; return; end
 ok = sum(mask & rg == 0) >= 4;
 for g = [1 -1]
     if any(rg == g), ok = ok && sum(mask & rg == g) >= 2; end
