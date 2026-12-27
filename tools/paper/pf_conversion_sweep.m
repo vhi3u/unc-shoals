@@ -23,7 +23,8 @@ function pf_conversion_sweep(varargin)
 % 'view', 'ratio': instead, C_BC / C_BT on a log scale ('rlim', 0.1 to 10;
 % balance, red where C_BC is larger, blue where C_BT is), only where both are
 % > 0 and their sum > 'mask' x t (0.1; the ratio of two small numbers is noise),
-% white elsewhere; one colorbar; written as pf_conversion_sweep_ratio.
+% each colour faded toward light gray by the strength min((C_BC + C_BT) / t, 1),
+% the rest of the water light gray; one colorbar; written as pf_conversion_sweep_ratio.
 % Options: as ps_config, 'pct', 'level', 'smooth', 'tau' (N/m^2, 0.02), 'xmax',
 % 'iso', 'view' ('overlap', 'ratio'), 'mask', 'rlim'.
 % Writes pf_conversion_sweep.png (extra/: not a paper figure).
@@ -131,14 +132,16 @@ end
 
 function C = ratio_(d, t, o, S)
 % log10(C_BC / C_BT) on balance over o.rlim (red: C_BC larger, blue: C_BT), where
-% both are > 0 and their sum > o.mask x t; white elsewhere, land in sand
+% both are > 0 and their sum > o.mask x t, faded toward light gray by the strength
+% min((C_BC + C_BT) / t, 1); the rest of the water light gray, land in sand
 ok = d.wet & d.BCs > 0 & d.BTs > 0 & (d.BCs + d.BTs) > o.mask * t;
 R = zeros(size(d.BCs)); R(ok) = log10(d.BCs(ok) ./ d.BTs(ok)); lr = log10(o.rlim);   % real: only where both > 0
 cm = S.balance; n = size(cm, 1);
 i = round((min(max(R, lr(1)), lr(2)) - lr(1)) / diff(lr) * (n - 1)) + 1; i(~ok) = 1;
 C = zeros([size(R) 3]);
+g = 0.9; w = min(max(d.BCs + d.BTs, 0) / t, 1); w(~ok) = 0;     % light gray: no ratio, or weak
 for j = 1:3
-    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 1; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;
+    Cj = (1 - w) * g + w .* reshape(cm(i, j), size(R)); Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;
 end
 end
 
