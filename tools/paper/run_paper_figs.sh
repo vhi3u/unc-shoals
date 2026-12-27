@@ -37,7 +37,7 @@ else
     FIGS=(pf_bathymetry_sweep pf_reference_still pf_streamfunction
           pf_transport_eke pf_cross_shelf_u pf_surface_eke
           pf_sections_energy pf_conversion_overlap pf_conversion_sweep pf_pv_3d
-          pf_vorticity_upwelling pf_vorticity_downwelling pf_vorticity_condensed
+          pf_vorticity_upwelling pf_vorticity_downwelling pf_vorticity_condensed pf_vorticity_v0
           pf_temperature_upwelling pf_temperature_downwelling)
 fi
 CLUSTER="${1:-paper_sweep_main}"
