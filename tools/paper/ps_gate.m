@@ -3,7 +3,7 @@ function G = ps_gate(c, label)
 %
 % For pf_equilibration and pf_qoff_eddy. Reads the run's time_avg_3d windows (5-day means; ALL
 % windows, not only c.span) at the shelf-break gate x = x_line (jet_xs) between the strips, and
-% the shelf box (x < x_line), cached in c.cache/gate_<label>.mat.
+% the shelf box (x < x_line), cached in c.cache/qgate_<label>.mat.
 %
 % Time series, one value per 5-day window (G.t: the window's last day):
 %   eke    shelf-mean EKE within the window, 1/2 (<uu> - <u>^2 + <vv> - <v>^2), volume mean (m^2/s^2)
@@ -22,10 +22,11 @@ function G = ps_gate(c, label)
 %          snapshots' own mean and variance (m^2/s); their ratio goes to the log.
 
 r = ps_run(c, label);
-cf = fullfile(c.cache, ['gate_' label '.mat']);
+cf = fullfile(c.cache, ['qgate_' label '.mat']);      % not gate_: explore_eke_pathways' cache
 if ~c.refresh && isfile(cf)
     S = load(cf, 'G');
-    if S.G.stamp == r.stamp && isequal(S.G.span, c.span) && S.G.strip == c.strip, G = S.G; G.r = r; return; end
+    if all(isfield(S.G, {'stamp', 'span', 'strip', 'Qmean', 'eke'})) && S.G.stamp == r.stamp ...
+            && isequal(S.G.span, c.span) && S.G.strip == c.strip, G = S.G; G.r = r; return; end
 end
 fprintf('ps_gate: %s (%d windows) ... ', label, numel(r.t)); t0 = tic;
 f = r.favg; nz = numel(r.z); ja = r.ja; nj = numel(ja); ix = r.ixl;
