@@ -20,19 +20,21 @@ function pf_conversion_sweep(varargin)
 % caption). The key, right of the maps, gives the colour of every pair. The log
 % has each run's shelf means and the shares of the shelf where each is above
 % 'level' x t (0.25) alone and where both are.
-% 'view', 'ratio': instead, C_BC / C_BT on a log scale ('rlim', 0.1 to 10;
-% balance, red where C_BC is larger, blue where C_BT is), only where both are
-% > 0 and their sum > 'mask' x t (0.1; the ratio of two small numbers is noise),
-% the rest of the water light gray; one colorbar; written as pf_conversion_sweep_ratio.
+% 'view', 'fraction': instead, the baroclinic share of the conversion to EKE,
+% C_BC+ / (C_BC+ + C_BT+) with X+ = max(X, 0), 0 to 1 on balance (red: all
+% baroclinic, blue: all barotropic, white: equal), so a strong C_BC where C_BT
+% <= 0 is red, not left out; drawn where C_BC+ + C_BT+ > 'mask' x t (0.1; the
+% share of two small numbers is noise), the rest of the water light gray; one
+% colorbar; written as pf_conversion_sweep_fraction.
 % Options: as ps_config, 'pct', 'level', 'smooth', 'tau' (N/m^2, 0.02), 'xmax',
-% 'iso', 'view' ('overlap', 'ratio'), 'mask', 'rlim'.
+% 'iso', 'view' ('overlap', 'fraction'), 'mask'.
 % Writes pf_conversion_sweep.png (extra/: not a paper figure).
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'pct', 99); addParameter(ip, 'level', 0.25); addParameter(ip, 'smooth', 8); addParameter(ip, 'tau', 0.02);
 addParameter(ip, 'xmax', 65); addParameter(ip, 'iso', 20);
-addParameter(ip, 'view', 'overlap'); addParameter(ip, 'mask', 0.1); addParameter(ip, 'rlim', [0.1 10]);
-parse(ip, varargin{:}); o = ip.Results; rat = strcmp(o.view, 'ratio');
+addParameter(ip, 'view', 'overlap'); addParameter(ip, 'mask', 0.1);
+parse(ip, varargin{:}); o = ip.Results; rat = strcmp(o.view, 'fraction');
 c = ps_config(varargin{:}); S = ps_style();
 
 % the twelve runs, with their titles
@@ -76,7 +78,7 @@ for i = 1:2
         if isempty(d), axis(ax, 'off'); continue; end
         hold(ax, 'on');
         a = min(max(d.BCs, 0) / t, 1); b = min(max(d.BTs, 0) / t, 1); a(~d.wet) = 0; b(~d.wet) = 0;
-        if rat, Cimg = ratio_(d, t, o, S); else, Cimg = rgb_(d.H, a, b, red, blue, S); end
+        if rat, Cimg = fraction_(d, t, o, S); else, Cimg = rgb_(d.H, a, b, red, blue, S); end
         image(ax, d.x, d.y, permute(Cimg, [2 1 3]));
         set(ax, 'YDir', 'normal');
         Hc = d.H; Hc(Hc <= 0) = NaN;                               % the shoal (and the coast): one thin isobath
@@ -94,15 +96,14 @@ P = pos(1, 6) .* [L.fw L.fh L.fw L.fh];                          % the key: righ
 if rat                                                           % a colorbar beside both rows, their full height
     P2 = pos(2, 6) .* [L.fw L.fh L.fw L.fh]; h = P(2) + P(4) - P2(2);   % the full height of both rows
     k = axes(f, 'Position', L.px(P(1) + P(3), P2(2), 1, 1), 'Visible', 'off');
-    colormap(k, S.balance); clim(k, log10(o.rlim));
+    colormap(k, S.balance); clim(k, [0 1]);
     cb = colorbar(k, 'Position', L.px(P(1) + P(3) + L.cb_gap, P2(2), L.cb_w, h));
-    tk = ceil(log10(o.rlim(1))):floor(log10(o.rlim(2)));
-    cb.Ticks = tk; cb.TickLabels = compose('%g', 10 .^ tk); cb.FontSize = S.fs;
-    cb.Label.String = 'C_{BC} / C_{BT}'; cb.Label.FontSize = S.fs;
+    cb.Ticks = 0:0.5:1; cb.FontSize = S.fs;
+    cb.Label.String = 'C_{BC} / (C_{BC} + C_{BT})'; cb.Label.FontSize = S.fs;
 else
     kw = 95; key_(f, S, red, blue, t, L.px(P(1) + P(3) + 60, P(2) + P(4) - kw - 40, kw, kw));
 end
-ps_save(f, c, ['pf_conversion_sweep' ternary_(rat, '_ratio', '')], S);
+ps_save(f, c, ['pf_conversion_sweep' ternary_(rat, '_fraction', '')], S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
@@ -128,16 +129,17 @@ for m = 1:2
 end
 end
 
-function C = ratio_(d, t, o, S)
-% log10(C_BC / C_BT) on balance over o.rlim (red: C_BC larger, blue: C_BT), where
-% both are > 0 and their sum > o.mask x t; the rest of the water light gray, land in sand
-ok = d.wet & d.BCs > 0 & d.BTs > 0 & (d.BCs + d.BTs) > o.mask * t;
-R = zeros(size(d.BCs)); R(ok) = log10(d.BCs(ok) ./ d.BTs(ok)); lr = log10(o.rlim);   % real: only where both > 0
+function C = fraction_(d, t, o, S)
+% C_BC+ / (C_BC+ + C_BT+) on balance over 0..1 (red: baroclinic, blue: barotropic),
+% where C_BC+ + C_BT+ > o.mask x t; the rest of the water light gray, land in sand
+pc = max(d.BCs, 0); pt = max(d.BTs, 0); s = pc + pt;
+ok = d.wet & s > o.mask * t;
+R = zeros(size(s)); R(ok) = pc(ok) ./ s(ok);
 cm = S.balance; n = size(cm, 1);
-i = round((min(max(R, lr(1)), lr(2)) - lr(1)) / diff(lr) * (n - 1)) + 1; i(~ok) = 1;
+i = round(R * (n - 1)) + 1; i(~ok) = 1;
 C = zeros([size(R) 3]);
 for j = 1:3
-    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 0.9; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;   % light gray: no ratio
+    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 0.9; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;   % light gray: weak
 end
 end
 
