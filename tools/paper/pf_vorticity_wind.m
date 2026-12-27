@@ -16,7 +16,9 @@ function pf_vorticity_wind(varargin)
 % nearest in the table); pf_vorticity_condensed.png (pf_temperature_condensed for 'T').
 % Writes pf_vorticity_<upwelling|downwelling>.png ('Ro') or
 % pf_temperature_<upwelling|downwelling>.png ('T').
-% Options: as ps_config, 'sign' ('up', 'down', 'pair'), 'tau', 'field', 'day' (Inf: the last snapshot), 'climRo'.
+% 'sign', 'v0': the same three-column layout for the inflow sweep (no wind, v0 = 0.1, 0.15, 0.2 m/s);
+% pf_vorticity_v0.png (pf_temperature_v0 for 'T').
+% Options: as ps_config, 'sign' ('up', 'down', 'pair', 'v0'), 'tau', 'field', 'day' (Inf: the last snapshot), 'climRo'.
 
 ip = inputParser; ip.KeepUnmatched = true;
 addParameter(ip, 'sign', 'up'); addParameter(ip, 'field', 'Ro'); addParameter(ip, 'tau', 0.02); addParameter(ip, 'day', Inf); addParameter(ip, 'climRo', [-1 1]);
@@ -34,6 +36,10 @@ if ~c.legacy     % the reference, then the table's winds of this sign, weakest f
         if strcmp(o.sign, 'up'), labs = [labs, w.labels(i0 + 1:end)]; else, labs = [labs, flip(w.labels(1:i0 - 1))]; end
     end
     if strcmp(o.sign, 'pair'), labs = pair_(c, w, o.tau); nm = 'condensed'; end
+    if strcmp(o.sign, 'v0')               % no wind, the inflow sweep instead: v0 = 0.1, 0.15, 0.2 m/s
+        w = c.sweeps(strcmp({c.sweeps.key}, 'v0')); if isempty(w), error('pf_vorticity_wind: no v0 sweep in %s', c.cluster); end
+        labs = w.labels; nm = 'v0';
+    end
     if isinf(o.day), o.day = c.span(2); end   % the same day in every run (the reference runs longer)
 end
 n = numel(labs); D = cell(1, n);
@@ -67,8 +73,9 @@ for k = 1:n
     d = D{k};
     if isempty(d), axis(ax, 'off'); text(ax, 0.5, 0.5, [labs{k} ': missing'], 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none'); continue; end
     if isT, A = d.T; else, A = d.Ro; end
+    if strcmp(o.sign, 'v0'), ttl = {sprintf('v_0 = %g m s^{-1}', d.F.r.v0), ''}; else, ttl = name_(d.F.r); end
     ps_map(ax, d.F, A, S, 'cmap', cmap, 'clim', cl, 'x_line', d.F.r.x_line / 1e3, ...
-           'ylabels', k == 1, 'xlabels', true, 'title', name_(d.F.r), ...
+           'ylabels', k == 1, 'xlabels', true, 'title', ttl, ...
            'strip', c.strip, 'equal', false, ...
            'isobaths', [], 'lw_gate', S.lw_transect);     % no isobaths
     if ~isempty(lv)                                 % isopycnals black, labelled in magenta
