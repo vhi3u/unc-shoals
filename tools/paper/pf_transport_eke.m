@@ -14,9 +14,6 @@ function pf_transport_eke(varargin)
 %   EKE: shelf mean (x < x_line, between the strips, volume mean), m^2/s^2.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
-% Inflow panel: dashed, the proportional scaling from the reference run, Q ~ v0 (blue) and
-% EKE ~ v0^2 (red); solid below dashed = less flux / EKE than the inflow alone gives. The ratios
-% Q/Q_ref/(v0/v0_ref) and EKE/EKE_ref/(v0/v0_ref)^2 go to the log.
 % Options: as ps_config, 'Q'.
 
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off'); parse(ip, varargin{:});
@@ -34,51 +31,26 @@ for k = 1:ns
     v(isnan(v)) = fs_x;
     ok = isfinite(v);
     ax = nexttile(tl); hold(ax, 'on');
-    isv0 = strcmp(sw.key, 'v0');
-    if isv0, [Qp, Ep, vv] = scale_(c, sw, v, Q, E); end   % Q ~ v0, EKE ~ v0^2 from the reference run
     yyaxis(ax, 'left');
     plot(ax, v(ok), Q(ok), '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'MarkerEdgeColor', 'none', ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
-    yl = Q(ok);
-    if isv0, hq = plot(ax, vv, Qp, '--', 'Color', S.col_Q, 'LineWidth', S.lw); yl = [yl; Qp(:)]; end
-    ylim(ax, pad_(yl)); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
+    ylim(ax, pad_(Q(ok))); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
     if mod(k, nc) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     yyaxis(ax, 'right');
     plot(ax, v(ok), E(ok), '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'MarkerEdgeColor', 'none', ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
-    yl = E(ok);
-    if isv0, he = plot(ax, vv, Ep, '--', 'Color', S.col_eke, 'LineWidth', S.lw); yl = [yl; Ep(:)]; end
-    ylim(ax, pad_(yl)); ax.YAxis(2).Color = S.col_eke;
+    ylim(ax, pad_(E(ok))); ax.YAxis(2).Color = S.col_eke;
     if mod(k, nc) == 0 || k == ns, ylabel(ax, 'Shelf EKE (m^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', title_(sw.name));
     ax.YAxis(1).Color = S.col_Q; ax.YAxis(2).Color = S.col_eke;
     xaxis_(ax, sw, v(ok), fs_x);
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
     pbaspect(ax, [1 1 1]);
-    if isv0
-        lg = legend(ax, [hq he], {'\propto v_0', '\propto v_0^2'}, 'Location', 'northwest', 'FontSize', S.fs - 4, ...
-                    'Box', 'off', 'AutoUpdate', 'off');
-        lg.ItemTokenSize = [24 18];
-    end
 end
 ps_save(f, c, 'pf_transport_eke', S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function [Qp, Ep, vv] = scale_(c, sw, v, Q, E)
-% proportional scaling from the reference run (else the weakest inflow): Q ~ v0, EKE ~ v0^2;
-% the run ratios to the log
-i0 = find(strcmp(sw.labels, c.ref), 1);
-ok = isfinite(v) & isfinite(Q) & isfinite(E);
-if isempty(i0) || ~ok(i0), w = find(ok); [~, j] = min(v(w)); i0 = w(j); end
-vv = linspace(min(v(ok)), max(v(ok)), 50);
-Qp = Q(i0) * vv / v(i0); Ep = E(i0) * (vv / v(i0)).^2;
-for m = find(ok)'
-    fprintf('pf_transport_eke: v0 = %.3g  Q = %.4g mSv  Q/Q_ref / (v0/v0_ref) = %.3f   EKE = %.3g  EKE/EKE_ref / (v0/v0_ref)^2 = %.3f\n', ...
-            v(m), Q(m), Q(m) / Q(i0) / (v(m) / v(i0)), E(m), E(m) / E(i0) / (v(m) / v(i0))^2);
-end
-end
-
 function [v, Q, E] = collect_(c, sw, labels, qf)
 n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1);
 for m = 1:n
