@@ -11,22 +11,24 @@ function pf_cross_shelf_u(varargin)
 % cross-shelf transport per unit length, U = int u dz (m^2/s), against y
 % along x = 'x_line' (default the shelf-break gate, jet_xs), for each run
 % (PS_R red, the others green and blue) and the cape-only twin (gray dashed);
-% below it, the same at x = 'x2' (default 50 km). Integrated over y between
+% below it, the same at x = 'x2' (default x_r + L_S, the shoal's offshore end, run
+% by run; x_r = 5 km, the coastal ramp's centre, where L_S starts). Integrated over y between
 % the strips, U gives the net transport across that x. Legend in the upper
 % plot's top-right corner.
-% Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (km, 50;
+% Options: as ps_config, and 'x_line' (km, default the run's jet_xs), 'x2' (default
+% 'shoalend', the paper's; a number in km, written as pf_cross_shelf_u_x<km>;
 % run by run from the ramp's centre x0 = shoreface_L / 2 = 5 km, where L_S starts:
-% 'midshoal' x0 + L_S / 2, 'shoalend' x0 + L_S; written as pf_cross_shelf_u_<x2>, extra/),
+% 'shoalend' x0 + L_S (titled x = x_r + L_S), 'midshoal' x0 + L_S / 2, written as
+% pf_cross_shelf_u_midshoal; the others in extra/),
 % 'level': 'surface' (default, the time-mean top-cell u) or 'depth' (the
 % depth-mean ubar, written as pf_cross_shelf_u_depth, extra/); the line plots
 % are the same either way.
 % Writes pf_cross_shelf_u.png/.pdf.
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 50); addParameter(ip, 'level', 'surface');
+addParameter(ip, 'x_line', []); addParameter(ip, 'x2', 'shoalend'); addParameter(ip, 'level', 'surface');
 parse(ip, varargin{:}); sfc = strcmp(ip.Results.level, 'surface');
 fld = ternary_(sfc, 'u_s', 'ubar');
-mid = ischar(ip.Results.x2); x2num = ip.Results.x2;              % 'midshoal' or 'shoalend': per run
 c = ps_config(varargin{:}); S = ps_style();
 sw = c.sweeps(ismember({c.sweeps.key}, {'Zs', 'Ls', 'Zsh'}));
 F = cell(numel(sw), 3); TW = cell(numel(sw), 3);
@@ -48,7 +50,7 @@ o = struct('map', @(q) q.(fld), 'cmap', S.balance, 'clim', [-cl cl], 'cbtitle', 
            'xmcol', [0.95 0.55 0.00; 0.55 0.15 0.75], 'tcol', [0.95 0.55 0.00; 0.55 0.15 0.75], ...
            'title', sprintf('x = %.1f km', xline_(have{1}, ip.Results.x_line)));
 f = ps_sweep_maps(c, S, sw, F, TW, o);
-ps_save(f, c, ['pf_cross_shelf_u' ternary_(sfc, '', '_depth') ternary_(mid, ['_' char(string(ip.Results.x2))], '')], S);
+ps_save(f, c, ['pf_cross_shelf_u' ternary_(sfc, '', '_depth') x2tag_(ip.Results.x2)], S);
 end
 
 function q = try_(c, label)
@@ -74,9 +76,14 @@ switch user
 end
 end
 
+function s = x2tag_(user)
+% the file name's tag: none for the paper's 'shoalend'
+if ischar(user), s = ternary_(strcmp(user, 'shoalend'), '', ['_' user]); else, s = sprintf('_x%g', user); end
+end
+
 function t = title2_(user)
 if ~ischar(user), t = sprintf('x = %g km', user); return; end
-t = ternary_(strcmp(user, 'midshoal'), 'x = 5 km + L_S/2', 'x = 5 km + L_S');
+t = ternary_(strcmp(user, 'midshoal'), 'x = x_r + L_S/2', 'x = x_r + L_S');
 end
 
 function xl = xline_(q, user)
