@@ -15,15 +15,14 @@ function pf_conversion_sweep(varargin)
 % (99th) percentile of the positive values of either over the ten no-wind runs
 % (the upwelling run, much stronger, saturates); a colour's strength is
 % min(C / t, 1). Both fields smoothed over 'smooth' cells (Hann, 8: 2 km) for the
-% picture only. Black: the 'iso' (20 m) isobath, outlining the shoal; dashed: the
-% shelf-break gate; x from 0 to 'xmax' (65 km). v0 titles without units (the
+% picture only. Black: the 'iso' (20 m) isobath, outlining the shoal; x from 0
+% to 'xmax' (65 km). v0 titles without units (the
 % caption). The key, right of the maps, gives the colour of every pair. The log
 % has each run's shelf means and the shares of the shelf where each is above
 % 'level' x t (0.25) alone and where both are.
 % 'view', 'ratio': instead, C_BC / C_BT on a log scale ('rlim', 0.1 to 10;
 % balance, red where C_BC is larger, blue where C_BT is), only where both are
 % > 0 and their sum > 'mask' x t (0.1; the ratio of two small numbers is noise),
-% each colour faded toward light gray by the strength min((C_BC + C_BT) / t, 1),
 % the rest of the water light gray; one colorbar; written as pf_conversion_sweep_ratio.
 % Options: as ps_config, 'pct', 'level', 'smooth', 'tau' (N/m^2, 0.02), 'xmax',
 % 'iso', 'view' ('overlap', 'ratio'), 'mask', 'rlim'.
@@ -82,7 +81,6 @@ for i = 1:2
         set(ax, 'YDir', 'normal');
         Hc = d.H; Hc(Hc <= 0) = NaN;                               % the shoal (and the coast): one thin isobath
         contour(ax, d.x, d.y, Hc', [o.iso o.iso], 'k-', 'LineWidth', 0.8);
-        xline(ax, d.xg, '--', 'Color', S.gate, 'LineWidth', 1.2);
         xlim(ax, [0 o.xmax]); ylim(ax, [d.y(1) d.y(end)]);
         ps_axes(ax, S, 'xlabel', ternary_(i == 2, 'x (km)', ''), 'ylabel', ternary_(j == 1, 'y (km)', ''), 'title', ttl{i, j});
         set(ax, 'XTick', [0 30 60]);
@@ -132,16 +130,14 @@ end
 
 function C = ratio_(d, t, o, S)
 % log10(C_BC / C_BT) on balance over o.rlim (red: C_BC larger, blue: C_BT), where
-% both are > 0 and their sum > o.mask x t, faded toward light gray by the strength
-% min((C_BC + C_BT) / t, 1); the rest of the water light gray, land in sand
+% both are > 0 and their sum > o.mask x t; the rest of the water light gray, land in sand
 ok = d.wet & d.BCs > 0 & d.BTs > 0 & (d.BCs + d.BTs) > o.mask * t;
 R = zeros(size(d.BCs)); R(ok) = log10(d.BCs(ok) ./ d.BTs(ok)); lr = log10(o.rlim);   % real: only where both > 0
 cm = S.balance; n = size(cm, 1);
 i = round((min(max(R, lr(1)), lr(2)) - lr(1)) / diff(lr) * (n - 1)) + 1; i(~ok) = 1;
 C = zeros([size(R) 3]);
-g = 0.9; w = min(max(d.BCs + d.BTs, 0) / t, 1); w(~ok) = 0;     % light gray: no ratio, or weak
 for j = 1:3
-    Cj = (1 - w) * g + w .* reshape(cm(i, j), size(R)); Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;
+    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 0.9; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;   % light gray: no ratio
 end
 end
 
