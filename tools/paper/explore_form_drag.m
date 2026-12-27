@@ -150,13 +150,17 @@ for k = 1:n, fprintf('  %-34s %8.2f %8.2f %8.2f %8.2f %8.2f\n', T.run{k}, T.QF(k
 fprintf('  log R^2 across the shoal runs: Q_s vs F/fL_S %.2f, Q_sb,off vs F/fx_line %.2f; ratios Q_s/(F/fL_S) %s\n', ...
         r2log_(T.Qs(sh), T.QF(sh)), r2log_(T.Qsb(sh), T.QFW(sh)), sprintf('%.2f ', T.Qs(sh) ./ T.QF(sh)));
 
-fprintf('\n  D4: ALONGSHORE MOMENTUM BUDGET OF THE BOX, per rho0 (m^4/s^2; each term over |F|)\n');
-fprintf('  %-34s %9s | %7s %7s %7s %7s %7s %7s\n', 'run', 'F', 'Cor', 'PE', 'MF_y', 'MF_x', '-Bs', 'resid');
+fprintf('\n  D4: ALONGSHORE MOMENTUM BUDGET OF THE BOX, per rho0 (m^4/s^2; each term over |F|; bare shelf over the reference''s |F|)\n');
+fprintf('  %-34s %9s | %7s %7s %7s %7s %7s %7s | %7s %7s\n', 'run', 'F', 'Cor', 'PE', 'MF_y', 'MF_x', '-Bs', 'resid', ...
+        'PE-PE0', 'Cor-C0');
+PE0 = 0; C0 = 0; if any(isb), PE0 = T.PE(isb); C0 = T.Cor(isb); end
+ir_ = find(strcmp(T.run, c.ref), 1); if isempty(ir_), ir_ = find(sh, 1); end
 for k = 1:n
-    a = abs(T.F(k));
-    fprintf('  %-34s %9.3g | %7.2f %7.2f %7.2f %7.2f %7.2f %7.2f\n', T.run{k}, T.F(k), T.Cor(k) / a, T.PE(k) / a, ...
-            T.MFy(k) / a, T.MFx(k) / a, -T.Bs(k) / a, T.res(k) / a);
+    a = abs(T.F(k)); if a == 0, a = abs(T.F(ir_)); end
+    fprintf('  %-34s %9.3g | %7.2f %7.2f %7.2f %7.2f %7.2f %7.2f | %7.2f %7.2f\n', T.run{k}, T.F(k), T.Cor(k) / a, ...
+            T.PE(k) / a, T.MFy(k) / a, T.MFx(k) / a, -T.Bs(k) / a, T.res(k) / a, (T.PE(k) - PE0) / a, (T.Cor(k) - C0) / a);
 end
+fprintf('  (PE0, C0: the bare shelf''s end pressure and Coriolis terms, so PE-PE0 and Cor-C0 are the shoal''s own)\n');
 fprintf(['  (MF_y + MF_x + Cor + PE + F - Bs = resid; F carried by the Coriolis force on the net cross-shelf flow\n' ...
          '   if Cor/|F| is near -1; the PE term is the alongshore pressure difference between the box ends)\n']);
 
@@ -169,8 +173,8 @@ for k = 1:n
 end
 fprintf(['  (eta = (C_BC + C_BT) / P: the share of the shoal''s work that reaches the eddies; MAPE, EKE box means,\n' ...
          '   m^3/s^2; M0 the bare shelf''s MAPE; wk E/M: EKE / MKE in the wake)\n']);
-fprintf('  log R^2: P_int vs MAPE - M0 %.2f; P_ext vs C_BT %.2f; eta vs Nh/v0: corr %.2f (log)\n', ...
-        r2log_(T.dMAPE(sh), T.P_int(sh)), r2log_(T.CBT(sh), T.P_ext(sh)), corr_(log(T.Nh_v0(sh)), log(T.eta(sh))));
+fprintf('  log R^2: -P_int vs MAPE - M0 %.2f; P_ext vs C_BT %.2f; eta vs Nh/v0: corr %.2f (log)\n', ...
+        r2log_(T.dMAPE(sh), -T.P_int(sh)), r2log_(T.CBT(sh), T.P_ext(sh)), corr_(log(T.Nh_v0(sh)), log(T.eta(sh))));
 
 fprintf('\n  D6: DEPTH-INTEGRATED VORTICITY SOURCES, area integrals (m^3/s^2); flow turning = BPT - BSDT\n');
 fprintf('  %-34s %-6s %10s %10s %10s %10s\n', 'run', 'region', 'BPT', 'BSDT', 'BSC', 'turning');
@@ -215,7 +219,8 @@ ps_scatter(ax, Tn, Tn.Nh_v0, Tn.eta, S, c, 'Nh/v_0', '(C_{BC} + C_{BT}) / P', '(
            'oneone', false);
 if all(Tn.eta > 0), set(ax, 'YScale', 'log'); end
 yl_ = ylim(ax); plot(ax, [pi pi], yl_, 'k:', 'LineWidth', 1.4);
-ps_save(fg, c, 'explore_form_drag', S);
+nm = 'explore_form_drag'; if o.halfwidth ~= 25, nm = sprintf('%s_hw%g', nm, o.halfwidth); end
+ps_save(fg, c, nm, S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
