@@ -21,10 +21,10 @@ function pf_conversion_sweep(varargin)
 % has each run's shelf means and the shares of the shelf where each is above
 % 'level' x t (0.25) alone and where both are.
 % 'view', 'fraction': instead, the baroclinic share of the conversion to EKE,
-% C_BC+ / (C_BC+ + C_BT+) with X+ = max(X, 0), 0 to 1 on balance (red: all
+% C_BC+ / (C_BC+ + C_BT+) with X+ = max(X, 0), 0 to 100 % on balance (red: all
 % baroclinic, blue: all barotropic, white: equal), so a strong C_BC where C_BT
 % <= 0 is red, not left out; drawn where C_BC+ + C_BT+ > 'mask' x t (0.1; the
-% share of two small numbers is noise), the rest of the water light gray; one
+% share of two small numbers is noise), the rest of the water gray; one
 % colorbar; written as pf_conversion_sweep_fraction.
 % Options: as ps_config, 'pct', 'level', 'smooth', 'tau' (N/m^2, 0.02), 'xmax',
 % 'iso', 'view' ('overlap', 'fraction'), 'mask'.
@@ -98,8 +98,8 @@ if rat                                                           % a colorbar be
     k = axes(f, 'Position', L.px(P(1) + P(3), P2(2), 1, 1), 'Visible', 'off');
     colormap(k, S.balance); clim(k, [0 1]);
     cb = colorbar(k, 'Position', L.px(P(1) + P(3) + L.cb_gap, P2(2), L.cb_w, h));
-    cb.Ticks = 0:0.5:1; cb.FontSize = S.fs;
-    cb.Label.String = 'C_{BC} / (C_{BC} + C_{BT})'; cb.Label.FontSize = S.fs;
+    cb.Ticks = 0:0.5:1; cb.TickLabels = {'0', '50', '100'}; cb.FontSize = S.fs;   % percent
+    cb.Label.String = 'C_{BC} / (C_{BC} + C_{BT}) (%)'; cb.Label.FontSize = S.fs;
 else
     kw = 95; key_(f, S, red, blue, t, L.px(P(1) + P(3) + 60, P(2) + P(4) - kw - 40, kw, kw));
 end
@@ -139,7 +139,7 @@ cm = S.balance; n = size(cm, 1);
 i = round(R * (n - 1)) + 1; i(~ok) = 1;
 C = zeros([size(R) 3]);
 for j = 1:3
-    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 0.9; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;   % light gray: weak
+    Cj = reshape(cm(i, j), size(R)); Cj(~ok) = 0.8; Cj(d.H <= 0) = S.sand(j); C(:, :, j) = Cj;   % gray: weak (darker than balance's near-white middle)
 end
 end
 
