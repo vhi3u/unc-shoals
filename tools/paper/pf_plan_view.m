@@ -19,7 +19,7 @@ xl = pR.x_break;
 f = figure('Color', 'w', 'Position', [40 40 640 1000], 'Visible', 'off');
 ax = axes(f); hold(ax, 'on');
 D = -zR'; D(D <= 0) = NaN;
-hp = pcolor(ax, x, y, D); set(hp, 'EdgeColor', 'none');
+hp = pcolor(ax, x, y, D); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
 colormap(ax, S.deep); clim(ax, [0 -pR.h_deep]); set(ax, 'Color', S.sand);
 contour(ax, x, y, D, [5 10 20 30 40], 'Color', S.iso, 'LineWidth', 0.5);
 for ys = [0 s; Ly - s Ly]'

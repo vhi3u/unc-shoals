@@ -84,7 +84,7 @@ for k = 1:6
             ylim(ax(q, k), [min(z) - 0.5, 0]);
             ps_axes(ax(q, k), S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''));
         end
-        set(hp, 'EdgeColor', 'none'); set(ax(q, k), 'Color', S.land, 'Layer', 'top');
+        set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp'); set(ax(q, k), 'Color', S.land, 'Layer', 'top');
         colormap(ax(q, k), cmap{k}); clim(ax(q, k), cl{q, k});
         xlim(ax(q, k), [0 c.Xmax]);
         if k > 1, set(ax(q, k), 'YTickLabel', []); end

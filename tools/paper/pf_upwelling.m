@@ -54,7 +54,7 @@ for k = 1:n
     if isempty(q), axis(ax, 'off'); continue; end
     x = q.x / 1e3; z = q.z;
     W = q.w_ax * 86400; W(~q.wet_ax) = NaN;
-    hp = pcolor(ax, x, z, W'); set(hp, 'EdgeColor', 'none');
+    hp = pcolor(ax, x, z, W'); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
     set(ax, 'Color', S.land); colormap(ax, S.balance); clim(ax, [-wm wm]);
     Tl = floor(min(q.T_ax(:)) / o.dT) * o.dT : o.dT : ceil(max(q.T_ax(:)) / o.dT) * o.dT;
     [C, h] = contour(ax, x, z, q.T_ax', Tl, 'k-', 'LineWidth', 0.6);

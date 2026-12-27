@@ -89,7 +89,7 @@ gebco = {'k-', 'LineWidth', 2.4};
 ax = nexttile(tl, 1, [2 1]); hold(ax, 'on');
 x = 0:0.1:c.Xmax; y = 0:0.1:pR.Ly; [X, Y] = ndgrid(x, y);
 D = -ps_zbot(pR, X, Y)'; D(D <= 0) = NaN;
-hp = pcolor(ax, x, y, D); set(hp, 'EdgeColor', 'none');
+hp = pcolor(ax, x, y, D); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
 colormap(ax, S.deep); clim(ax, [0 -pR.h_deep]); set(ax, 'Color', S.sand);
 [C, hc] = contour(ax, x, y, D, [5 10 15 20 25 30 40], 'Color', S.iso, 'LineWidth', 0.6);
 clabel(C, hc, 'FontSize', S.fs_small - 2, 'LabelSpacing', 500, 'Color', S.iso);

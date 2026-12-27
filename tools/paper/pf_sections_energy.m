@@ -75,7 +75,7 @@ for k = 1:n
     e = E{k}; x = e.x / 1e3;
     ax = axes(f, 'Position', pos(1, k)); hold(ax, 'on');
     V = e.v'; V(~e.wet') = NaN;                                 % m/s
-    hp = pcolor(ax, x, e.z, V); set(hp, 'EdgeColor', 'none');
+    hp = pcolor(ax, x, e.z, V); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
     Sg = e.sig'; Sg(~e.wet') = NaN;
     [C, h] = contour(ax, x, e.z, Sg, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
     if ~isempty(C), clabel(C, h, 'FontSize', S.fs_small, 'LabelSpacing', 500); end

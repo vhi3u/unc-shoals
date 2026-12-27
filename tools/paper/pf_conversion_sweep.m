@@ -79,8 +79,8 @@ for i = 1:2
         hold(ax, 'on');
         a = min(max(d.BCs, 0) / t, 1); b = min(max(d.BTs, 0) / t, 1); a(~d.wet) = 0; b(~d.wet) = 0;
         if rat, Cimg = fraction_(d, t, o, S); else, Cimg = rgb_(d.H, a, b, red, blue, S); end
-        image(ax, d.x, d.y, permute(Cimg, [2 1 3]));
-        set(ax, 'YDir', 'normal');
+        surface(ax, d.x, d.y, zeros(numel(d.y), numel(d.x)), permute(Cimg, [2 1 3]), ...
+                'EdgeColor', 'none', 'FaceColor', 'interp');           % as shading interp
         Hc = d.H; Hc(Hc <= 0) = NaN;                               % the shoal (and the coast): one thin isobath
         contour(ax, d.x, d.y, Hc', [o.iso o.iso], 'k-', 'LineWidth', 0.8);
         xlim(ax, [0 o.xmax]); ylim(ax, [d.y(1) d.y(end)]);

@@ -67,7 +67,7 @@ for k = 1:2
     L = maps{k, 4};
     D = max(-Z, 0); D(L >= 0) = NaN;
     set(ax, 'Color', S.sand);
-    imagesc(ax, xm, ym, D', 'AlphaData', ~isnan(D')); set(ax, 'YDir', 'normal');
+    hp = pcolor(ax, xm, ym, D'); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp'); set(ax, 'YDir', 'normal');
     contour(ax, xm, ym, Z', [-10 -20 -30 -40], 'Color', S.iso, 'LineWidth', 0.7);
     contour(ax, xm, ym, L', [0 0], 'k', 'LineWidth', 1);
     plot(ax, [0 60], [y0 y0], '-', 'Color', maps{k, 3}, 'LineWidth', 2);

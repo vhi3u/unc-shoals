@@ -77,7 +77,7 @@ for k = 1:numel(G)
     F = G{k};
     ax = nexttile(tl, st(k), ss); hold(ax, 'on');
     x = F.x / 1e3; z = F.z;
-    hp = pcolor(ax, x, z, F.sig_ax'); set(hp, 'EdgeColor', 'none');
+    hp = pcolor(ax, x, z, F.sig_ax'); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
     set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, Tl);
     lv = nice_levels_(Pm, 16);
     if ~(Pm > 1e-6), lv = []; end
@@ -131,7 +131,7 @@ x = A.x / 1e3; z = A.z;
 % the meridional overturning Psi_y (mSv) less each column's net transport, so
 % 0 at the top and the bottom and its contours closed; not smoothed
 Sg = A.sig_y; Pz = A.Psi_y / 1e3; Wd = A.wet_y; ys = sprintf('y = %g-%g km', c.strip, A.r.Ly / 1e3 - c.strip); nm = 'pf_streamfunction';
-hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none');
+hp = pcolor(ax, x, z, Sg'); set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
 Tc = Sg(isfinite(Sg)); set(ax, 'Color', S.land); colormap(ax, S.dense); clim(ax, prctile(Tc, [1 99]));
 shoal_(ax, x, z, A.dz, A.wet_ax, Wd);      % the shoal crest (the y0 row's bottom), a red outline
 % less the net transport: Psi(z) - Q D(z) / h, D the wet depth from the surface

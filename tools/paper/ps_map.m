@@ -29,7 +29,7 @@ x = F.x / 1e3; y = F.y / 1e3;
 iy = y >= o.strip & y <= max(y) - o.strip + 0.5 * (y(2) - y(1));
 hold(ax, 'on');
 hp = pcolor(ax, x, y(iy), A(:, iy)');
-set(hp, 'EdgeColor', 'none');
+set(hp, 'EdgeColor', 'none', 'FaceColor', 'interp');
 set(ax, 'Color', S.land);
 colormap(ax, o.cmap);
 if ~isempty(o.clim), clim(ax, o.clim); end
