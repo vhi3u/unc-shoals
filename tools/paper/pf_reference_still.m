@@ -70,7 +70,8 @@ for k = 1:6
         if q == 1
             ax(q, k) = nexttile(tl, k, [2 1]);
             hp = pcolor(ax(q, k), x, y, A{q, k}); hold(ax(q, k), 'on');
-            contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);   % unlabelled: they piled up along the coast
+            [C, h] = contour(ax(q, k), x, y, sig{1}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
+            if ~isempty(C), clabel(C, h, 'FontSize', 12, 'LabelSpacing', 600); end   % 12 pt: the maps are narrow
             yline(ax(q, k), ym, '--', 'Color', S.gate, 'LineWidth', 1);
             ylim(ax(q, k), [y(1) y(end)]);
             ps_axes(ax(q, k), S, 'ylabel', ternary_(k == 1, 'y (km)', ''), 'title', ttl{k});
@@ -79,7 +80,7 @@ for k = 1:6
             ax(q, k) = nexttile(tl, 12 + k);
             hp = pcolor(ax(q, k), xz, z, A{q, k}); hold(ax(q, k), 'on');
             [C, h] = contour(ax(q, k), xz, z, sig{2}, lv, 'Color', [0.1 0.1 0.1], 'LineWidth', S.lw_iso);
-            if ~isempty(C), clabel(C, h, 'FontSize', S.fs_clabel, 'LabelSpacing', 600); end
+            if ~isempty(C), clabel(C, h, 'FontSize', 12, 'LabelSpacing', 600); end
             ylim(ax(q, k), [min(z) - 0.5, 0]);
             ps_axes(ax(q, k), S, 'xlabel', 'x (km)', 'ylabel', ternary_(k == 1, 'z (m)', ''));
         end
