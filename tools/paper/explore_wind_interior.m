@@ -5,8 +5,9 @@ function explore_wind_interior(varargin)
 % east band (east_relax_width) are held to the exterior current of src/flow_over_shoals_sweep.jl,
 %   C_d v|v| = C_d v_jet|v_jet| + tau / rho0   in each column (v_spun, spun up),
 % C_d the log law at half the thinnest cell. This compares the model's depth-mean v, time mean over
-% the run's last 30 days, with that exterior where nothing forces it: y 'ybox' (default 70-110 km,
-% clear of the 20 km strips and of the shoal) and x up to the east band's inner edge.
+% the run's last 30 days, with that exterior where nothing forces it: y 'ybox' (70-110 km for Ly 150 km,
+% clear of the 20 km strips and of the shoal; by default y0 + 20 km to Ly - strip - 20 km) and x up to the east
+% band's inner edge.
 %   one panel per run: v-bar(x) averaged over ybox (black; grey: its range over y), the exterior
 %   v_ext (red dashed), the no-wind jet v_jet (grey dotted); the east band shaded
 %   log: the mean v-bar and v_ext over the shelf box (x 'xshelf', default 10-55 km) and the offshore
@@ -15,10 +16,10 @@ function explore_wind_interior(varargin)
 % what the boundaries did NOT impose, so the gap is the cost of holding the ends to the jet.
 % Default runs: the east-boundary tests (east_bc set) and the paper's Wp02, Wm02. Writes
 % explore_wind_interior.png (extra/).
-% Options: as ps_config, 'runs' (labels), 'ybox', 'xshelf', 'xoff' (km), 'days' (30).
+% Options: as ps_config, 'runs' (labels), 'ybox' ([] = from each run's y0 and Ly), 'xshelf', 'xoff' (km), 'days' (30).
 
 ip = inputParser; ip.KeepUnmatched = true;
-addParameter(ip, 'runs', {}); addParameter(ip, 'ybox', [70 110]); addParameter(ip, 'xshelf', [10 55]);
+addParameter(ip, 'runs', {}); addParameter(ip, 'ybox', []); addParameter(ip, 'xshelf', [10 55]);
 addParameter(ip, 'xoff', [65 80]); addParameter(ip, 'days', 30);
 parse(ip, varargin{:}); o = ip.Results;
 c = ps_config(varargin{:}); S = ps_style();
@@ -80,7 +81,9 @@ for m = k(:)'
     V = V + sum(v .* wet .* dz3, 3) / numel(k); H = H + sum(wet .* dz3, 3) / numel(k);
 end
 vb = V ./ H; vb(H <= 0) = NaN;
-jy = r.y >= o.ybox(1) * 1e3 & r.y <= o.ybox(2) * 1e3;
+yb = o.ybox;                                % default: 20 km clear of the shoal and of the north strip
+if isempty(yb), yb = [r.y0 / 1e3 + 20, r.Ly / 1e3 - c.strip - 20]; end      % [70 110] for Ly 150, y0 50
+jy = r.y >= yb(1) * 1e3 & r.y <= yb(2) * 1e3;
 x = r.x / 1e3;
 q.x = x(:); q.vm = mean(vb(:, jy), 2, 'omitnan'); q.lo = min(vb(:, jy), [], 2); q.hi = max(vb(:, jy), [], 2);
 % the exterior, as src/flow_over_shoals_sweep.jl (spun up)

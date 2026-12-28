@@ -17,7 +17,8 @@ function pf_sections_energy(varargin)
 %   'runs'    labels (default {PS_R, PS_Wp02, PS_Wm02, PS_cape} in the old sweeps;
 %             else the reference, then the wind runs of c.sweeps)
 %   'yband'   [from to] km (default [60 140] in the old sweeps, the shoal at
-%             y0 = 60 km to the outflow strip; else [40 130], y0 = 50 km)
+%             y0 = 60 km to the outflow strip; else y0 - 10 km to Ly - strip from the
+%             reference's geometry: [40 130] for Ly 150, y0 50; [90 180] for Ly 200, y0 100)
 %   'rho_step' sigma_0 contour step (kg/m^3), [] = automatic
 %   'sweep'   'v0', 'Zs' or 'Ls': one column per run of that sweep (c.sweeps, by
 %             value), titled with its value, in place of 'runs'; written as
@@ -38,7 +39,12 @@ elseif isempty(o.runs)
         o.runs = [{c.ref}, wind_pair_(c)];        % the reference, then upwelling and downwelling at |tau| 0.02
     end
 end
-if isempty(o.yband), if c.legacy, o.yband = [60 140]; else, o.yband = [40 130]; end, end
+if isempty(o.yband)
+    if c.legacy, o.yband = [60 140];
+    else                                   % the shoal's start to the north strip, from the reference's geometry
+        rr = ps_run(c, c.ref); o.yband = [rr.y0 / 1e3 - 10, rr.Ly / 1e3 - c.strip];   % [40 130] for Ly 150, y0 50
+    end
+end
 yb = [max(o.yband(1), c.strip), o.yband(2)];
 
 runs = o.runs(~ismember(o.runs, c.exclude));
