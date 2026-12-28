@@ -46,6 +46,15 @@ function T = explore_form_drag(varargin)
 %     Bs    the bottom drag on the fluid, -C_d s_b vbar_b, over the box's bottom cells
 % (MF, PE at the end rows' cell centres). If Cor carries F, the drag sets a net
 % cross-shelf transport, Q_Cor = Cor / (f x_line), the mean over x of int u dy dz.
+% D4X THE SAME BUDGET ACROSS EACH LINE x = X: the X-derivative of the budget of the box
+% 0..X (y0 - Wy .. y0 + Wy), per unit X (m^3/s^2), with T(X) = int int u dy dz the net
+% cross-shore transport through the line:
+%     f T + dPE/dX + dF/dX - dB/dX + dMF_y/dX + d<uv flux>/dX = residual
+% dF/dX is the form drag on the shoal's column at X, zero past the shoal's tip, so at
+% the shelf break T is set by the local end-pressure difference, bottom drag and
+% momentum flux; F can act there only through them. Logged as transports (mSv):
+% T = T_PE + T_F + T_B + T_MF + T_res (each term / f), at X = L_S / 2, L_S, midway
+% to x_line and x_line (means over +- 1.5 km), against Q_sb,net and Q_sb,off.
 % D6 VORTICITY on the flanks (Jagannathan et al. 2021), depth-integrated, from
 % fields smoothed over 1 km (the staircase): BPT = J(phi_b, h), BSC = curl(D),
 % BSDT = (D_x h_y - D_y h_x) / dz_b, D = -C_d s_b u_b the bottom drag (m^2/s^2) acting in
@@ -178,6 +187,35 @@ fprintf('  (PE0, C0: the bare shelf''s end pressure and Coriolis terms, so PE-PE
 fprintf(['  (MF_y + MF_x + Cor + PE + F - Bs = resid; F carried by the Coriolis force on the net cross-shelf flow\n' ...
          '   if Cor/|F| is near -1; the PE term is the alongshore pressure difference between the box ends)\n']);
 
+fprintf('\n  D4X: THE BUDGET ACROSS LINES x = X, as transports (mSv): T = T_PE + T_F + T_B + T_MF + T_res\n');
+fprintf('  %-34s %6s | %7s | %7s %7s %7s %7s %7s\n', 'run', 'X km', 'T', 'T_PE', 'T_F', 'T_B', 'T_MF', 'T_res');
+Xl = nan(n, 6);                                           % at x_line: T T_PE T_F T_B T_MF T_res
+for k = 1:n
+    P = R{k}.prof; xl_ = T.xl(k); Ls_ = T.Ls(k);
+    if Ls_ > 0, Xs = [Ls_ / 2, Ls_, (Ls_ + xl_) / 2, xl_]; else, Xs = xl_ * [0.25 0.5 0.75 1]; end
+    for q = 1:numel(Xs)
+        bd = abs(P.x - Xs(q)) <= 1.5e3; if ~any(bd), [~, i1] = min(abs(P.x - Xs(q))); bd(i1) = true; end
+        m_ = @(a) mean(a(bd), 'omitnan');
+        v = [m_(P.T), -m_(P.pe) / f0, -m_(P.fd) / f0, m_(P.bs) / f0, -(m_(P.mfy) + m_(P.duv)) / f0, ...
+             m_(P.res) / f0] / 1e3;
+        if q == numel(Xs), Xl(k, :) = v; end
+        nm_ = T.run{k}; if q > 1, nm_ = ''; end
+        fprintf('  %-34s %6.1f | %7.2f | %7.2f %7.2f %7.2f %7.2f %7.2f\n', nm_, Xs(q) / 1e3, v);
+    end
+end
+T.Txl = Xl(:, 1); T.Txl_PE = Xl(:, 2); T.Txl_F = Xl(:, 3); T.Txl_B = Xl(:, 4); T.Txl_MF = Xl(:, 5);
+T.Qsb_net = cellfun(@(d) d.Qsb_net, R);
+fprintf(['  (T: net cross-shore transport through x = X over the box rows, > 0 offshore; T_PE = -(dPE/dX) / f the\n' ...
+         '   end-pressure difference, T_F = -(dF/dX) / f the form drag of the shoal''s column (0 past its tip),\n' ...
+         '   T_B = (dB/dX) / f the bottom drag (B < 0 on a northward flow), T_MF the momentum flux divergence;\n' ...
+         '   means over X +- 1.5 km; the last row of each run is x_line)\n']);
+fprintf('  at x_line: %-34s %7s %7s %7s\n', '', 'T', 'Qsb_net', 'Qsb_off');
+for k = 1:n, fprintf('             %-34s %7.2f %7.2f %7.2f\n', T.run{k}, T.Txl(k), T.Qsb_net(k), T.Qsb(k)); end
+fprintf('  (Q_sb between the strips, all rows; T over the box rows only)\n');
+fprintf('  corr across the shoal runs with Q_sb,off:  T %.2f  T_PE %.2f  T_B %.2f  T_MF %.2f;  with Q_sb,net: T %.2f\n', ...
+        corr_(T.Qsb(sh), T.Txl(sh)), corr_(T.Qsb(sh), T.Txl_PE(sh)), corr_(T.Qsb(sh), T.Txl_B(sh)), ...
+        corr_(T.Qsb(sh), T.Txl_MF(sh)), corr_(T.Qsb_net(sh), T.Txl(sh)));
+
 fprintf('\n  D3: ENERGY, per unit box area (m^3/s^3)\n');
 fprintf('  %-34s %9s %9s %9s %9s %8s %9s %9s %8s\n', 'run', 'P=Fv0', 'C_BC', 'C_BT', 'eta', 'P_int/P', ...
         'MAPE-M0', 'EKE', 'wk E/M');
@@ -296,7 +334,7 @@ r = ps_run(c, label);
 cf = fullfile(c.cache, ['formdrag_' label '.mat']);
 if ~c.refresh && isfile(cf)
     L = load(cf, 'd');
-    if isfield(L.d, 'ver') && L.d.ver == 2 && L.d.stamp == r.stamp && isequal(L.d.span, c.span) ...
+    if isfield(L.d, 'ver') && L.d.ver == 3 && L.d.stamp == r.stamp && isequal(L.d.span, c.span) ...
             && L.d.Xmax == c.Xmax && L.d.halfwidth == o.halfwidth && L.d.smooth == o.smooth
         d = L.d; return;
     end
@@ -323,6 +361,7 @@ Kt = (kc - 1):nz; nk = numel(Kt);
 z3 = zeros(nx, ny, nz); u3 = z3; v3 = z3; T3 = z3; b3 = z3;
 zt = zeros(nx, ny, nk); uu = zt; vv = zt; uv = zt; uw = zt; vw = zt;
 vva = zeros(nx, nz); vvb = zeros(nx, nz); uvx = zeros(ny, nz);
+nbx = jb - ja + 1; uvb = zeros(nx, nbx, nz);                % <uv> on the box rows, full depth (D4X)
 rd = @(name, m) double(ncread(fa, name, [1 1 1 m], [nx ny nz 1]));
 rt = @(name, m) double(ncread(fa, name, [1 1 Kt(1) m], [nx ny nk 1]));
 nw = numel(r.use);
@@ -335,6 +374,7 @@ for m = r.use(:)'
     vva = vva + squeeze(double(ncread(fa, 'vv', [1 ja 1 m], [nx 1 nz 1]))) / nw;
     vvb = vvb + squeeze(double(ncread(fa, 'vv', [1 jb 1 m], [nx 1 nz 1]))) / nw;
     uvx = uvx + squeeze(double(ncread(fa, 'uv', [ixl 1 1 m], [1 ny nz 1]))) / nw;
+    uvb = uvb + double(ncread(fa, 'uv', [1 ja 1 m], [nx nbx nz 1])) / nw;
 end
 clear Tm
 wet = T3 ~= 0; clear T3
@@ -389,6 +429,18 @@ pa = squeeze(phi3(1:ixl, ja, :)); pb = squeeze(phi3(1:ixl, jb, :)); pa(~wa) = 0;
 PE = (sum(pb .* dz', 'all') - sum(pa .* dz', 'all')) * dx;
 Dyb = Dy(1:ixl, ja:jb); Bs = sum(Dyb(isfinite(Dyb))) * dx * dy;
 res = MFy + MFx + Cor + PE + Fd - Bs;
+% D4X: per unit X, columns 1..ixl
+wbx = wet(1:ixl, ja:jb, :);
+P = struct('x', x(1:ixl));
+P.T = squeeze(sum(u3(1:ixl, ja:jb, :) .* wbx .* dz3, [2 3])) * dy;                     % m^3/s
+P.pe = sum((pb - pa) .* dz', 2);
+P.fd = Fx(:) / dx;
+P.bs = sum(Dyb, 2, 'omitnan') * dy;
+P.mfy = sum(vvb(1:ixl, :) .* wb .* dz', 2) - sum(vva(1:ixl, :) .* wa .* dz', 2);
+uvf = squeeze(sum(uvb(1:ixl, :, :) .* wbx .* dz3, [2 3])) * dy;                     % <uv> flux through x = X
+P.duv = gradient([0; uvf], dx); P.duv = P.duv(2:end);                                % coast: no flux
+P.res = f0 * P.T + P.pe + P.fd - P.bs + P.mfy + P.duv;
+clear uvb
 
 % ── upstream stratification and near-bottom speed ──────────────────────
 Ls = r.Ls_km * 1e3; sig = r.sigma;
@@ -430,7 +482,7 @@ Ub = sum(u3 .* dz3, 3) ./ hw; Vb_ = sum(v3 .* dz3, 3) ./ hw;
 [~, dVdx] = gradient(Vb_, dy, dx); [dUdy, ~] = gradient(Ub, dy, dx);
 
 % ── store ───────────────────────────────────────────────────────────────
-d = struct('ver', 2, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'halfwidth', o.halfwidth, 'smooth', o.smooth);
+d = struct('ver', 3, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'halfwidth', o.halfwidth, 'smooth', o.smooth);
 d.Zs = r.Zs; d.Ls = Ls; d.v0 = r.v0; d.h = -r.Zsh + r.Zs; d.sigma = sig; d.xl = r.x_line;
 d.F = Fd; d.F_ext = Fe; d.F_int = Fi; d.F1 = F1; d.Fx = Fx; d.closure = F1;
 d.curl = curl; d.lvl = lvl; d.Ncol = Ncol; d.Nblk = Nblk; d.vb_up = vbu;
@@ -438,6 +490,7 @@ bw = r.b; if bw <= 0, bw = 2 * sig; end                % as explore_eke_pathways
 jf = F.y >= r.y0 - bw & F.y <= r.y0; iX = F.x <= 65e3;
 Qo = sum(F.U(iX, jf), 2) * dy / 1e3; Qo(~isfinite(Qo)) = 0;
 d.Qs = max(Qo); d.Qsb = F.Qsb_off;
+d.prof = P; d.Qsb_net = F.Qsb_net;
 d.MFy = MFy; d.MFx = MFx; d.Cor = Cor; d.PE = PE; d.Bs = Bs; d.res = res;
 d.EKE = am(M.EKE, box); d.MKE = am(M.MKE, box); d.MAPE = am(M.MAPE, box); d.CBC = am(M.CBC, box); d.CBT = am(M.CBT, box);
 d.Abox = r.x_line * (r.Ly - 2 * s0);
