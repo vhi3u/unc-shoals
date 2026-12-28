@@ -54,6 +54,20 @@ function T = explore_form_drag(varargin)
 % flank (y0 .. y0 + 3 sigma) and the wake; flow turning = BPT - BSDT. Also the wake's
 % mean circulation, int zeta dA of the depth-mean flow.
 %
+% D7 REGIME NUMBERS (separation and Burger tests from the shoal literature), from the
+% analytic bottom (ps_bottom, capeprofile_bottom; not the staircase) and ps_fields:
+%     r_root, r_tip  the least radius of curvature of the isobath midway between the crest
+%                    and the shelf, where it turns from the coast onto the shoal's upstream
+%                    flank (root, y <= y0) and around the shoal's tip (km)
+%     u_c, W         the upstream current (rows y0 - 5 sigma .. y0 - 3 sigma): core speed
+%                    max V/h and width int V dx / max V, x <= x_line
+%     Ro_c = u_c / (f r)   separation at a bend for Ro_c > ~1 (plumes at capes)
+%     W / r                crossing a bend for W / r > 1 (Sutherland and Cenedese 2009)
+%     Ro_s = u_c / (f sigma), Bu = N H0 / (f sigma)   (Castelao and Barth 2006: separation
+%                    strongest at large Ro and Bu ~ 1, least at small Bu), hhat = N h / (f sigma)
+%     Fr = H0 / (C_d L_S)  frictional parameter (Signell and Geyer 1991: H / (C_d a))
+% each against Q_s, Q_sb,off, EKE and eta across the shoal runs (log R^2 and sign).
+%
 % Options: as ps_config, and 'wind' (false: no-wind runs only), 'halfwidth' (25 km),
 % 'smooth' (1 km), 'selftest' (true: tests on synthetic fields only, no data read).
 % The bare shelf (SH_ramp10_noshoal_dx250) is added as a control when it is there.
@@ -187,6 +201,48 @@ for k = 1:n
 end
 fprintf(['  (up: upstream flank x <= L_S, y0 - 3 sigma .. y0; dn: y0 .. y0 + 3 sigma; wk: the wake; BSDT with the\n' ...
          '   bottom cell as the boundary layer, an upper bound if the stress spreads higher; > 0 cyclonic)\n']);
+
+% ── D7 regime numbers ──────────────────────────────────────────────────
+G = nan(n, 8);                                           % r_root r_tip u_c W H0 Cd Dmid ok
+for k = find(sh)'
+    try
+        cc = c; Fk = ps_fields(cc, T.run{k});
+        G(k, :) = regime_(c, T.run{k}, Fk, T.sigma(k), T.xl(k));
+    catch err
+        fprintf('explore_form_drag: regime numbers for %s skipped (%s)\n', T.run{k}, err.message);
+    end
+end
+T.r_root = G(:, 1); T.r_tip = G(:, 2); T.u_c = G(:, 3); T.W = G(:, 4); T.H0 = G(:, 5);
+T.Ro_root = T.u_c ./ (f0 * T.r_root * 1e3); T.Ro_tip = T.u_c ./ (f0 * T.r_tip * 1e3);
+T.W_root = T.W ./ T.r_root; T.W_tip = T.W ./ T.r_tip;
+T.Ro_s = T.u_c ./ (f0 * T.sigma); T.Bu = T.Nblk .* T.H0 ./ (f0 * T.sigma);
+T.Fr = T.H0 ./ (G(:, 6) .* T.Ls);
+fprintf('\n  D7: REGIME NUMBERS (isobath at the mid depth between crest and shelf; upstream current y0 - 5..3 sigma)\n');
+fprintf('  %-34s %6s %6s %6s %6s | %7s %6s %6s %6s | %6s %6s %6s %6s\n', 'run', 'r_root', 'r_tip', 'u_c', 'W', ...
+        'Ro_root', 'Ro_tip', 'W/r_rt', 'W/r_tp', 'Ro_s', 'Bu', 'hhat', 'Fr');
+for k = find(sh)'
+    fprintf('  %-34s %6.2f %6.2f %6.3f %6.1f | %7.2f %6.2f %6.2f %6.2f | %6.2f %6.2f %6.2f %6.2f\n', T.run{k}, ...
+            T.r_root(k), T.r_tip(k), T.u_c(k), T.W(k) / 1e3, T.Ro_root(k), T.Ro_tip(k), T.W_root(k) / 1e3, ...
+            T.W_tip(k) / 1e3, T.Ro_s(k), T.Bu(k), T.hhat(k), T.Fr(k));
+end
+fprintf(['  (r km; u_c m/s, core of the upstream current, max V/h; W km, int V dx / max V; Ro = u_c / (f r);\n' ...
+         '   Ro_s = u_c / (f sigma); Bu = N H0 / (f sigma), N the bulk N below the crest; Fr = H0 / (C_d L_S).\n' ...
+         '   Thresholds: Ro ~ 1 and W / r ~ 1 for separation at a bend; Bu ~ 1 for the strongest separation)\n']);
+W_ = T.W / 1e3;
+prs = {'Ro_root', T.Ro_root; 'Ro_tip', T.Ro_tip; 'W/r_root', W_ ./ T.r_root; 'W/r_tip', W_ ./ T.r_tip; ...
+       'Ro_s', T.Ro_s; 'Bu', T.Bu; 'hhat', T.hhat; 'Fr', T.Fr; 'Nh/v0', T.Nh_v0};
+tgt = {'Q_s', T.Qs; 'Q_sb,off', T.Qsb; 'EKE', T.EKE; 'eta', T.eta};
+fprintf('  log R^2 (signed by the slope) of each target on each number, shoal runs:\n  %-10s', '');
+for j = 1:size(tgt, 1), fprintf(' %9s', tgt{j, 1}); end
+fprintf('   range\n');
+for i = 1:size(prs, 1)
+    xv = prs{i, 2};
+    fprintf('  %-10s', prs{i, 1});
+    for j = 1:size(tgt, 1), fprintf(' %9.2f', sr2_(tgt{j, 2}(sh), xv(sh))); end
+    xs = xv(sh); xs = xs(isfinite(xs));
+    if isempty(xs), fprintf('   -\n'); else, fprintf('   %.3g-%.3g\n', min(xs), max(xs)); end
+end
+fprintf('  (a number that hardly varies across the runs cannot be tested: see its range)\n');
 
 % ── figure ──────────────────────────────────────────────────────────────
 Tn = T(~isb, :);
@@ -531,6 +587,59 @@ C = corrcoef(a(ok), b(ok)); r = C(1, 2);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
+function G = regime_(c, label, F, sig, xl)
+% [r_root r_tip u_c W H0 Cd Dmid 1]: the isobath radii on the analytic bottom (km) and the
+% upstream current (m/s, m), see D7
+q = ps_bottom(c, label);
+if q.Zs <= q.h_deep, error('no shoal'); end
+H0 = -q.Zsh; D = (-q.Zs + H0) / 2;                      % the mid-depth isobath (m)
+[rr, rt] = isobath_radii_(q, D);
+% upstream current, from the time-mean depth-integrated V
+jj = F.y >= q.y0 * 1e3 - 5 * sig & F.y <= q.y0 * 1e3 - 3 * sig;
+if ~any(jj), [~, j1] = min(abs(F.y - (q.y0 * 1e3 - 4 * sig))); jj = false(size(F.y)); jj(j1) = true; end
+ix = F.x <= xl;
+V = mean(F.V(ix, jj), 2, 'omitnan'); h = mean(F.h(ix, jj), 2, 'omitnan');
+V(~isfinite(V)) = 0;
+dxF = F.x(2) - F.x(1);
+[Vm, im] = max(V); u_c = Vm / h(im); W = sum(max(V, 0)) * dxF / Vm;
+G = [rr, rt, u_c, W, H0, F.Cd, D, 1];
+end
+
+function [rr, rt] = isobath_radii_(q, D)
+% least radius of curvature (km) of the isobath z = -D on the analytic bottom: at the
+% root of the shoal's upstream flank (y <= y0, x < half the isobath's reach) and at the tip
+xv = 0:0.1:(q.x_break - 2 * q.rise_width); yv = (q.y0 - 6 * q.sigma):0.1:(q.y0 + 6 * q.sigma);
+[X, Y] = meshgrid(xv, yv);
+Z = -capeprofile_bottom(X, Y, q);
+C = contourc(xv, yv, Z, [D D]);
+best = []; i = 1;
+while i < size(C, 2)
+    m = C(2, i); seg = C(:, i + 1:i + m);
+    if size(seg, 2) > size(best, 2), best = seg; end
+    i = i + m + 1;
+end
+if size(best, 2) < 10, rr = NaN; rt = NaN; return; end
+s = [0, cumsum(hypot(diff(best(1, :)), diff(best(2, :))))];
+[s, iu] = unique(s); best = best(:, iu);
+ds = 0.05; si = 0:ds:s(end);
+xs = interp1(s, best(1, :), si); ys = interp1(s, best(2, :), si);
+w = max(round(0.5 / ds), 3); xs = movmean(xs, w); ys = movmean(ys, w);
+x1 = gradient(xs, ds); y1 = gradient(ys, ds); x2 = gradient(x1, ds); y2 = gradient(y1, ds);
+kap = abs(x1 .* y2 - y1 .* x2) ./ max((x1 .^ 2 + y1 .^ 2) .^ 1.5, eps);
+e = 2 * w; kap([1:e, end - e + 1:end]) = 0;            % the contour's cut ends
+xt = max(xs);
+k1 = kap; k1(~(ys <= q.y0 & xs < xt / 2)) = 0; rr = 1 / max(k1);
+k2 = kap; k2(~(xs >= xt / 2)) = 0; rt = 1 / max(k2);
+end
+
+function r = sr2_(y, x)
+% log R^2, with the sign of the fitted slope
+y = y(:); x = x(:); ok = isfinite(x) & isfinite(y) & x > 0 & y > 0;
+if nnz(ok) < 3 || numel(unique(x(ok))) < 2, r = NaN; return; end
+X = log(x(ok)); Y = log(y(ok)); p = polyfit(X, Y, 1);
+r = sign(p(1)) * (1 - sum((Y - polyval(p, X)) .^ 2) / sum((Y - mean(Y)) .^ 2));
+end
+
 function selftest_()
 % the numerical pieces on synthetic fields with known answers
 fprintf('explore_form_drag selftest\n');
