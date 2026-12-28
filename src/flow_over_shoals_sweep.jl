@@ -200,7 +200,7 @@ north_mask = PiecewiseLinearMask{:y}(center=Ly, width=strip_width)
 south(target) = Relaxation(; rate=1 / (RUN.inflow_tau_hours * hours), mask=south_mask, target)
 north(target, τ_hours) = Relaxation(; rate=1 / (τ_hours * hours), mask=north_mask, target)
 
-# flow_strips (with wind_exterior): the strips follow the exterior flow. Where the wind
+# flow_strips: the strips follow the exterior flow (with wind_exterior; else the no-wind jet). Where the wind
 # turns the exterior current southward (downwelling), the south end is where water
 # leaves, and relaxing it to the inflow there makes a front at the strip's edge (the
 # east-wall ripples of a Wm03 test); the north end is where it enters. Each column of
@@ -209,7 +209,11 @@ north(target, τ_hours) = Relaxation(; rate=1 / (τ_hours * hours), mask=north_m
 # north strip's own terms (u sponge, T, S) by 1 - n, with n(x, t) = clamp(-v_ext / v_gate,
 # 0, 1), and an inflow strip at the north, the south's terms and rate, by n. Without wind
 # or with northward wind (v_ext >= 0 everywhere) s = 1, n = 0: the strips as before.
-const flow_strips = RUN.flow_strips && wind_ext
+# Without wind (or without wind_exterior) v_ext = v_jet, s = 1, n = 0, and the functor is term for
+# term the separate south/north relaxations below (same masks, rates and targets), so flow_strips
+# may be on in every run: it is what carries the east band, which a no-wind run with an east wall
+# needs as much as a wind run.
+const flow_strips = RUN.flow_strips
 const v_gate = 0.02
 # One forcing per field, all three strip terms together: outside both strips it returns
 # 0 at once, and inside them v_ext is computed once. (Twelve separate terms, each
@@ -250,7 +254,7 @@ end
 end
 const east_band = EastBand(Lx - max(RUN.east_relax_width, 1.0), max(RUN.east_relax_width, 1.0))
 const rate_east = RUN.east_relax_width > 0 ? 1 / (RUN.east_relax_hours * hours) : 0.0
-RUN.east_relax_width > 0 && !flow_strips && error("east_relax_width needs flow_strips (and so wind_exterior and wind)")
+RUN.east_relax_width > 0 && !flow_strips && error("east_relax_width needs flow_strips = true")
 flow_strip(name, rate_out, target) =
     Forcing(FlowStrips(1 / (RUN.inflow_tau_hours * hours), rate_out, rate_east, south_mask, north_mask, east_band, target);
             field_dependencies=name)

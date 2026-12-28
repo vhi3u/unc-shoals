@@ -67,7 +67,7 @@ const DEFAULTS = (
     # open boundaries under wind (flow_over_shoals_sweep.jl, "The wind's current")
     wind_exterior = false,         # south and north exterior (and east eta) carry the wind's spun-up current
     free_east_north = false,       # north transport not pinned, east barotropic U, eta zero gradient
-    flow_strips = false,           # with wind_exterior: the south/north strips relax only where the exterior flows in
+    flow_strips = false,           # one strip functor (needed for the east band); with wind_exterior the strips relax only where the exterior flows in
     east_bc = "open",              # east: "open" (u zero gradient, v free, Flather U to 0), "oblique" (u, v radiated
                                    # toward u = 0, v = v_ext; T, S reservoirs) or "wall" (closed)
     east_relax_width = 0.0,        # with flow_strips: an east band (m) relaxing u to 0, v to v_ext, T, S to the profiles
