@@ -3,7 +3,8 @@ function T = explore_form_drag(varargin)
 % flank vorticity terms: a test of diagnostics D1-D4 and D6 of the technical note
 % "Form drag and vorticity on a coastal shoal" (vault Reports/form-drag-literature)
 %
-% Not a paper figure: a log and one 2 x 2 figure (plots/<cluster>/explore_form_drag.png).
+% Not a paper figure: a log and two 2 x 2 figures (plots/<cluster>/explore_form_drag.png and
+% explore_form_drag_pmap.png, the pressure anomaly of D4P).
 % Time means over c.span, as every ps_* cache. Per run, cached in c.cache/formdrag_<label>.mat.
 %
 % THE PRESSURE. The model does not save the free surface eta, so the time-mean
@@ -55,6 +56,13 @@ function T = explore_form_drag(varargin)
 % momentum flux; F can act there only through them. Logged as transports (mSv):
 % T = T_PE + T_F + T_B + T_MF + T_res (each term / f), at X = L_S / 2, L_S, midway
 % to x_line and x_line (means over +- 1.5 km), against Q_sb,net and Q_sb,off.
+% D4P THE SHOAL'S PRESSURE ANOMALY: each shoal run's rebuilt pressure minus the bare
+% shelf's scaled by v0 / v0_bare (Pa), each relative to its box mean, at the surface and at the level nearest
+% z = -20 m (below every crest). Its peak-to-peak amplitude along y over the box rows at
+% X = L_S / 2, L_S and x_line; its e-folding offshore past the tip (L_S + 2 km to
+% x_line + 30 km) against R_d = N H0 / f and sigma; and the anomaly's end-pressure
+% transport dT_PE(X) = -(pe - pe0) / f. Figure: the reference's two maps, dT_PE(X) for
+% every shoal run, and the surface anomaly along x = x_line.
 % D6 VORTICITY on the flanks (Jagannathan et al. 2021), depth-integrated, from
 % fields smoothed over 1 km (the staircase): BPT = J(phi_b, h), BSC = curl(D),
 % BSDT = (D_x h_y - D_y h_x) / dz_b, D = -C_d s_b u_b the bottom drag (m^2/s^2) acting in
@@ -315,6 +323,110 @@ if all(Tn.eta > 0), set(ax, 'YScale', 'log'); end
 yl_ = ylim(ax); plot(ax, [pi pi], yl_, 'k:', 'LineWidth', 1.4);
 nm = 'explore_form_drag'; if o.halfwidth ~= 25, nm = sprintf('%s_hw%g', nm, o.halfwidth); end
 ps_save(fg, c, nm, S);
+pmap_(R, T, isb, c, S, o, f0);
+end
+
+% ═════════════════════════════════════════════════════════════════════════
+function pmap_(R, T, isb, c, S, o, f0)
+% D4P: the shoal's pressure anomaly, each shoal run minus the bare shelf (Pa), at the surface and at
+% z ~ -20 m; its peak-to-peak amplitude along y across the box rows, by X, and its offshore decay
+% past the tip; the anomaly's end-pressure transport dT_PE(X) = -(pe - pe0) / f. One figure.
+ib = find(isb, 1);
+if isempty(ib), fprintf('\n  D4P: no bare shelf, no pressure anomaly\n'); return; end
+d0 = R{ib}; P0 = d0.prof;
+G0s = griddedInterpolant({d0.pmx, d0.pmy}, double(d0.pms), 'linear', 'none');
+G020 = griddedInterpolant({d0.pmx, d0.pmy}, double(d0.pm20), 'linear', 'none');
+sh = find(~isb & T.h > 0); n = numel(sh);
+A = cell(n, 2); dT = cell(n, 1); amp = nan(n, 8);
+fprintf(['\n  D4P: THE SHOAL''S PRESSURE ANOMALY, shoal run minus bare shelf x v0 / v0_bare (Pa; each relative to\n' ...
+         '  its box mean)\n']);
+fprintf('  %-34s | %21s | %21s | %7s %6s %6s | %7s %7s\n', 'run', 'surface: L_S/2 L_S x_l', ...
+        'z=-20 m: L_S/2 L_S x_l', 'L_dec', 'R_d', 'sigma', 'dT_PE', 'dT_PE');
+fprintf('  %-34s | %21s | %21s | %7s %6s %6s | %7s %7s\n', '', '', '', 'km', 'km', 'km', 'L_S/2', 'x_l');
+for q = 1:n
+    k = sh(q); d = R{k}; sv = d.v0 / d0.v0;                 % the bare shelf at this run's inflow
+    [X, Y] = ndgrid(d.pmx, d.pmy);
+    bx = X <= d.xl & abs(Y - d.y0) <= o.halfwidth * 1e3;
+    for v = 1:2
+        if v == 1, a = double(d.pms) - sv * G0s(X, Y); else, a = double(d.pm20) - sv * G020(X, Y); end
+        a = c.rho0 * (a - mean(a(bx & isfinite(a)), 'omitnan'));
+        A{q, v} = a;
+    end
+    pe0 = interp1(P0.x, P0.pe, d.prof.x, 'linear', NaN);
+    dT{q} = -(d.prof.pe - sv * pe0) / f0 / 1e3;                                     % mSv
+    jr = abs(d.pmy - d.y0) <= o.halfwidth * 1e3;
+    ptp = @(a, X_) ptp_(a, d.pmx, jr, X_);
+    Xs = [d.Ls / 2, d.Ls, d.xl];
+    for j = 1:3, amp(q, j) = ptp(A{q, 1}, Xs(j)); amp(q, 3 + j) = ptp(A{q, 2}, Xs(j)); end
+    xf = d.pmx(d.pmx >= d.Ls + 2e3 & d.pmx <= min(d.xl + 30e3, max(d.pmx)));
+    af = arrayfun(@(X_) ptp(A{q, 1}, X_), xf); okf = af > 0 & isfinite(af);
+    Ld = NaN; if nnz(okf) > 3, pf = polyfit(xf(okf), log(af(okf)), 1); Ld = -1 / pf(1); end
+    Rd = T.Ncol(k) * d.H0 / f0;
+    m_ = @(X_) mean(dT{q}(abs(d.prof.x - X_) <= 1.5e3), 'omitnan');
+    fprintf('  %-34s | %6.2f %6.2f %7.2f | %6.2f %6.2f %7.2f | %7.1f %6.1f %6.1f | %7.2f %7.2f\n', T.run{k}, ...
+            amp(q, 1:6), Ld / 1e3, Rd / 1e3, d.sigma / 1e3, m_(Xs(1)), m_(Xs(3)));
+    amp(q, 7) = Ld; amp(q, 8) = Rd;
+end
+fprintf(['  (amplitudes: peak-to-peak along y over the box rows of the column at X, mean over X +- 1.5 km;\n' ...
+         '   L_dec: e-folding of the surface amplitude from L_S + 2 km to x_line + 30 km, > 0 decaying offshore;\n' ...
+         '   R_d = N H0 / f with the upstream column N; dT_PE: the anomaly''s end-pressure transport, mSv, > 0 offshore;\n' ...
+         '   the bare shelf is scaled by v0 / v0_bare, its geostrophic part linear in v0: exact for a barotropic\n' ...
+         '   inflow, approximate for the plume''s density part)\n']);
+
+% figure: the reference's maps, dT_PE(X) and the anomaly along x_line
+q0 = find(strcmp(T.run(sh), c.ref), 1); if isempty(q0), q0 = 1; end
+d = R{sh(q0)};
+[fg, pos] = ps_layout([420 420], [420 420], 'gx', 190, 'gy', 120, 'margin', [120 100 130 60]);
+iy = abs(d.pmy - d.y0) <= 60e3; xm = d.pmx / 1e3; ym = (d.pmy(iy) - d.y0) / 1e3;
+ttl = {sprintf('(a) Surface p'' (%s)', 'Reference'), sprintf('(b) p'' at z = %.0f m', d.pz20)};
+for v = 1:2
+    ax = axes(fg, 'Position', pos(1, v)); hold(ax, 'on');
+    a = A{q0, v}(:, iy);
+    pcolor(ax, xm, ym, a'); shading(ax, 'interp');
+    colormap(ax, ps_cmap_('balance')); cl = max(abs(a(:)), [], 'omitnan'); if ~(cl > 0), cl = 1; end
+    clim(ax, [-1 1] * cl);
+    contour(ax, xm, ym, double(d.hf(:, iy))', S.iso_shoal, 'Color', S.iso_col, 'LineWidth', S.lw_iso_shoal);
+    hy = o.halfwidth;
+    plot(ax, [0 d.xl d.xl 0 0] / 1e3, [-hy -hy hy hy -hy], 'k--', 'LineWidth', 1.4);
+    cbh = colorbar(ax); cbh.FontSize = S.fs; cbh.Label.String = 'p'' (Pa)'; cbh.Label.FontSize = S.fs;
+    axis(ax, 'tight');
+    ps_axes(ax, S, 'xlabel', 'x (km)', 'ylabel', 'y - y_0 (km)', 'title', ttl{v});
+end
+ax1 = axes(fg, 'Position', pos(2, 1)); hold(ax1, 'on');
+ax2 = axes(fg, 'Position', pos(2, 2)); hold(ax2, 'on');
+[cols, sty] = runcols_(T.sweep(sh), T.run(sh), c.ref, S);
+hl = gobjects(n, 1);
+for q = 1:n
+    d = R{sh(q)}; lw = S.lw_line; if q == q0, lw = lw + 1; end
+    hl(q) = plot(ax1, d.prof.x / 1e3, dT{q}, sty{q}, 'Color', cols(q, :), 'LineWidth', lw);
+    jr = abs(d.pmy - d.y0) <= 60e3; ix = abs(d.pmx - d.xl) <= 1.5e3;
+    plot(ax2, (d.pmy(jr) - d.y0) / 1e3, mean(A{q, 1}(ix, jr), 1, 'omitnan'), sty{q}, 'Color', cols(q, :), 'LineWidth', lw);
+end
+yline(ax1, 0, 'k:', 'LineWidth', 1.2); yline(ax2, 0, 'k:', 'LineWidth', 1.2);
+xline(ax1, R{sh(q0)}.xl / 1e3, 'k--', 'LineWidth', 1.4); xline(ax2, [-1 1] * o.halfwidth, 'k--', 'LineWidth', 1.4);
+legend(ax1, hl, short_(T.run(sh)), 'Location', 'northeast', 'FontSize', S.fs_small);
+ps_axes(ax1, S, 'xlabel', 'X (km)', 'ylabel', '\DeltaT_{PE} (mSv)', 'title', '(c) End-Pressure Transport');
+ps_axes(ax2, S, 'xlabel', 'y - y_0 (km)', 'ylabel', 'Surface p'' (Pa)', 'title', '(d) Along x = x_{line}');
+grid(ax1, 'on'); grid(ax2, 'on'); set([ax1 ax2], 'GridAlpha', 0.12);
+nm = 'explore_form_drag_pmap'; if o.halfwidth ~= 25, nm = sprintf('%s_hw%g', nm, o.halfwidth); end
+ps_save(fg, c, nm, S);
+end
+
+function a = ptp_(A, x, jr, X)
+% peak-to-peak along the rows jr of the columns within X +- 1.5 km (their mean)
+ix = abs(x - X) <= 1.5e3; if ~any(ix), [~, i1] = min(abs(x - X)); ix(i1) = true; end
+p = mean(A(ix, jr), 1, 'omitnan'); a = max(p) - min(p);
+end
+
+function [cols, sty] = runcols_(grp, runs, ref, S)
+% one colour per sweep, line style by order within it; the reference black
+n = numel(runs); cols = zeros(n, 3); sty = repmat({'-'}, n, 1); ls = {'-', '--', '-.', ':'}; cnt = struct();
+for q = 1:n
+    if strcmp(runs{q}, ref), cols(q, :) = [0 0 0]; continue; end
+    key = grp{q}; if isfield(S.sweep_col, key), cols(q, :) = S.sweep_col.(key); else, cols(q, :) = S.cape; end
+    if ~isfield(cnt, key), cnt.(key) = 0; end
+    cnt.(key) = cnt.(key) + 1; sty{q} = ls{min(cnt.(key), 4)};
+end
 end
 
 % ═════════════════════════════════════════════════════════════════════════
@@ -334,7 +446,7 @@ r = ps_run(c, label);
 cf = fullfile(c.cache, ['formdrag_' label '.mat']);
 if ~c.refresh && isfile(cf)
     L = load(cf, 'd');
-    if isfield(L.d, 'ver') && L.d.ver == 3 && L.d.stamp == r.stamp && isequal(L.d.span, c.span) ...
+    if isfield(L.d, 'ver') && L.d.ver == 4 && L.d.stamp == r.stamp && isequal(L.d.span, c.span) ...
             && L.d.Xmax == c.Xmax && L.d.halfwidth == o.halfwidth && L.d.smooth == o.smooth
         d = L.d; return;
     end
@@ -482,7 +594,7 @@ Ub = sum(u3 .* dz3, 3) ./ hw; Vb_ = sum(v3 .* dz3, 3) ./ hw;
 [~, dVdx] = gradient(Vb_, dy, dx); [dUdy, ~] = gradient(Ub, dy, dx);
 
 % ── store ───────────────────────────────────────────────────────────────
-d = struct('ver', 3, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'halfwidth', o.halfwidth, 'smooth', o.smooth);
+d = struct('ver', 4, 'stamp', r.stamp, 'span', c.span, 'Xmax', c.Xmax, 'halfwidth', o.halfwidth, 'smooth', o.smooth);
 d.Zs = r.Zs; d.Ls = Ls; d.v0 = r.v0; d.h = -r.Zsh + r.Zs; d.sigma = sig; d.xl = r.x_line;
 d.F = Fd; d.F_ext = Fe; d.F_int = Fi; d.F1 = F1; d.Fx = Fx; d.closure = F1;
 d.curl = curl; d.lvl = lvl; d.Ncol = Ncol; d.Nblk = Nblk; d.vb_up = vbu;
@@ -504,6 +616,12 @@ end
 % (the cross-shelf geostrophic tilt), per rho0
 pm = phib(1:ixl, ja:jb); pm = pm - mean(pm, 2, 'omitnan');
 d.pmap = pm; d.xm = x(1:ixl); d.ym = y(ja:jb); d.hm = hw(1:ixl, ja:jb);
+% D4P: the full maps between the strips, per rho0, relative to the box mean of phi_s: the surface
+% pressure and the pressure at the level nearest z = -20 m (below every crest; land NaN)
+jd = find(dom(1, :)); [~, k20] = min(abs(z + 20));
+d.H0 = -r.Zsh; d.y0 = r.y0; d.pmx = x(:); d.pmy = y(jd); d.pz20 = z(k20);
+ps_ = phis; ps_(~wet(:, :, nz)) = NaN; d.pms = single(ps_(:, jd));
+d.pm20 = single(phi3(:, jd, k20)); d.hf = single(hw(:, jd));
 save(cf, 'd', '-v7.3');
 fprintf('%.0f s\n', toc(t0));
 end
