@@ -1,7 +1,7 @@
 #!/bin/bash
 # run_explore_wind_interior.sh -- does the interior carry the wind's drag-balanced current, or only the
-# forced boundaries? Depth-mean v (last 30 days, y 70-110 km) against the wind_exterior current, for
-# the east-boundary tests (runs 26-29) and the paper's Wp02, Wm02.
+# forced boundaries? Depth-mean v (last 30 days, y0 + 20 km to the north strip - 20 km) against the wind_exterior current, for
+# the runs with east_bc set (the east-boundary tests 26-29, the Ly 200 km tests 30-31) and the paper's Wp02, Wm02.
 #
 #   bash tools/paper/run_explore_wind_interior.sh [cluster]       (default paper_sweep_main; Derecho/Casper login node)
 #
