@@ -4,7 +4,7 @@
 #PBS -j oe
 #PBS -o out/sweep/
 #PBS -q develop
-#PBS -l walltime=08:00:00
+#PBS -l walltime=04:00:00
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
@@ -16,7 +16,7 @@
 # in run 30 by day 30) grow into an offshore eddy field? Not paper runs.
 # Meant for the SLURM cluster (Derecho's GPU hours are used up): there
 #   bash tools/make_slurm.sh && bash src/sweep/slurm/submit_paper_sweep_main_ly200_80d.sh
-# 250 m, 80 d (Ny 800: about a third more per day than Ly 150 km); 8 h is a margin, the time is not yet measured.
+# 250 m, 80 d: runs 30-31 took 54 and 59 min for 30 d on an A100 (dt at its 1.5 min cap), so about 2.5-2.7 h.
 # Submit from the repo root: bash src/sweep/submit_paper_sweep_main_ly200_80d.sh
 # Logs out/sweep/paper_sweep_main/paper_sweep_main_<N>.log; output sweep_output/paper_sweep_main/.
 RUN=$PBS_ARRAY_INDEX

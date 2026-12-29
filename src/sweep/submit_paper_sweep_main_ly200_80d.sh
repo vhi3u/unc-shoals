@@ -6,7 +6,7 @@
 #   bash src/sweep/submit_paper_sweep_main_ly200_80d.sh          (Derecho, PBS)
 #   bash src/sweep/slurm/submit_paper_sweep_main_ly200_80d.sh    (the SLURM cluster, after tools/make_slurm.sh)
 #
-# The runs as one array of two (paper_sweep_main_ly200_80d.pbs.template, 8 h each), the
+# The runs as one array of two (paper_sweep_main_ly200_80d.pbs.template, 4 h each), the
 # animations on 2 cores (vis_paper_sweep_main_ly200_80d.pbs.template, afterany).
 set -eu
 cd "$(dirname "$0")/../.."
