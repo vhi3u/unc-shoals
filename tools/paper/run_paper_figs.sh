@@ -1,8 +1,9 @@
 #!/bin/bash
 # run_paper_figs.sh -- every paper figure, one after another, into plots/<cluster>/.
 #
-#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_sweep_main; the old
-#                                                         PS_* sweeps: paper_sweep, paper_sweep2)
+#   bash tools/paper/run_paper_figs.sh [cluster]          (default paper_unified; the earlier tables:
+#                                                         paper_sweep_main, and the old PS_* sweeps
+#                                                         paper_sweep, paper_sweep2)
 #   REFRESH=1 bash tools/paper/run_paper_figs.sh          rebuild the cached run fields
 #   PF_SPAN="50 80" bash tools/paper/run_paper_figs.sh    time means over other days (default 50-80),
 #                                                         into plots/<cluster>/span<from>-<to>/
@@ -17,8 +18,13 @@
 # sweep_output/../paper_cache/<cluster>/span<from>-<to>/<run>.mat; later figures
 # reuse it (rebuilt only if the model output is newer).
 #
-# paper_sweep_main (params_paper_sweep_main.toml: the reference, Z_s, L_s, wind,
-# v0), in the order of the results: the setup (bathymetry, a reference snapshot,
+# paper_unified (params_paper_unified.toml: the reference, Z_s, L_s, v0 and the winds
+# -0.03 .. +0.03, every run in one configuration; paper_sweep_main takes the same list),
+# in the order of the results. Every map shows the same window, x 0-80 km (to the east
+# band, ps_config Xmax) by y between the strips, and every snapshot the same day (the
+# span's end, day 80). The wind figures take the table's winds by sign (upwelling and
+# downwelling: the reference, then |tau| 0.01, 0.02, 0.03), and the condensed figure and
+# the sections the reference with the |tau| = 0.02 pair: the setup (bathymetry, a reference snapshot,
 # its circulation), Q_off and EKE across the sweeps, their maps, then the
 # energetics (sections with C_BT, C_BC; where C_BC and C_BT
 # feed the eddies, the reference and across the sweeps) and the wind runs'
@@ -27,7 +33,7 @@
 # paper), pf_theory, pf_scalings, pf_friction (they need the no-shoal
 # twins and the roughness runs of the old sweeps), and the exploration tools
 # pf_transport_res, pf_ratio_window (run their own scripts).
-if [ "${1:-paper_sweep_main}" = paper_sweep ] || [ "${1:-}" = paper_sweep2 ]; then
+if [ "${1:-paper_unified}" = paper_sweep ] || [ "${1:-}" = paper_sweep2 ]; then
     # the old PS_* sweeps, as before. pf_vorticity_downwelling is out of paper_sweep
     # (east-boundary front, 2026-12-13); pf_bathymetry, pf_plan_view, pf_upwelling left out.
     FIGS=(pf_reference_still pf_streamfunction pf_cross_shelf_u pf_transport_eke
@@ -40,7 +46,7 @@ else
           pf_vorticity_upwelling pf_vorticity_downwelling pf_vorticity_condensed pf_vorticity_v0
           pf_temperature_upwelling pf_temperature_downwelling)
 fi
-CLUSTER="${1:-paper_sweep_main}"
+CLUSTER="${1:-paper_unified}"
 # paper_sweep2: the downwelling runs are good again (fixed east boundary)
 if [ "$CLUSTER" = paper_sweep2 ]; then
     F2=(); for f in "${FIGS[@]}"; do F2+=("$f"); [ "$f" = pf_vorticity_upwelling ] && F2+=(pf_vorticity_downwelling); done

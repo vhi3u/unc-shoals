@@ -9,7 +9,7 @@ fix or rerun one without touching the others.
 From the repo root on a Derecho or Casper login node:
 
 ```bash
-bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default cluster: paper_sweep; the redone sweep: paper_sweep2)
+bash tools/paper/run_paper_figs.sh [cluster]       # every figure (default cluster: paper_unified; earlier: paper_sweep_main, paper_sweep, paper_sweep2)
 bash tools/paper/run_pf_<name>.sh [cluster]        # one figure
 REFRESH=1 bash tools/paper/run_pf_<name>.sh        # rebuild the cached run fields first
 PF_ROOT=/some/sweep_output bash ...                # read output from somewhere other than scratch
@@ -27,8 +27,9 @@ The suite carries on past a failed figure. It ends with the list of figures to r
 
 **paper_unified** (`src/sweep/params_paper_unified.toml`) is the rerun of the paper's runs in one
 configuration: Ly 200 km, the shoal at y0 = 100 km, an east wall with a 20 km band, `flow_strips`
-and `wind_exterior` in every run, 80 d. Pass it as the cluster (`bash tools/paper/run_paper_figs.sh
-paper_unified`). Its maps and sums stop at x = 80 km, the band's inner edge (ps_config `Xmax`), and
+and `wind_exterior` in every run, 80 d. It is the default cluster of every script (since 2026-12-30);
+pass `paper_sweep_main` for the earlier table. Runs 15-17 are the bare shelf at tau = -0.02, +0.02,
++0.03, the wind runs' no-shoal controls (in no sweep; tools read them by label). Its maps and sums stop at x = 80 km, the band's inner edge (ps_config `Xmax`), and
 the y strips are left out as for every cluster. The bare shelf (run 14) is excluded from the sweeps.
 pf_sections_energy's default band follows each run's flow: north of the shoal, or south of it when
 the exterior shelf current runs south (tau = -0.03).

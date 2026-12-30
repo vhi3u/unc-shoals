@@ -1,7 +1,7 @@
 #!/bin/bash
 # paper_env.sh -- sourced by the run_pf_*.sh scripts. Not run on its own.
 #
-# Sets CLUSTER (first argument of the calling script, default paper_sweep_main),
+# Sets CLUSTER (first argument of the calling script, default paper_unified),
 # OUTDIR=plots/<cluster> and LOGDIR=plots/<cluster>/logs, loads MATLAB
 # (tools/load_matlab.sh), and defines
 #     pf_run <name> "<matlab call>"
@@ -11,7 +11,7 @@
 # REFRESH=1 in the environment rebuilds the per-run cache (sweep_output/../paper_cache);
 # PF_ROOT=<dir> reads sweep_output from <dir> instead of Derecho scratch.
 # PF_SPAN="<from> <to>" (days) averages over that span; output in plots/<cluster>/span<from>-<to>.
-CLUSTER="${1:-paper_sweep_main}"
+CLUSTER="${1:-paper_unified}"
 PAPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLDIR="$(dirname "$PAPER_DIR")"
 REPO="$(dirname "$TOOLDIR")"

@@ -2,7 +2,7 @@ function c = ps_config(varargin)
 % c = ps_config(...)   settings shared by the paper figures (tools/paper/fig*.m)
 %
 % Options (every fig*.m passes its own name-value pairs through here):
-%   'cluster'  sweep_output folder and plots/ subfolder (default 'paper_sweep_main')
+%   'cluster'  sweep_output folder and plots/ subfolder (default 'paper_unified')
 %   'root'     sweep_output root (default: derecho scratch, or ../../sweep_output)
 %   'outdir'   where figures go (default plots/<cluster>)
 %   'span'     analysed days, [from to] (default [50 80]: an 80-day run after its
@@ -35,7 +35,7 @@ here = fileparts(mfilename('fullpath'));
 repo = fullfile(here, '..', '..');
 scratch = '/glade/derecho/scratch/nguyen/unc-shoals/sweep_output';
 if isfolder(scratch), root0 = scratch; else, root0 = fullfile(repo, 'sweep_output'); end
-addParameter(ip, 'cluster', 'paper_sweep_main');
+addParameter(ip, 'cluster', 'paper_unified');
 addParameter(ip, 'root', root0);
 addParameter(ip, 'outdir', '');
 addParameter(ip, 'span', [50 80]);
