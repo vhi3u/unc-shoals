@@ -39,6 +39,10 @@ function F = ps_fields(c, label)
 % Scalars:
 %   eke_shelf    shelf-mean EKE (x < x_line, between the strips, volume mean)
 %   eke_win      the same per window (within-window EKE): steadiness
+%   eke_tw       per-window terms of eke_shelf: eke_win(n) + the shelf mean of
+%                1/2 |u_n - ubar|^2 (u_n the window mean, ubar the span mean), so
+%                mean(eke_tw) = eke_shelf; their scatter gives its error bar
+%   Qoff_win     Qsb_off of each window's mean u (mSv), for Qsb_off's error bar
 %   ub           rms near-bottom speed over the ridge's upstream flank
 %                (x from the cape tip to the shoal's end, y0 - 2 sigma .. y0)
 %   Cd           (kappa / ln(z1/z0))^2, z1 half the bottom cell; 0 with free slip
@@ -67,6 +71,9 @@ if ~c.refresh && isfile(cf)
         end
         if ~isfield(F, 'sig_y') || ~isfield(F, 'sig_b')   % older cache: add the alongshore-mean densities
             F = sig_y_(F, r); save(cf, 'F', '-v7.3');
+        end
+        if ~isfield(F, 'eke_tw') || ~isfield(F, 'Qoff_win')   % older cache: add the per-window terms
+            F = win_(F, r); save(cf, 'F', '-v7.3');
         end
         F.r = r; return;
     end
@@ -151,12 +158,37 @@ F.QEk = r.tau * (r.Ly - 2 * c.strip * 1e3) / (c.rho0 * c.f) / 1e3;
 [F.eke_b, F.sb] = bottom_(u, v, uu, vv, wet);
 F = sig_ax_(F, r);
 F = sig_y_(F, r);
+F = win_(F, r);
 save(cf, 'F', '-v7.3');
 F.r = r;
 fprintf('%.0f s\n', toc(t0));
 end
 
 % ═════════════════════════════════════════════════════════════════════════
+function F = win_(F, r)
+% per-window terms of eke_shelf and Qsb_off (F.eke_tw, F.Qoff_win), for error bars:
+% the span's EKE is the mean over the windows of (the window's own EKE + 1/2 |u_n - ubar|^2)
+f = r.favg; ny = numel(r.y); nz = numel(r.z); nw = numel(r.use);
+nc = max(find(r.x < r.x_line, 1, 'last'), r.ixl);     % columns 1 .. the gate
+nu = pick_(f, {'u_c', 'u'}); nv = pick_(f, {'v_c', 'v'});
+rd = @(name, m) single(ncread(f, name, [1 1 1 m], [nc ny nz 1]));
+U = zeros(nc, ny, nz, nw, 'single'); V = U; wet = false(nc, ny, nz);
+for n = 1:nw
+    m = r.use(n); U(:, :, :, n) = rd(nu, m); V(:, :, :, n) = rd(nv, m);
+    wet = wet | rd('T', m) ~= 0;
+end
+ub = mean(U, 4); vb = mean(V, 4);
+dz3 = reshape(r.dz, 1, 1, []);
+sh = shelf_(r, wet); wv = double(dz3) .* sh; wv = wv / sum(wv, 'all');
+F.eke_tw = nan(nw, 1); F.Qoff_win = nan(nw, 1);
+for n = 1:nw
+    d = 0.5 * double((U(:, :, :, n) - ub) .^ 2 + (V(:, :, :, n) - vb) .^ 2);
+    F.eke_tw(n) = F.eke_win(n) + sum(d .* wv, 'all');
+    a = double(squeeze(U(r.ixl, r.ja, :, n))); a(~squeeze(wet(r.ixl, r.ja, :))) = 0;
+    q = a .* r.dz' * r.dy; F.Qoff_win(n) = sum(q(q > 0)) / 1e3;
+end
+end
+
 function m = shelf_(r, wet)
 % the shelf box: x < x_line, between the strips, wet
 nx = size(wet, 1);

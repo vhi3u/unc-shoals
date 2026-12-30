@@ -12,47 +12,65 @@ function pf_transport_eke(varargin)
 %        'Qs'       steered transport, the peak offshore transport through
 %                   the flank gates (the theory's Q_s), mSv
 %   EKE: shelf mean (x < x_line, between the strips, volume mean), m^2/s^2.
+% Error bars ('err'): the six 5-day windows' terms of each mean (ps_fields' Qoff_win and
+% eke_tw, whose mean is eke_shelf): 'se' (default) their standard deviation / sqrt(n),
+% 'sd' the standard deviation, 'none'. Neighbouring windows are correlated, so 'se'
+% is a lower bound.
+% Bare shelf ('bare', default true; tables with runs labelled *noshoal*): the same
+% numbers without the shoal, hollow markers on a dashed line. A sweep of a shoal
+% parameter (Zs, L_S) gets the bare run at the reference forcing as a dashed
+% level; a forcing sweep (v0, tau) the bare runs at its values. The gap between
+% filled and hollow is the shoal's part; the rest (e.g. the Ekman transport of
+% the wind runs) is the shelf's.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
-% Options: as ps_config, 'Q'.
+% Options: as ps_config, 'Q', 'err', 'bare'.
 
-ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off'); parse(ip, varargin{:});
-qf = ip.Results.Q;
+ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off');
+addParameter(ip, 'err', 'se'); addParameter(ip, 'bare', true); parse(ip, varargin{:});
+qf = ip.Results.Q; eo = ip.Results.err;
 qlab = struct('Qsb_off', 'Q_{off} (mSv)', 'Qs', 'Q_s (mSv)');
 c = ps_config(varargin{:}); S = ps_style();
 ns = numel(c.sweeps);
 nc = 2; nr = ceil(ns / nc);
 f = figure('Color', 'w', 'Position', [40 40 S.fig_w round(S.fig_w * 560 / 1150) * nr], 'Visible', 'off');   % S.fig_w wide (was 1150)
 tl = tiledlayout(f, nr, nc, 'TileSpacing', 'normal', 'Padding', 'compact');
+B = bare_runs_(c, ip.Results.bare);
 for k = 1:ns
     sw = c.sweeps(k);
-    [v, Q, E] = collect_(c, sw, sw.labels, qf);
+    [v, Q, E, eQ, eE] = collect_(c, sw, sw.labels, qf, eo);
     fs_x = fs_pos_(sw, v);
     v(isnan(v)) = fs_x;
     ok = isfinite(v);
+    [bv, bQ, bE, beQ, beE, lvl] = bare_(c, B, sw, qf, eo);
     ax = nexttile(tl); hold(ax, 'on');
     yyaxis(ax, 'left');
-    plot(ax, v(ok), Q(ok), '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'MarkerEdgeColor', 'none', ...
-         'LineWidth', S.lw, 'MarkerSize', S.ms);
-    ylim(ax, pad_(Q(ok))); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
+    mark_(ax, v(ok), Q(ok), eQ(ok), '-o', S.col_Q, true, S);
+    if ~isempty(bv), mark_(ax, bv, bQ, beQ, '--o', S.col_Q, false, S, lvl, v(ok)); end
+    ylim(ax, pad_([Q(ok) - eQ(ok); Q(ok) + eQ(ok); bQ - beQ; bQ + beQ])); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
     if mod(k, nc) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     yyaxis(ax, 'right');
-    plot(ax, v(ok), E(ok), '-s', 'Color', S.col_eke, 'MarkerFaceColor', S.col_eke, 'MarkerEdgeColor', 'none', ...
-         'LineWidth', S.lw, 'MarkerSize', S.ms);
-    ylim(ax, pad_(E(ok))); ax.YAxis(2).Color = S.col_eke;
+    mark_(ax, v(ok), E(ok), eE(ok), '-s', S.col_eke, true, S);
+    if ~isempty(bv), mark_(ax, bv, bE, beE, '--s', S.col_eke, false, S, lvl, v(ok)); end
+    ylim(ax, pad_([E(ok) - eE(ok); E(ok) + eE(ok); bE - beE; bE + beE])); ax.YAxis(2).Color = S.col_eke;
     if mod(k, nc) == 0 || k == ns, ylabel(ax, 'Shelf EKE (m^2 s^{-2})', 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     ps_axes(ax, S, 'xlabel', sprintf('%s (%s)', sw.sym, sw.unit), 'title', title_(sw.name));
     ax.YAxis(1).Color = S.col_Q; ax.YAxis(2).Color = S.col_eke;
     xaxis_(ax, sw, v(ok), fs_x);
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
     pbaspect(ax, [1 1 1]);
+    if k == 1 && ~isempty(B)                          % key: filled = shoal, hollow dashed = bare shelf
+        h1 = plot(ax, NaN, NaN, '-o', 'Color', [0.3 0.3 0.3], 'MarkerFaceColor', [0.3 0.3 0.3], 'LineWidth', S.lw, 'MarkerSize', S.ms);
+        h2 = plot(ax, NaN, NaN, '--o', 'Color', [0.3 0.3 0.3], 'MarkerFaceColor', 'w', 'LineWidth', S.lw, 'MarkerSize', S.ms);
+        legend(ax, [h1 h2], {'Shoal', 'No Shoal'}, 'FontSize', S.fs_text, 'Location', 'best', 'Box', 'off', 'AutoUpdate', 'off');
+    end
 end
 ps_save(f, c, 'pf_transport_eke', S);
 end
 
 % ═════════════════════════════════════════════════════════════════════════
-function [v, Q, E] = collect_(c, sw, labels, qf)
-n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1);
+function [v, Q, E, eQ, eE] = collect_(c, sw, labels, qf, eo)
+n = numel(labels); v = nan(n, 1); Q = nan(n, 1); E = nan(n, 1); eQ = zeros(n, 1); eE = zeros(n, 1);
 for m = 1:n
     if isempty(labels{m}), continue; end
     try
@@ -63,7 +81,82 @@ for m = 1:n
     v(m) = ps_value(F.r, sw.key);
     if F.r.free_slip && strcmp(sw.key, 'z0'), v(m) = NaN; end
     Q(m) = F.(qf); E(m) = F.eke_shelf;          % m^2/s^2
+    [eQ(m), eE(m)] = err_(F, qf, eo);
 end
+end
+
+function [eQ, eE] = err_(F, qf, eo)
+% error bars from the per-window terms (ps_fields' Qoff_win, eke_tw)
+eQ = 0; eE = 0;
+if strcmp(eo, 'none'), return; end
+s = @(x) std(x, 0) / sqrt(numel(x)) ^ strcmp(eo, 'se');
+if strcmp(qf, 'Qsb_off') && isfield(F, 'Qoff_win'), eQ = s(F.Qoff_win); end
+if isfield(F, 'eke_tw'), eE = s(F.eke_tw); end
+end
+
+function B = bare_runs_(c, on)
+% the table's bare-shelf runs (labels with 'noshoal'): label, v0, tau
+B = struct('label', {}, 'v0', {}, 'tau', {});
+if ~on || c.legacy || ~isfile(c.toml), return; end
+T = read_sweep_table(c.toml);
+for m = 1:numel(T)
+    if contains(T(m).run_label, 'noshoal')
+        B(end + 1) = struct('label', T(m).run_label, 'v0', val_(T(m), 'v0'), 'tau', val_(T(m), 'wind_stress')); %#ok<AGROW>
+    end
+end
+end
+
+function [bv, bQ, bE, beQ, beE, lvl] = bare_(c, B, sw, qf, eo)
+% the bare-shelf points of one sweep: at the reference forcing for a shoal
+% parameter (lvl: one value, drawn as a level), at the sweep's values for a forcing
+bv = []; bQ = []; bE = []; beQ = []; beE = []; lvl = false;
+if isempty(B), return; end
+T = read_sweep_table(c.toml); R = T(1);
+v0r = val_(R, 'v0'); tr = val_(R, 'wind_stress');
+switch sw.key
+    case {'Zs', 'Ls'}, pick = find([B.v0] == v0r & [B.tau] == tr); lvl = true;
+    case 'v0',  pick = find([B.tau] == tr);
+    case 'tau', pick = find([B.v0] == v0r);
+    otherwise, return;
+end
+c.exclude = {};                                       % the bare reference is excluded from the sweeps
+for m = pick
+    try
+        F = ps_fields(c, B(m).label);
+    catch err
+        fprintf('pf_transport_eke: %s skipped (%s)\n', B(m).label, err.message); continue;
+    end
+    switch sw.key, case 'v0', x = B(m).v0; case 'tau', x = B(m).tau; otherwise, x = NaN; end
+    [eq, ee] = err_(F, qf, eo);
+    bv(end + 1, 1) = x; bQ(end + 1, 1) = F.(qf); bE(end + 1, 1) = F.eke_shelf; %#ok<AGROW>
+    beQ(end + 1, 1) = eq; beE(end + 1, 1) = ee; %#ok<AGROW>
+end
+if ~isempty(bv), [bv, o] = sort(bv); bQ = bQ(o); bE = bE(o); beQ = beQ(o); beE = beE(o); end
+end
+
+function mark_(ax, x, y, e, spec, col, filled, S, lvl, xr)
+% one series with error bars; filled (shoal) or hollow on white (bare shelf);
+% lvl: one bare value drawn as a dashed level across the sweep's range xr
+if nargin > 8 && lvl                                  % a level: the dashed line and a +-e band
+    x = [min(xr), max(xr)];
+    if e > 0
+        patch(ax, x([1 2 2 1]), y + e * [-1 -1 1 1], col, 'FaceAlpha', 0.12, 'EdgeColor', 'none');
+    end
+    plot(ax, x, [y y], '--', 'Color', col, 'LineWidth', S.lw);
+    return;
+end
+if filled, fc = col; else, fc = 'w'; end
+if any(e > 0)
+    errorbar(ax, x, y, e, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
+             'LineWidth', S.lw, 'MarkerSize', S.ms, 'CapSize', 6);
+else
+    plot(ax, x, y, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
+         'LineWidth', S.lw, 'MarkerSize', S.ms);
+end
+end
+
+function v = val_(r, key)
+if isfield(r, key), v = r.(key); elseif strcmp(key, 'wind_stress'), v = 0; else, v = NaN; end
 end
 
 function x = fs_pos_(sw, v)
