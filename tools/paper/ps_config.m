@@ -13,7 +13,7 @@ function c = ps_config(varargin)
 %              where x > 90 km is the east boundary's region; 55 for later
 %              clusters, whose east nudging strip starts at x = 55 km; 80
 %              for shoal_ref, Lx = 120 km; 35 for shoal_ds, Lx = 75 km; 50 for
-%              paper_main, Lx = 75 km)
+%              paper_main, Lx = 75 km; 80 for paper_unified, its east band's inner edge)
 %   'eps'      geometric steering constant, held (default 0.645, the bathy fit)
 %   'refresh'  recompute the per-run cache (default false)
 %   'pdf'      false: write the PNG only (default true; PF_PDF=0 in the shell)
@@ -56,11 +56,13 @@ if strcmp(c.cluster, 'shoal_ds') && isempty(ip.Results.Xmax), c.Xmax = 35; end
 if strcmp(c.cluster, 'paper_main') && isempty(ip.Results.Xmax), c.Xmax = 50; end    % its east strip starts at x = 50 km
 if strcmp(c.cluster, 'shelf_ref') && isempty(ip.Results.Xmax), c.Xmax = 90; end     % its east strip starts at x = 90 km
 if strcmp(c.cluster, 'paper_sweep_main') && isempty(ip.Results.Xmax), c.Xmax = 90; end   % the shelf_ref setup
+if strcmp(c.cluster, 'paper_unified') && isempty(ip.Results.Xmax), c.Xmax = 80; end      % its east band starts at x = 80 km
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
     % paper_sweep_main run 16, the bare shelf (Zs = h_deep): not a point of the Zs
     % sweep, only explore_eke_pathways' no-shoal baseline (it loads it by name)
-    if strcmp(c.cluster, 'paper_sweep_main'), c.exclude = {'SH_ramp10_noshoal_dx250'}; end
+    % (paper_unified run 14 too)
+    if ismember(c.cluster, {'paper_sweep_main', 'paper_unified'}), c.exclude = {'SH_ramp10_noshoal_dx250'}; end
     end
 c.repo = char(java.io.File(repo).getCanonicalPath());
 if isempty(c.outdir), c.outdir = fullfile(c.repo, 'plots', c.cluster); end

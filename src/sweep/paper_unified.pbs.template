@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N paper_unified
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 1-14
+
+# paper_unified runs 1-14 (params_paper_unified.toml): the paper's runs in one configuration
+# (Ly 200 km, the shoal at y0 = 100 km, east wall and 20 km band, flow_strips, wind_exterior,
+# north T, S free), 250 m, 80 d. ~2.5 h each on an A100 (tests 30-31 of paper_sweep_main).
+# Meant for the SLURM cluster (Derecho's GPU hours are used up): there
+#   bash tools/make_slurm.sh && bash src/sweep/slurm/submit_paper_unified.sh
+# Submit from the repo root: bash src/sweep/submit_paper_unified.sh
+# Logs out/sweep/paper_unified/paper_unified_<N>.log; output sweep_output/paper_unified/.
+RUN=$PBS_ARRAY_INDEX
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_unified
+log="out/sweep/paper_unified/paper_unified_${RUN}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+
+export SWEEP_PARAMS=params_paper_unified.toml
+export SWEEP_CLUSTER=paper_unified
+export AUTO_VIS=0
+peak_memusage julia --project=. src/sweep/sweep_driver.jl "$RUN" 2>&1 | tee -a "$log"

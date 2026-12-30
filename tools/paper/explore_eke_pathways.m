@@ -288,9 +288,9 @@ Dd.xedge = edges_(Dd);
 framework2_(Dd);
 framework3_(Dd);
 Dd.Py = Pyw; Dd.yv = yw; Dd.nosh = [];
-% the bare shelf (paper_sweep_main run 16, excluded from the sweeps): its MAPE is M0
-% measured, its P(y) the wake's baseline
-if strcmp(c.cluster, 'paper_sweep_main')
+% the bare shelf (paper_sweep_main run 16, paper_unified run 14; excluded from the sweeps):
+% its MAPE is M0 measured, its P(y) the wake's baseline
+if ismember(c.cluster, {'paper_sweep_main', 'paper_unified'})
     try
         cn = c; cn.exclude = {};                                     % excluded from the sweeps only
         Mn = ps_energy_maps(cn, 'SH_ramp10_noshoal_dx250'); rn = Mn.r;

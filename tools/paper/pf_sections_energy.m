@@ -18,7 +18,10 @@ function pf_sections_energy(varargin)
 %             else the reference, then the wind runs of c.sweeps)
 %   'yband'   [from to] km (default [60 140] in the old sweeps, the shoal at
 %             y0 = 60 km to the outflow strip; else y0 - 10 km to Ly - strip from the
-%             reference's geometry: [40 130] for Ly 150, y0 50; [90 180] for Ly 200, y0 100)
+%             reference's geometry: [40 130] for Ly 150, y0 50; [90 180] for Ly 200, y0 100;
+%             a run whose exterior shelf current is southward (downwelling past reversal,
+%             |tau| > rho0 C_d v0^2) gets it mirrored about its y0, south of the shoal:
+%             [20 110] for Ly 200, y0 100)
 %   'rho_step' sigma_0 contour step (kg/m^3), [] = automatic
 %   'sweep'   'v0', 'Zs' or 'Ls': one column per run of that sweep (c.sweeps, by
 %             value), titled with its value, in place of 'runs'; written as
@@ -39,6 +42,7 @@ elseif isempty(o.runs)
         o.runs = [{c.ref}, wind_pair_(c)];        % the reference, then upwelling and downwelling at |tau| 0.02
     end
 end
+dflt = isempty(o.yband) && ~c.legacy;      % the band from the geometry: mirrored about y0 when the shelf flow runs south
 if isempty(o.yband)
     if c.legacy, o.yband = [60 140];
     else                                   % the shoal's start to the north strip, from the reference's geometry
@@ -51,15 +55,20 @@ runs = o.runs(~ismember(o.runs, c.exclude));
 E = {}; ttl = {};
 for k = 1:numel(runs)
     try
-        e = ps_energy(c, runs{k}, yb);
+        ybk = yb; south = false;
+        if dflt                        % downstream of the shoal: south of it when the exterior shelf current is southward
+            rk = ps_run(c, runs{k}); south = southward_(rk);
+            if south, ybk = 2 * rk.y0 / 1e3 - fliplr(o.yband); ybk = [max(ybk(1), c.strip), min(ybk(2), rk.Ly / 1e3 - c.strip)]; end
+        end
+        e = ps_energy(c, runs{k}, ybk);
     catch err
         fprintf('pf_sections_energy: %s skipped (%s)\n', runs{k}, err.message); continue;
     end
     e.CBT = e.CBT / c.rho0; e.CBC = e.CBC / c.rho0;            % W/m^2 -> m^3 s^-3
     if isempty(o.sweep), t = name_(e.r); else, [~, t] = ps_value(e.r, o.sweep); end
     E{end + 1} = e; ttl{end + 1} = t; %#ok<AGROW>
-    fprintf('pf_sections_energy: %-10s C_BT %+.3g, C_BC %+.3g m^3/s^3 (mean over x <= %g km)\n', runs{k}, ...
-            mean(e.CBT, 'omitnan'), mean(e.CBC, 'omitnan'), c.Xmax);
+    fprintf('pf_sections_energy: %-10s C_BT %+.3g, C_BC %+.3g m^3/s^3 (mean over x <= %g km; y %g-%g km%s)\n', runs{k}, ...
+            mean(e.CBT, 'omitnan'), mean(e.CBC, 'omitnan'), c.Xmax, ybk, ternary_(south, ', south of the shoal', ''));
 end
 n = numel(E);
 if n == 0, error('pf_sections_energy: none of the runs could be read'); end
@@ -137,6 +146,13 @@ end
 end
 
 function v = getf_(r), if isfield(r, 'wind_stress'), v = r.wind_stress; else, v = 0; end, end
+
+function s = southward_(r)
+% the exterior shelf current southward: v0^2 + tau / (rho0 C_d) < 0, C_d from the log law at
+% half the smallest cell (src/flow_over_shoals_sweep.jl's wind_exterior)
+Cd = (0.4 / log(min(r.dz) / 2 / r.z0))^2;
+s = r.v0^2 + r.tau / 1024 / Cd < 0;
+end
 
 function lv = levels_(s, st)
 s = s(isfinite(s)); if isempty(s), lv = []; return; end

@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N paper_unified_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=7:mem=96gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of paper_unified runs 1-14, the last 30 days of each (days 50-80),
+# seven at a time (7 cores, ~12 GB each, on develop), so two rounds. On Derecho, once
+# their sweep_NNN_* folders are copied from the SLURM cluster into sweep_output/paper_unified/:
+#   qsub src/sweep/vis_paper_unified.pbs.template
+# Logs: out/sweep/paper_unified/vis_<label>.log; animations in animations/.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_unified
+export LAST_DAYS=30
+awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_paper_unified.toml |
+    xargs -P 7 -I{} sh -c 'echo "run: {}"; ./tools/run_vishoals.sh "sweep_{}" paper_unified > "out/sweep/paper_unified/vis_{}.log" 2>&1'
+echo "done $(date)"

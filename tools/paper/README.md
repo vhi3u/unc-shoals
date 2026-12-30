@@ -25,6 +25,14 @@ Everything goes to `plots/<cluster>/`:
 
 The suite carries on past a failed figure. It ends with the list of figures to rerun.
 
+**paper_unified** (`src/sweep/params_paper_unified.toml`) is the rerun of the paper's runs in one
+configuration: Ly 200 km, the shoal at y0 = 100 km, an east wall with a 20 km band, `flow_strips`
+and `wind_exterior` in every run, 80 d. Pass it as the cluster (`bash tools/paper/run_paper_figs.sh
+paper_unified`). Its maps and sums stop at x = 80 km, the band's inner edge (ps_config `Xmax`), and
+the y strips are left out as for every cluster. The bare shelf (run 14) is excluded from the sweeps.
+pf_sections_energy's default band follows each run's flow: north of the shoal, or south of it when
+the exterior shelf current runs south (tau = -0.03).
+
 ## Figures
 
 | script | what it shows |

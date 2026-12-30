@@ -14,7 +14,8 @@ function explore_wind_interior(varargin)
 %   box (x 'xoff', default 65-80 km), and their difference
 % The exterior is drawn for every run; for a run without wind_exterior (the paper's Wp02, Wm02) it is
 % what the boundaries did NOT impose, so the gap is the cost of holding the ends to the jet.
-% Default runs: the east-boundary tests (east_bc set) and the paper's Wp02, Wm02. Writes
+% Default runs: the east-boundary tests (east_bc set) and the paper's Wp02, Wm02; in a table where every
+% run has east_bc (paper_unified), its wind sweep, the reference included. Four panels a row. Writes
 % explore_wind_interior.png (extra/).
 % Options: as ps_config, 'runs' (labels), 'ybox' ([] = from each run's y0 and Ly), 'xshelf', 'xoff' (km), 'days' (30).
 
@@ -29,7 +30,13 @@ if isempty(labs)
     % the east-boundary tests (east_bc set), then the paper's wind runs at |tau| = 0.02 (Wp02, Wm02:
     % no wind_exterior, the ends held to the no-wind jet)
     k = arrayfun(@(t) isfield(t, 'east_bc') && ~isempty(t.east_bc), T);
-    labs = [{T(k).run_label}, {T(endsWith({T.run_label}, {'_Wp02', '_Wm02'})).run_label}];
+    w = c.sweeps(strcmp({c.sweeps.key}, 'tau'));
+    if all(k) && ~isempty(w)     % every run has the east set (paper_unified): the wind sweep, the reference in it
+        labs = w.labels;
+    else
+        labs = [{T(k).run_label}, {T(endsWith({T.run_label}, {'_Wp02', '_Wm02'})).run_label}];
+    end
+    labs = unique(labs, 'stable'); labs = labs(~ismember(labs, c.exclude));
 end
 if isempty(labs), error('explore_wind_interior: no wind_exterior runs in %s', c.toml); end
 n = numel(labs); R = cell(1, n);
@@ -43,11 +50,13 @@ end
 ok = ~cellfun(@isempty, R); R = R(ok); n = numel(R);
 if n == 0, error('explore_wind_interior: no run could be read'); end
 
-[f, pos] = ps_layout(repmat(300, 1, n), 330, 'gx', 40, 'margin', [100 80 30 80]);
+nc = min(n, 4); nr = ceil(n / nc);                       % at most four panels a row
+[f, pos] = ps_layout(repmat(300, 1, nc), repmat(330, 1, nr), 'gx', 40, 'gy', 110, 'margin', [100 80 30 80]);
 yl = [min(cellfun(@(r) min([r.lo; r.ve]), R)), max(cellfun(@(r) max([r.hi; r.ve; r.vj]), R))];
 yl = yl + [-0.1 0.1] * diff(yl);
 for k = 1:n
-    r = R{k}; ax = axes(f, 'Position', pos(1, k)); hold(ax, 'on');
+    r = R{k}; ir = ceil(k / nc); ic = k - (ir - 1) * nc;
+    ax = axes(f, 'Position', pos(ir, ic)); hold(ax, 'on');
     if r.band > 0, patch(ax, [r.Lx - r.band, r.Lx, r.Lx, r.Lx - r.band], yl([1 1 2 2]), [0.9 0.9 0.9], 'EdgeColor', 'none'); end
     fill(ax, [r.x; flipud(r.x)], [r.lo; flipud(r.hi)], [0.75 0.75 0.75], 'EdgeColor', 'none', 'FaceAlpha', 0.6);
     yline(ax, 0, 'k-', 'LineWidth', 0.5);
@@ -56,10 +65,12 @@ for k = 1:n
     h3 = plot(ax, r.x, r.vj, ':', 'Color', [0.4 0.4 0.4], 'LineWidth', S.lw);
     xlim(ax, [0 r.Lx]); ylim(ax, yl);
     ps_axes(ax, S, 'xlabel', 'x (km)', 'title', r.ttl);
-    if k == 1
+    if ic == 1
         ylabel(ax, 'Depth-mean v (m s^{-1})', 'FontSize', S.fs_lab, 'FontWeight', 'bold');
-        lg = legend(ax, [h1 h2 h3], {'Model', 'Exterior', 'No-wind jet'}, 'Location', 'southwest', ...
-                    'FontSize', S.fs - 4, 'Box', 'off'); lg.ItemTokenSize = [24 18];
+        if k == 1
+            lg = legend(ax, [h1 h2 h3], {'Model', 'Exterior', 'No-wind jet'}, 'Location', 'southwest', ...
+                        'FontSize', S.fs - 4, 'Box', 'off'); lg.ItemTokenSize = [24 18];
+        end
     else
         set(ax, 'YTickLabel', []);
     end
