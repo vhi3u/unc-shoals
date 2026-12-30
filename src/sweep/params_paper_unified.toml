@@ -14,6 +14,11 @@
 #          |tau| ~ rho0 C_d v0^2 = 0.029)
 #  14  no shoal (Zs = h_deep, the bare shelf): not a sweep point (ps_config excludes it),
 #      the no-shoal control of explore_eke_pathways and explore_form_drag
+#  15-17  the bare shelf under wind -0.02, +0.02, +0.03 N/m^2: controls for the wind runs whose
+#          fronts go unstable without the shoal's help (Wm02: eddies along the whole shelf and break;
+#          Wp02, Wp03: the upwelling front unstable upstream of the shoal), so the shoal's own part
+#          is the shoal run minus its bare twin. Two changes from the reference: no sweep picks
+#          them up (ps_config), and tools read them by label
 #
 # The setup, as paper_sweep_main's reference (its header has the shelf, shoal, T, S,
 # drag and numerics and why) except:
@@ -679,6 +684,147 @@ east_sponge_width = 0.0
 sim_days = 80.0
 v0 = 0.10
 wind_stress = 0.0
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+wind_exterior = true
+flow_strips = true
+east_bc = "wall"
+east_relax_width = 20000.0
+east_relax_hours = 6.0
+
+[[runs]]
+run_label = "SH_ramp10_noshoal_dx250_Wm02"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -50.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 200000.0
+shoal_y0 = 100000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 80.0
+v0 = 0.10
+wind_stress = -0.02
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+wind_exterior = true
+flow_strips = true
+east_bc = "wall"
+east_relax_width = 20000.0
+east_relax_hours = 6.0
+
+[[runs]]
+run_label = "SH_ramp10_noshoal_dx250_Wp02"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -50.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 200000.0
+shoal_y0 = 100000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 80.0
+v0 = 0.10
+wind_stress = 0.02
+strat_scale_T = 8.59
+strat_scale_S = 1.0
+deep_strat_frac = 0.1
+dx = 250.0
+dz = 1.0
+bounded_tracers = true
+partial_cells = true
+min_frac = 0.5
+drag_per_cell = true
+offshore_free_slip = false
+z0 = 0.00025
+nu4 = 45000.0
+kappa4 = 0.0
+wind_exterior = true
+flow_strips = true
+east_bc = "wall"
+east_relax_width = 20000.0
+east_relax_hours = 6.0
+
+[[runs]]
+run_label = "SH_ramp10_noshoal_dx250_Wp03"
+bathy = "capeprofile"
+shelf_profile = "step"
+cape_length = 0.0
+cape_angle = 34.0
+Zs = -50.0
+L_s = 40000.0
+shoulder_length = 1000.0
+taper_length = 10000.0
+sigma = 5000.0
+Zsh = -24.75
+shoreface_L = 10000.0
+break_distance = 63500.0
+rise_width = 5000.0
+h_deep = -50.0
+Lx = 100000.0
+Ly = 200000.0
+shoal_y0 = 100000.0
+outflow_sponge = true
+outflow_sponge_v = false
+outflow_sponge_hours = 48.0
+north_ts_hours = 1.0e9
+inflow_tau_hours = 48.0
+east_sponge_width = 0.0
+sim_days = 80.0
+v0 = 0.10
+wind_stress = 0.03
 strat_scale_T = 8.59
 strat_scale_S = 1.0
 deep_strat_frac = 0.1

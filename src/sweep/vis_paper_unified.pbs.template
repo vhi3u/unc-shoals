@@ -17,6 +17,6 @@
 cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
 mkdir -p out/sweep/paper_unified
 export LAST_DAYS=30
-awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_paper_unified.toml |
+awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_paper_unified.toml | head -14 |
     xargs -P 7 -I{} sh -c 'echo "run: {}"; ./tools/run_vishoals.sh "sweep_{}" paper_unified > "out/sweep/paper_unified/vis_{}.log" 2>&1'
 echo "done $(date)"

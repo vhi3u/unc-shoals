@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N paper_unified_bare_vis
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=3:mem=48gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+
+# The animations of paper_unified runs 15-17 (the bare shelf under wind -0.02, +0.02, +0.03),
+# the last 30 days of each, all three at once (3 cores). On Derecho, once their sweep_015_* ..
+# sweep_017_* folders are copied from the SLURM cluster into sweep_output/paper_unified/:
+#   qsub src/sweep/vis_paper_unified_bare.pbs.template
+# Logs: out/sweep/paper_unified/vis_<label>.log; animations in animations/.
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/paper_unified
+export LAST_DAYS=30
+for n in 15 16 17; do
+    label=$(awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_paper_unified.toml | sed -n "${n}p")
+    echo "run ${n}: ${label}"
+    ./tools/run_vishoals.sh "sweep_${label}" paper_unified > "out/sweep/paper_unified/vis_${label}.log" 2>&1 &
+done
+wait
+echo "done $(date)"
