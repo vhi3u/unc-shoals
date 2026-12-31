@@ -23,7 +23,7 @@
 # in the order of the results. Every map shows the same window, x 0-80 km (to the east
 # band, ps_config Xmax) by y between the strips, and every snapshot the same day (the
 # span's end, day 80). The wind figures take the table's winds by sign (upwelling and
-# downwelling: the reference, then |tau| 0.01, 0.02, 0.03), and the condensed figure and
+# downwelling: the reference, then |tau| 0.01, 0.02, 0.03), the condensed figure the reference with the |tau| = 0.01 pair, and
 # the sections the reference with the |tau| = 0.02 pair: the setup (bathymetry, a reference snapshot,
 # its circulation), Q_off and EKE across the sweeps, their maps, then the
 # energetics (sections with C_BT, C_BC; where C_BC and C_BT
