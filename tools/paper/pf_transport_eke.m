@@ -22,12 +22,14 @@ function pf_transport_eke(varargin)
 % level; a forcing sweep (v0, tau) the bare runs at its values. The gap between
 % filled and hollow is the shoal's part; the rest (e.g. the Ekman transport of
 % the wind runs) is the shelf's.
+% Q_net ('Qnet', default true): in the wind panel also the NET export through the same gate
+% (Qsb_net, onshore cells included; Zhao's Fig. 8 flux), light blue triangles, on the left axis.
 % Shoal runs only (the cape-only twins are in pf_theory / pf_friction).
 % Free slip sits at the left of the z_0 axis, labelled f.s.
 % Options: as ps_config, 'Q', 'err', 'bare'.
 
 ip = inputParser; ip.KeepUnmatched = true; addParameter(ip, 'Q', 'Qsb_off');
-addParameter(ip, 'err', 'se'); addParameter(ip, 'bare', true); parse(ip, varargin{:});
+addParameter(ip, 'err', 'se'); addParameter(ip, 'bare', true); addParameter(ip, 'Qnet', true); parse(ip, varargin{:});
 qf = ip.Results.Q; eo = ip.Results.err;
 qlab = struct('Qsb_off', 'Q_{off} (mSv)', 'Qs', 'Q_s (mSv)');
 c = ps_config(varargin{:}); S = ps_style();
@@ -47,7 +49,16 @@ for k = 1:ns
     yyaxis(ax, 'left');
     mark_(ax, v(ok), Q(ok), eQ(ok), '-o', S.col_Q, true, S);
     if ~isempty(bv), mark_(ax, bv, bQ, beQ, '--o', S.col_Q, false, S, lvl, v(ok)); end
-    ylim(ax, pad_([Q(ok) - eQ(ok); Q(ok) + eQ(ok); bQ - beQ; bQ + beQ])); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
+    yq = [Q(ok) - eQ(ok); Q(ok) + eQ(ok); bQ - beQ; bQ + beQ];
+    hn = [];
+    if ip.Results.Qnet && strcmp(sw.key, 'tau') && strcmp(qf, 'Qsb_off')   % the net export, the wind panel
+        [~, N, ~, eN] = collect_(c, sw, sw.labels, 'Qsb_net', eo);
+        cn = 0.45 * S.col_Q + 0.55;                   % light blue
+        hn = mark_(ax, v(ok), N(ok), eN(ok), '-^', cn, true, S);
+        yline(ax, 0, ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1);
+        yq = [yq; N(ok) - eN(ok); N(ok) + eN(ok)];
+    end
+    ylim(ax, pad_(yq)); ax.YAxis(1).Color = S.col_Q; ax.YAxis(1).Exponent = 0;
     if mod(k, nc) == 1, ylabel(ax, qlab.(qf), 'FontSize', S.fs_lab, 'FontWeight', 'bold'); end
     yyaxis(ax, 'right');
     mark_(ax, v(ok), E(ok), eE(ok), '-s', S.col_eke, true, S);
@@ -59,6 +70,10 @@ for k = 1:ns
     xaxis_(ax, sw, v(ok), fs_x);
     grid(ax, 'on'); set(ax, 'GridAlpha', 0.12, 'XMinorGrid', 'off', 'XMinorTick', 'off');
     pbaspect(ax, [1 1 1]);
+    if ~isempty(hn)
+        h0 = plot(ax, NaN, NaN, '-o', 'Color', S.col_Q, 'MarkerFaceColor', S.col_Q, 'LineWidth', S.lw, 'MarkerSize', S.ms);
+        legend(ax, [h0 hn], {'Q_{off}', 'Q_{net}'}, 'FontSize', S.fs_text, 'Location', 'northwest', 'Box', 'off', 'AutoUpdate', 'off');
+    end
     if k == 1 && ~isempty(B)                          % key: filled = shoal, hollow dashed = bare shelf
         h1 = plot(ax, NaN, NaN, '-o', 'Color', [0.3 0.3 0.3], 'MarkerFaceColor', [0.3 0.3 0.3], 'LineWidth', S.lw, 'MarkerSize', S.ms);
         h2 = plot(ax, NaN, NaN, '--o', 'Color', [0.3 0.3 0.3], 'MarkerFaceColor', 'w', 'LineWidth', S.lw, 'MarkerSize', S.ms);
@@ -91,6 +106,7 @@ eQ = 0; eE = 0;
 if strcmp(eo, 'none'), return; end
 s = @(x) std(x, 0) / sqrt(numel(x)) ^ strcmp(eo, 'se');
 if strcmp(qf, 'Qsb_off') && isfield(F, 'Qoff_win'), eQ = s(F.Qoff_win); end
+if strcmp(qf, 'Qsb_net') && isfield(F, 'Qnet_win'), eQ = s(F.Qnet_win); end
 if isfield(F, 'eke_tw'), eE = s(F.eke_tw); end
 end
 
@@ -134,7 +150,7 @@ end
 if ~isempty(bv), [bv, o] = sort(bv); bQ = bQ(o); bE = bE(o); beQ = beQ(o); beE = beE(o); end
 end
 
-function mark_(ax, x, y, e, spec, col, filled, S, lvl, xr)
+function h = mark_(ax, x, y, e, spec, col, filled, S, lvl, xr)
 % one series with error bars; filled (shoal) or hollow on white (bare shelf);
 % lvl: one bare value drawn as a dashed level across the sweep's range xr
 if nargin > 8 && lvl                                  % a level: the dashed line and a +-e band
@@ -142,15 +158,15 @@ if nargin > 8 && lvl                                  % a level: the dashed line
     if e > 0
         patch(ax, x([1 2 2 1]), y + e * [-1 -1 1 1], col, 'FaceAlpha', 0.12, 'EdgeColor', 'none');
     end
-    plot(ax, x, [y y], '--', 'Color', col, 'LineWidth', S.lw);
+    h = plot(ax, x, [y y], '--', 'Color', col, 'LineWidth', S.lw);
     return;
 end
 if filled, fc = col; else, fc = 'w'; end
 if any(e > 0)
-    errorbar(ax, x, y, e, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
+    h = errorbar(ax, x, y, e, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
              'LineWidth', S.lw, 'MarkerSize', S.ms, 'CapSize', 6);
 else
-    plot(ax, x, y, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
+    h = plot(ax, x, y, spec, 'Color', col, 'MarkerFaceColor', fc, 'MarkerEdgeColor', col, ...
          'LineWidth', S.lw, 'MarkerSize', S.ms);
 end
 end
