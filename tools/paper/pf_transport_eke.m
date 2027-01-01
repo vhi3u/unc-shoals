@@ -200,7 +200,8 @@ if isfinite(fs_x)
 else
     d = max(v) - min(v); if d == 0, d = 1; end
     xlim(ax, [min(v) - 0.1 * d, max(v) + 0.1 * d]);
-    set(ax, 'XTick', unique(v(:))', 'XTickLabelRotation', 0);   % ticks at the runs only
+    if numel(unique(v)) <= 7, set(ax, 'XTick', unique(v(:))'); end   % ticks at the runs (crowded past 7: MATLAB's)
+    set(ax, 'XTickLabelRotation', 0);
 end
 end
 

@@ -103,6 +103,18 @@ end
 % The Z_sh runs (PS_Zsh15, PS_Zsh40 and twins) are in the table but not in the
 % paper: Z_sh is held at -26.3 m. Their h_deep also moved with Z_sh.
 % Excluded runs leave their sweep, and so does their twin.
+% A run of the table whose output is not there yet (e.g. still running on the SLURM cluster) leaves
+% its sweep too, with a note, so the figures do not stop on it; once its folder is copied it is back.
+% Only where the cluster folder exists (elsewhere, e.g. a local test, the sweeps stay as the table).
+base = fullfile(c.root, c.cluster); gone = {};
+if ~c.legacy && isfolder(base)
+    for k = 1:numel(c.sweeps)
+        has = cellfun(@(l) have_run_(base, l), c.sweeps(k).labels);
+        gone = [gone, c.sweeps(k).labels(~has)]; %#ok<AGROW>
+        c.exclude = [c.exclude, c.sweeps(k).labels(~has)];
+    end
+    if ~isempty(gone), fprintf('ps_config: no output yet in %s, left out: %s\n', base, strjoin(unique(gone), ', ')); end
+end
 for k = 1:numel(c.sweeps)
     keep = ~ismember(c.sweeps(k).labels, c.exclude);
     c.sweeps(k).labels = c.sweeps(k).labels(keep);
@@ -132,6 +144,13 @@ for k = 1:size(keys, 1)
     [~, o] = sort(val); lab = lab(o);
     out(end + 1) = sw(keys{k, 2}, keys{k, 3}, keys{k, 4}, keys{k, 5}, 'linear', lab, repmat({''}, 1, numel(lab))); %#ok<AGROW>
 end
+end
+
+function h = have_run_(base, label)
+% the run's folder, as ps_run finds it: sweep_<NNN>_<label> (or sweep_<label>)
+k = dir(fullfile(base, ['sweep_*_' label])); k = k([k.isdir]);
+k = k(~cellfun(@isempty, regexp({k.name}, ['^sweep_\d+_' regexptranslate('escape', label) '$'], 'once')));
+h = ~isempty(k) || isfolder(fullfile(base, ['sweep_' label]));
 end
 
 function v = val_(r, key)
