@@ -57,6 +57,7 @@ if strcmp(c.cluster, 'paper_main') && isempty(ip.Results.Xmax), c.Xmax = 50; end
 if strcmp(c.cluster, 'shelf_ref') && isempty(ip.Results.Xmax), c.Xmax = 90; end     % its east strip starts at x = 90 km
 if strcmp(c.cluster, 'paper_sweep_main') && isempty(ip.Results.Xmax), c.Xmax = 90; end   % the shelf_ref setup
 if strcmp(c.cluster, 'paper_unified') && isempty(ip.Results.Xmax), c.Xmax = 80; end      % its east band starts at x = 80 km
+if strcmp(c.cluster, 'wind_experiments') && isempty(ip.Results.Xmax), c.Xmax = 80; end   % the paper_unified setup
 if ischar(c.exclude) && strcmp(c.exclude, 'default')
     if old, c.exclude = {'PS_Wm02', 'PS_Wm01', 'PS_Wm005', 'PS_Wm02_cape'}; else, c.exclude = {}; end
     % paper_sweep_main run 16, the bare shelf (Zs = h_deep): not a point of the Zs

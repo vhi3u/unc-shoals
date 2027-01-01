@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#PBS -A UOSC0040
+#PBS -N wind_experiments
+#PBS -j oe
+#PBS -o out/sweep/
+#PBS -q develop
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
+#PBS -M vnguyen480@gatech.edu
+#PBS -m abe
+#PBS -J 2-7
+
+# wind_experiments runs 2-7 (params_wind_experiments.toml), in the paper_unified configuration: the reference
+# under weak winds tau = -0.005, -0.0025, +0.0025, +0.005 N/m^2 (2-5), and Diamond Shoals without the cape,
+# L_s 15 km, Z_s -3 m, sigma 2.5 km, v0 0.09 m/s, no wind and tau +0.047 (6-7). 250 m, 80 d. Run 1 (the
+# reference) is not run: it is paper_unified's, linked in on Derecho by vis_wind_experiments.pbs.template.
+# Meant for the SLURM cluster (Derecho's GPU hours are used up): there
+#   bash tools/make_slurm.sh && bash src/sweep/slurm/submit_wind_experiments.sh
+# Submit from the repo root: bash src/sweep/submit_wind_experiments.sh
+# Logs out/sweep/wind_experiments/wind_experiments_<N>.log; output sweep_output/wind_experiments/.
+RUN=$PBS_ARRAY_INDEX
+set -eo pipefail
+cd "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}"
+mkdir -p out/sweep/wind_experiments
+log="out/sweep/wind_experiments/wind_experiments_${RUN}.log"
+{
+    printf '\nPBS job %s started %s\n' "$PBS_JOBID" "$(date)"
+    module --force purge
+    module load ncarenv/24.12
+    source "${PROJECT_DIR:-/glade/work/nguyen/unc-shoals}/tools/load_julia.sh" || exit 1
+    module load peak-memusage
+    echo "Julia: $(julia --version)"
+} >> "$log" 2>&1
+
+export SWEEP_PARAMS=params_wind_experiments.toml
+export SWEEP_CLUSTER=wind_experiments
+export AUTO_VIS=0
+peak_memusage julia --project=. src/sweep/sweep_driver.jl "$RUN" 2>&1 | tee -a "$log"
