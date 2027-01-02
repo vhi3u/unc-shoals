@@ -8,9 +8,10 @@
 #PBS -l select=1:ncpus=1:ngpus=1:mem=64gb
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
-#PBS -J 2-7
+#PBS -J 8-9
 
-# wind_experiments runs 2-7 (params_wind_experiments.toml), in the paper_unified configuration: the reference
+# wind_experiments runs 8-9 (params_wind_experiments.toml): Diamond Shoals (runs 6-7) on a Hatteras-like shelf,
+# 30 km wide, Z_sh -30 m, h_deep -60 m (Lz 60), no wind and tau +0.047. Runs 2-7, done 2027-01-01 (-J 2-7), were the reference
 # under weak winds tau = -0.005, -0.0025, +0.0025, +0.005 N/m^2 (2-5), and Diamond Shoals without the cape,
 # L_s 15 km, Z_s -3 m, sigma 2.5 km, v0 0.09 m/s, no wind and tau +0.047 (6-7). 250 m, 80 d. Run 1 (the
 # reference) is not run: it is paper_unified's, linked in on Derecho by vis_wind_experiments.pbs.template.

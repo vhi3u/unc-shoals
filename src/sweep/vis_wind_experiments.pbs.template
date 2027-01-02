@@ -9,8 +9,9 @@
 #PBS -M vnguyen480@gatech.edu
 #PBS -m abe
 
-# The animations of wind_experiments runs 2-7 (weak winds 2-5, Diamond Shoals 6-7), the last 30 days of
-# each, all six at once (6 cores). On Derecho, once their sweep_002_* .. sweep_007_* folders are copied from
+# The animations of wind_experiments runs 8-9 (Diamond Shoals on the Hatteras-like shelf; runs 2-7, weak winds
+# 2-5 and Diamond Shoals 6-7, were animated with n = 2..7), the last 30 days of each, at once. On Derecho, once
+# their sweep_008_* .. sweep_009_* folders are copied from
 # the SLURM cluster into sweep_output/wind_experiments/:
 #   qsub src/sweep/vis_wind_experiments.pbs.template
 # It first links paper_unified's reference (its sweep_001) in as this cluster's sweep_001, so the tools find
@@ -25,7 +26,7 @@ if [ ! -e "$R/wind_experiments/sweep_001_${ref}" ]; then
     ln -s "../paper_unified/sweep_001_${ref}" "$R/wind_experiments/sweep_001_${ref}" && echo "linked the reference: sweep_001_${ref}"
 fi
 export LAST_DAYS=30
-for n in 2 3 4 5 6 7; do
+for n in 8 9; do
     label=$(awk -F'"' '/^run_label/ { print $2 }' src/sweep/params_wind_experiments.toml | sed -n "${n}p")
     echo "run ${n}: ${label}"
     ./tools/run_vishoals.sh "sweep_${label}" wind_experiments > "out/sweep/wind_experiments/vis_${label}.log" 2>&1 &
